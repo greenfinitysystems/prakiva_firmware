@@ -8,6 +8,7 @@
 #include "core/prakiva_indicator.h"
 #include "core/prakiva_data_acquisition.h"
 #include "core/prakiva_history.h"
+#include "core/prakiva_calibration_service.h"
 
 #include "product/prakiva_product_runtime.h"
 #include "components/core/prakiva_actuator_driver.h"
@@ -69,6 +70,9 @@ void setup()
         Serial.println("[PRODUCT RUNTIME] Initialization FAILED");
         return;
     }
+
+    if (!prakiva::calibration.begin())
+        Serial.println("[CALIBRATION] Initialization FAILED; continuing without calibration");
 
     if (!prakiva::data_acquisition.begin(prakiva::productComponentRegistry()))
     {

@@ -4,7 +4,7 @@
 
 namespace prakiva {
 // Temporary standalone test harness, not a product capability or GPIO driver.
-class TimedVirtualActuatorTest final : public IVirtualActuatorDriver {
+class DummyVirtualActuator final : public IVirtualActuatorDriver {
 public:
     bool begin() override;
     ComponentStatus status() const override { return _status; }

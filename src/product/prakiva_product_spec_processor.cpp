@@ -202,6 +202,13 @@ ProductSpecResult processProductSpecification(
                 resource["gpio"].as<int>() > 48)
                 return fail(ProductSpecError::InvalidEntry, productId);
         }
+        else if (String(type) == "http")
+        {
+            if (!resource["url"].is<const char *>() ||
+                !String(resource["url"].as<const char *>()).startsWith("http://") ||
+                String(resource["method"] | "") != "POST")
+                return fail(ProductSpecError::InvalidEntry, productId);
+        }
     }
 
     for (JsonVariantConst component : components)

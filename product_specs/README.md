@@ -8,5 +8,5 @@ During each PlatformIO build, `scripts/embed_product_spec.py` embeds the exact U
 
 The active product is `prakiva_aquarium_rev1` (see `aquarium_controller.json`).
 The runtime registers four platform driver factories: `DummySensorDriver`,
-`NullActuatorDriver`, `PwmActuatorDriver`, and `BinaryActuatorDriver`.
+`DummyActuatorDriver`, `PwmActuatorDriver`, and `BinaryActuatorDriver`.
 GPIO bindings are supplied by the product specification, not hardcoded in the scheduler.

@@ -5,8 +5,11 @@
 #include "core/prakiva_json.h"
 #include "components/core/prakiva_virtual_sensor_driver.h"
 #include "components/core/prakiva_virtual_actuator_driver.h"
-#include "components/drivers/pwm_actuator_driver.h"
-#include "components/drivers/binary_actuator_driver.h"
+#include "components/drivers/prakiva_pwm_actuator_driver.h"
+#include "components/drivers/prakiva_binary_actuator_driver.h"
+#include "components/drivers/prakiva_dht11_sensor_driver.h"
+#include "components/drivers/prakiva_ds18b20_sensor_driver.h"
+#include "components/drivers/prakiva_http_sensor_driver.h"
 
 namespace prakiva
 {
@@ -103,6 +106,15 @@ bool configureVirtualSensors(
             }
             if (!declared)
             {
+                // Firmware 006 exposed the two ambient channels as configurable
+                // dummy virtual sensors. Firmware 007 promotes them to physical
+                // DHT11 channels. Ignore only these legacy parameter records;
+                // reject all other unknown IDs as before.
+                const String legacyId = configured.key().c_str();
+                if (legacyId == "ambient_temperature_sensor_driver" ||
+                    legacyId == "ambient_humidity_sensor_driver" ||
+                    legacyId == "water_temperature_sensor_driver")
+                    continue;
                 errorMessage = String("Unknown virtual sensor component: ") + configured.key().c_str();
                 return false;
             }
@@ -279,7 +291,7 @@ ProductComponentInitializationResult initializeProductComponents(
     }
 
     // Resolve physical output resources exclusively from the product manifest.
-    // NullActuatorDriver deliberately does not claim its reserved GPIO.
+    // DummyActuatorDriver deliberately does not claim its reserved GPIO.
     JsonArrayConst resources = manifest["resources"].as<JsonArrayConst>();
     if (resources.isNull())
         return failure(ProductComponentInitializationError::InvalidRuntimeManifest);
@@ -331,6 +343,92 @@ ProductComponentInitializationResult initializeProductComponents(
             return failure(ProductComponentInitializationError::InvalidComponentDeclaration, id);
         claimedPins[pin] = true;
         Serial.printf("[PRODUCT RUNTIME] Bound %s to GPIO%d (resource=%s)\n", id, pin, resourceId);
+    }
+
+    // Bind DHT11 physical sensor inputs using the product specification, not
+    // a driver-side hardcoded pin. Both logical channels share the same wire.
+    int dhtPin = -1;
+    for (JsonVariantConst declaration : components)
+    {
+        const String type = declaration["driver"] | "";
+        if (type != "Dht11TemperatureDriver" && type != "Dht11HumidityDriver") continue;
+        const char *id = declaration["id"] | "";
+        if (String(declaration["component_type"] | "") != "physical_sensor")
+            return failure(ProductComponentInitializationError::InvalidComponentDeclaration, id);
+        const char *resourceId = declaration["resources"]["data"] | "";
+        int pin = -1;
+        for (JsonVariantConst resource : resources)
+        {
+            if (String(resource["id"] | "") != resourceId) continue;
+            if (String(resource["type"] | "") != "gpio" ||
+                String(resource["direction"] | "") != "input" || !resource["gpio"].is<int>())
+                return failure(ProductComponentInitializationError::InvalidComponentDeclaration, id);
+            pin = resource["gpio"].as<int>();
+            break;
+        }
+        if (pin < 0 || pin > 48 || (dhtPin >= 0 && dhtPin != pin) || claimedPins[pin] ||
+            pin == 0 || pin == 3 || pin == 19 || pin == 20 ||
+            (pin >= 26 && pin <= 37) || pin == 45 || pin == 46)
+            return failure(ProductComponentInitializationError::InvalidComponentDeclaration, id);
+        auto *driver = static_cast<Dht11SensorDriver *>(registry.find(id));
+        if (!driver || !driver->configurePin(pin))
+            return failure(ProductComponentInitializationError::InvalidComponentDeclaration, id);
+        dhtPin = pin;
+        Serial.printf("[PRODUCT RUNTIME] Bound %s to DHT11 GPIO%d\n", id, pin);
+    }
+
+    // DS18B20 physical water-temperature probe; GPIO from product specification.
+    for (JsonVariantConst declaration : components)
+    {
+        if (String(declaration["driver"] | "") != "Ds18b20SensorDriver") continue;
+        const char *id = declaration["id"] | "";
+        if (String(declaration["component_type"] | "") != "physical_sensor")
+            return failure(ProductComponentInitializationError::InvalidComponentDeclaration, id);
+        const char *resourceId = declaration["resources"]["data"] | "";
+        int pin = -1;
+        for (JsonVariantConst resource : resources)
+        {
+            if (String(resource["id"] | "") != resourceId) continue;
+            if (String(resource["type"] | "") != "gpio" ||
+                String(resource["direction"] | "") != "input" || !resource["gpio"].is<int>())
+                return failure(ProductComponentInitializationError::InvalidComponentDeclaration, id);
+            pin = resource["gpio"].as<int>();
+            break;
+        }
+        if (pin < 0 || pin > 48 || pin == dhtPin || claimedPins[pin] ||
+            pin == 0 || pin == 3 || pin == 19 || pin == 20 ||
+            (pin >= 26 && pin <= 37) || pin == 45 || pin == 46)
+            return failure(ProductComponentInitializationError::InvalidComponentDeclaration, id);
+        auto *driver = static_cast<Ds18b20SensorDriver *>(registry.find(id));
+        if (!driver || !driver->configurePin(pin))
+            return failure(ProductComponentInitializationError::InvalidComponentDeclaration, id);
+        Serial.printf("[PRODUCT RUNTIME] Bound %s to DS18B20 GPIO%d\n", id, pin);
+    }
+
+    // Bind HTTP-backed sensors through the same resource reference mechanism.
+    for (JsonVariantConst declaration : components)
+    {
+        if (String(declaration["driver"] | "") != "HttpSensorDriver") continue;
+        const char *id = declaration["id"] | "";
+        if (String(declaration["component_type"] | "") != "virtual_sensor")
+            return failure(ProductComponentInitializationError::InvalidComponentDeclaration, id);
+        const char *resourceId = declaration["resources"]["data"] | "";
+        bool configured = false;
+        for (JsonVariantConst resource : resources)
+        {
+            if (String(resource["id"] | "") != resourceId) continue;
+            if (String(resource["type"] | "") != "http" ||
+                !resource["url"].is<const char *>() ||
+                String(resource["method"] | "") != "POST") break;
+            auto *driver = static_cast<HttpSensorDriver *>(registry.find(id));
+            configured = driver && driver->configure(
+                String(resource["url"].as<const char *>()),
+                resource["interval_ms"] | 5000U);
+            break;
+        }
+        if (!configured)
+            return failure(ProductComponentInitializationError::InvalidComponentDeclaration, id);
+        Serial.printf("[PRODUCT RUNTIME] Bound %s to HTTP resource %s\n", id, resourceId);
     }
 
     // Bind all inputs before any component is initialized. This allows a

@@ -1,6 +1,7 @@
 #include "core/prakiva_data_acquisition.h"
 #include "components/core/prakiva_sensor_driver.h"
 #include "core/prakiva_time.h"
+#include "core/prakiva_calibration_service.h"
 #include <time.h>
 
 namespace prakiva {
@@ -20,6 +21,7 @@ bool beginDataAcquisition(ComponentRegistry &registry) {
         if (!driver) continue;
         currentSnapshot.sensors[count].componentId = id;
         currentSnapshot.sensors[count].reading = SensorValue{};
+        currentSnapshot.sensors[count].rawReading = SensorValue{};
         currentSnapshot.sensors[count].readSucceeded = false;
         drivers[count] = driver;
         ++count;
@@ -55,8 +57,16 @@ void updateDataAcquisition() {
         SensorValue latest;
         const bool succeeded = drivers[i]->get(latest);
         currentSnapshot.sensors[i].readSucceeded = succeeded;
-        if (succeeded) currentSnapshot.sensors[i].reading = latest;
+        if (succeeded) {
+            currentSnapshot.sensors[i].rawReading = latest;
+            SensorValue calibrated;
+            if (calibration.correct(currentSnapshot.sensors[i].componentId, latest, calibrated))
+                currentSnapshot.sensors[i].reading = calibrated;
+            else currentSnapshot.sensors[i].reading = latest;
+        }
         else {
+            currentSnapshot.sensors[i].rawReading.valid = false;
+            currentSnapshot.sensors[i].rawReading.status = MeasurementStatus::Error;
             currentSnapshot.sensors[i].reading.valid = false;
             currentSnapshot.sensors[i].reading.status = MeasurementStatus::Error;
         }

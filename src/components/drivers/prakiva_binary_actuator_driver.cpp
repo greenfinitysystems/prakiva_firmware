@@ -1,4 +1,4 @@
-#include "components/drivers/binary_actuator_driver.h"
+#include "components/drivers/prakiva_binary_actuator_driver.h"
 #include <Arduino.h>
 namespace prakiva {
 bool BinaryActuatorDriver::configurePin(int gpio) {

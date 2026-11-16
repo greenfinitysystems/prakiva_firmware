@@ -91,14 +91,14 @@
       "type": "gpio",
       "gpio": 10,
       "direction": "input",
-      "description": "Reserved hardware assignment; not activated in this patch"
+      "description": "DS18B20 OneWire DATA input; physical driver active"
     },
     {
       "id": "ambient_dht11_gpio",
       "type": "gpio",
       "gpio": 11,
       "direction": "input",
-      "description": "Reserved hardware assignment; not activated in this patch"
+      "description": "DHT11 shared temperature/humidity DATA input; physical driver active"
     },
     {
       "id": "ultrasonic_trigger_gpio",
@@ -120,6 +120,13 @@
       "gpio": 21,
       "direction": "output",
       "description": "Reserved hardware assignment; not activated in this patch"
+    },
+    {
+      "id": "remote_addition_http",
+      "type": "http",
+      "url": "http://192.168.29.215:8085/add",
+      "method": "POST",
+      "interval_ms": 5000
     }
   ],
   "components": [
@@ -197,49 +204,17 @@
     },
     {
       "id": "filter_group_aux_test_driver",
-      "driver": "NullActuatorDriver",
+      "driver": "DummyActuatorDriver",
       "component_type": "physical_actuator"
     },
     {
       "id": "water_temperature_sensor_driver",
-      "driver": "DummySensorDriver",
-      "component_type": "virtual_sensor",
-      "inputs": {},
-      "parameters": {
-        "random": {
-          "type": "number",
-          "label": "Random (1=on)",
-          "default": 1,
-          "minimum": 0,
-          "maximum": 1,
-          "step": 1
-        },
-        "value": {
-          "type": "number",
-          "label": "Constant value",
-          "default": 25,
-          "minimum": 0,
-          "maximum": 50,
-          "step": 0.1
-        },
-        "min": {
-          "type": "number",
-          "label": "Random minimum",
-          "default": 20,
-          "minimum": 0,
-          "maximum": 50,
-          "step": 0.1
-        },
-        "max": {
-          "type": "number",
-          "label": "Random maximum",
-          "default": 35,
-          "minimum": 0,
-          "maximum": 50,
-          "step": 0.1
-        }
-      },
-      "unit": "\u00b0C"
+      "driver": "Ds18b20SensorDriver",
+      "component_type": "physical_sensor",
+      "unit": "°C",
+      "resources": {
+        "data": "water_temperature_gpio"
+      }
     },
     {
       "id": "ph_sensor_driver",
@@ -284,85 +259,21 @@
     },
     {
       "id": "ambient_temperature_sensor_driver",
-      "driver": "DummySensorDriver",
-      "component_type": "virtual_sensor",
-      "inputs": {},
-      "parameters": {
-        "random": {
-          "type": "number",
-          "label": "Random (1=on)",
-          "default": 1,
-          "minimum": 0,
-          "maximum": 1,
-          "step": 1
-        },
-        "value": {
-          "type": "number",
-          "label": "Constant value",
-          "default": 28,
-          "minimum": -10,
-          "maximum": 60,
-          "step": 0.1
-        },
-        "min": {
-          "type": "number",
-          "label": "Random minimum",
-          "default": 20,
-          "minimum": -10,
-          "maximum": 60,
-          "step": 0.1
-        },
-        "max": {
-          "type": "number",
-          "label": "Random maximum",
-          "default": 40,
-          "minimum": -10,
-          "maximum": 60,
-          "step": 0.1
-        }
-      },
-      "unit": "\u00b0C"
+      "driver": "Dht11TemperatureDriver",
+      "component_type": "physical_sensor",
+      "unit": "°C",
+      "resources": {
+        "data": "ambient_dht11_gpio"
+      }
     },
     {
       "id": "ambient_humidity_sensor_driver",
-      "driver": "DummySensorDriver",
-      "component_type": "virtual_sensor",
-      "inputs": {},
-      "parameters": {
-        "random": {
-          "type": "number",
-          "label": "Random (1=on)",
-          "default": 1,
-          "minimum": 0,
-          "maximum": 1,
-          "step": 1
-        },
-        "value": {
-          "type": "number",
-          "label": "Constant value",
-          "default": 60,
-          "minimum": 0,
-          "maximum": 100,
-          "step": 0.1
-        },
-        "min": {
-          "type": "number",
-          "label": "Random minimum",
-          "default": 30,
-          "minimum": 0,
-          "maximum": 100,
-          "step": 0.1
-        },
-        "max": {
-          "type": "number",
-          "label": "Random maximum",
-          "default": 90,
-          "minimum": 0,
-          "maximum": 100,
-          "step": 0.1
-        }
-      },
-      "unit": "%"
+      "driver": "Dht11HumidityDriver",
+      "component_type": "physical_sensor",
+      "unit": "%",
+      "resources": {
+        "data": "ambient_dht11_gpio"
+      }
     },
     {
       "id": "water_distance_sensor_driver",
@@ -407,9 +318,37 @@
     },
     {
       "id": "virtual_operation_test_driver",
-      "driver": "TimedVirtualActuatorTest",
+      "driver": "DummyVirtualActuator",
       "component_type": "virtual_actuator",
       "actuators": {}
+    },
+    {
+      "id": "remote_addition_sensor_driver",
+      "driver": "HttpSensorDriver",
+      "component_type": "virtual_sensor",
+      "unit": "n/a",
+      "resources": {
+        "data": "remote_addition_http"
+      },
+      "inputs": {},
+      "parameters": {
+        "a": {
+          "type": "number",
+          "label": "Operand A",
+          "default": 12.5,
+          "minimum": -1000000,
+          "maximum": 1000000,
+          "step": 0.1
+        },
+        "b": {
+          "type": "number",
+          "label": "Operand B",
+          "default": 7.3,
+          "minimum": -1000000,
+          "maximum": 1000000,
+          "step": 0.1
+        }
+      }
     }
   ],
   "capabilities": [
@@ -486,13 +425,13 @@
     },
     {
       "id": "co2",
-      "name": "CO\u2082 Solenoid",
+      "name": "CO₂ Solenoid",
       "kind": "actuator",
       "icon": "leaf-outline",
       "channels": [
         {
           "id": "output",
-          "label": "CO\u2082 Solenoid",
+          "label": "CO₂ Solenoid",
           "valueType": "binary",
           "supportedPolicies": [
             "manual_binary",
@@ -579,7 +518,7 @@
           "id": "value",
           "label": "Water Temperature",
           "valueType": "analog",
-          "unit": "\u00b0C",
+          "unit": "°C",
           "min": 0,
           "max": 50,
           "supportedPolicies": []
@@ -613,7 +552,7 @@
           "id": "value",
           "label": "Ambient Temperature",
           "valueType": "analog",
-          "unit": "\u00b0C",
+          "unit": "°C",
           "min": -10,
           "max": 60,
           "supportedPolicies": []
@@ -667,6 +606,23 @@
           "supportedPolicies": [
             "trigger"
           ]
+        }
+      ]
+    },
+    {
+      "id": "remote_addition",
+      "name": "Remote Addition",
+      "kind": "sensor",
+      "icon": "calculator-outline",
+      "channels": [
+        {
+          "id": "value",
+          "label": "A + B",
+          "valueType": "analog",
+          "unit": "n/a",
+          "min": 0,
+          "max": 100,
+          "supportedPolicies": []
         }
       ]
     }
@@ -767,6 +723,12 @@
       "channel_id": "run",
       "component_id": "virtual_operation_test_driver",
       "endpoint": "get_set"
+    },
+    {
+      "capability_id": "remote_addition",
+      "channel_id": "value",
+      "component_id": "remote_addition_sensor_driver",
+      "endpoint": "get"
     }
   ],
   "configuration_schema": {

@@ -3,7 +3,7 @@
 
 namespace prakiva {
 // Development utility: remembers commands without operating hardware.
-class NullActuatorDriver final : public IActuatorDriver {
+class DummyActuatorDriver final : public IActuatorDriver {
 public:
     bool begin() override;
     ComponentStatus status() const override { return _status; }

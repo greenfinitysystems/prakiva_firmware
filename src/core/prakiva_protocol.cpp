@@ -11,6 +11,9 @@
 #include "core/prakiva_storage.h"
 #include "core/prakiva_json.h"
 #include "core/prakiva_history.h"
+#include "core/prakiva_calibration_service.h"
+#include "core/prakiva_data_acquisition.h"
+#include <math.h>
 
 #include "product/prakiva_product_runtime.h"
 #include "components/core/prakiva_virtual_actuator_driver.h"
@@ -106,6 +109,9 @@ namespace prakiva
             operations["get_actuator_execution_state"] = true;
             operations["get_capability"] = true;
             operations["get_sensor_history"] = true;
+            operations["get_sensor_calibration"] = true;
+            operations["set_sensor_calibration"] = true;
+            operations["clear_sensor_calibration"] = true;
             operations["set_capability"] = true;
             operations["set_configuration"] = true;
             operations["get_configuration"] = true;
@@ -121,6 +127,76 @@ namespace prakiva
             String output;
             serializeJson(response, output);
             return output;
+        }
+
+        // Resolve the public sensor channel and its declared measurement bounds.
+        // Parameter-editor min/max values must never be used as sensor bounds.
+        bool isNumericCalibrationValue(JsonVariantConst value) {
+            return value.is<double>() || value.is<float>() ||
+                   value.is<int>() || value.is<unsigned int>() ||
+                   value.is<long>() || value.is<unsigned long>();
+        }
+
+        bool resolveCalibrationSensor(const JsonDocument &request, String &componentId,
+                                      double &minimum, double &maximum, String &error) {
+            if(!request["capability_id"].is<const char *>() || !request["channel_id"].is<const char *>()) {
+                error="capability_id and channel_id are required";return false;
+            }
+            const String cap=request["capability_id"].as<String>();
+            const String channel=request["channel_id"].as<String>();
+            if(cap.isEmpty() || channel.isEmpty() || cap.length()>64 || channel.length()>64 ||
+               !productCapabilityResolverReady()) {error="Invalid sensor reference";return false;}
+            const auto resolution=productCapabilityResolver().resolve(cap.c_str(),channel.c_str());
+            if(resolution.kind!="sensor" || !resolution.isOperational()) {error="Sensor is not operational";return false;}
+            componentId=resolution.componentId;
+            JsonDocument projection;
+            if(deserializeJson(projection,activeProductProjections().capabilitiesJson)) {
+                error="Sensor capability metadata unavailable";return false;
+            }
+            for(JsonObjectConst item:projection["capabilities"].as<JsonArrayConst>()) {
+                if(item["id"].as<String>()!=cap) continue;
+                for(JsonObjectConst ch:item["channels"].as<JsonArrayConst>()) {
+                    if(ch["id"].as<String>()!=channel) continue;
+                    if(!isNumericCalibrationValue(ch["min"]) || !isNumericCalibrationValue(ch["max"])) break;
+                    minimum=ch["min"].as<double>();maximum=ch["max"].as<double>();
+                    if(isfinite(minimum) && isfinite(maximum) && maximum>minimum) return true;
+                }
+            }
+            error="Sensor measurement limits are not declared";return false;
+        }
+
+        String makeCalibrationResponse(const String &requestId, const JsonDocument &request,
+                                       const String &operation) {
+            String componentId,error;
+            double minimum=0,maximum=0;
+            if(!resolveCalibrationSensor(request,componentId,minimum,maximum,error))
+                return makeErrorResponse(requestId,"INVALID_CALIBRATION_SENSOR",error.c_str());
+            if(operation=="set_sensor_calibration") {
+                if(!isStorageReady()) return makeErrorResponse(requestId,"STORAGE_NOT_READY","LittleFS unavailable");
+                JsonArrayConst points=request["points"].as<JsonArrayConst>();
+                if(!calibration.set(componentId,minimum,maximum,points,error))
+                    return makeErrorResponse(requestId,"INVALID_CALIBRATION",error.c_str());
+            } else if(operation=="clear_sensor_calibration") {
+                if(!isStorageReady()) return makeErrorResponse(requestId,"STORAGE_NOT_READY","LittleFS unavailable");
+                if(!calibration.clear(componentId,error))
+                    return makeErrorResponse(requestId,"CALIBRATION_STORAGE_FAILED",error.c_str());
+            }
+            JsonDocument response;
+            response["request_id"]=requestId;
+            response["protocol_version"]=PROTOCOL_VERSION;
+            response["status"]="ok";
+            JsonObject data=response["data"].to<JsonObject>();
+            if(!calibration.get(componentId,data,error))
+                return makeErrorResponse(requestId,"CALIBRATION_UNAVAILABLE",error.c_str());
+            data["capability_id"]=request["capability_id"].as<String>();
+            data["channel_id"]=request["channel_id"].as<String>();
+            data["minimum"]=minimum;data["maximum"]=maximum;
+            const SensorSnapshotEntry *snapshot=findSensorSnapshot(componentId.c_str());
+            if(snapshot && snapshot->rawReading.valid) {
+                data["raw_value"]=snapshot->rawReading.value.numericValue;
+                data["calibrated_value"]=snapshot->reading.value.numericValue;
+            }
+            String output;serializeJson(response,output);return output;
         }
 
         String makeGetSensorHistoryResponse(const String &requestId, const JsonDocument &request)
@@ -963,6 +1039,14 @@ namespace prakiva
             if (!requireOwnerSession(requestId, request, authError))
                 return authError;
             return makeGetCapabilityResponse(requestId, request);
+        }
+
+        if (operation == "get_sensor_calibration" ||
+            operation == "set_sensor_calibration" ||
+            operation == "clear_sensor_calibration") {
+            String authError;
+            if(!requireOwnerSession(requestId,request,authError)) return authError;
+            return makeCalibrationResponse(requestId,request,operation);
         }
 
         if (operation == "get_sensor_history")

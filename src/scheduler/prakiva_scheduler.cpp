@@ -10,8 +10,10 @@
 #include "core/prakiva_json.h"
 #include "product/prakiva_product_runtime.h"
 #include "scheduler/prakiva_curve_evaluators.h"
+#include "scheduler/prakiva_threshold_evaluator.h"
 #include "scheduler/prakiva_policy_types.h"
 #include "components/core/prakiva_actuator_driver.h"
+#include "components/core/prakiva_sensor_driver.h"
 #include "components/core/prakiva_virtual_actuator_driver.h"
 
 namespace prakiva
@@ -23,6 +25,7 @@ namespace
 {
 AnalogCurveEvaluator analogCurveEvaluator;
 BinaryCurveEvaluator binaryCurveEvaluator;
+ThresholdRulesEvaluator thresholdRulesEvaluator;
 
 // Keep the established evaluation cadence while integrating driver dispatch.
 constexpr uint32_t SCHEDULER_DIAGNOSTIC_INTERVAL_MS = 5000;
@@ -62,7 +65,8 @@ bool Scheduler::init()
 
     _evaluators.clear();
     if (!_evaluators.registerEvaluator(analogCurveEvaluator) ||
-        !_evaluators.registerEvaluator(binaryCurveEvaluator))
+        !_evaluators.registerEvaluator(binaryCurveEvaluator) ||
+        !_evaluators.registerEvaluator(thresholdRulesEvaluator))
     {
         Serial.println("[SCHEDULER] Failed to register curve policy evaluators");
         _evaluators.clear();
@@ -159,7 +163,8 @@ bool Scheduler::reloadPolicies()
             const bool binary = strcmp(type, POLICY_BINARY_CURVE) == 0;
             const bool manualBinary = strcmp(type, POLICY_MANUAL_BINARY) == 0;
             const bool calendar = strcmp(type, CALENDAR_POLICY) == 0;
-            if (!analog && !binary && !manualBinary && !calendar)
+            const bool threshold = strcmp(type, POLICY_THRESHOLD_RULES) == 0;
+            if (!analog && !binary && !manualBinary && !calendar && !threshold)
                 continue; // Other policy evaluators are introduced in later phases.
 
             ++configuredCurvePolicies;
@@ -173,6 +178,7 @@ bool Scheduler::reloadPolicies()
                 productCapabilityResolver().resolve(capabilityId, channelId);
             if (!resolution.isOperational() || resolution.kind != "actuator" || !resolution.component)
             {
+                if (threshold) Serial.printf("[THRESHOLD] %s.%s | REJECTED actuator resolution\n", capabilityId, channelId);
                 ++rejectedPolicies;
                 continue;
             }
@@ -184,8 +190,8 @@ bool Scheduler::reloadPolicies()
                 continue;
             }
 
-            double minimum = (binary || manualBinary || calendar) ? 0.0 : resolution.minimum;
-            double maximum = (binary || manualBinary) ? 1.0 : resolution.maximum;
+            double minimum = (binary || manualBinary || calendar || threshold) ? 0.0 : resolution.minimum;
+            double maximum = (binary || manualBinary || threshold) ? 1.0 : resolution.maximum;
             if (analog && (!resolution.hasMinimum || !resolution.hasMaximum || maximum <= minimum))
             {
                 ++rejectedPolicies;
@@ -199,6 +205,38 @@ bool Scheduler::reloadPolicies()
                 JsonObjectConst inlineConfiguration = inlineConfigurations[channelId].as<JsonObjectConst>();
                 if (inlineConfiguration.isNull()) { ++rejectedPolicies; continue; }
                 serializeJson(inlineConfiguration, policyJson);
+            }
+            else if (threshold)
+            {
+                JsonObjectConst inlineConfigurations = control["inlineConfigurations"].as<JsonObjectConst>();
+                JsonObjectConst inlineConfiguration = inlineConfigurations[channelId].as<JsonObjectConst>();
+                const String sensorId = inlineConfiguration["sensorId"] | "";
+                const int separator = sensorId.lastIndexOf('.');
+                if (separator <= 0 || separator >= static_cast<int>(sensorId.length()) - 1 ||
+                    (!inlineConfiguration["lowThreshold"].is<double>() &&
+                     !inlineConfiguration["lowThreshold"].is<int>()) ||
+                    (!inlineConfiguration["highThreshold"].is<double>() &&
+                     !inlineConfiguration["highThreshold"].is<int>())) {
+                    Serial.printf("[THRESHOLD] %s.%s | REJECTED invalid inline configuration (sensor=%s)\n", capabilityId, channelId, sensorId.c_str());
+                    ++rejectedPolicies; continue;
+                }
+                const String sensorCapability = sensorId.substring(0, separator);
+                const String sensorChannel = sensorId.substring(separator + 1);
+                const auto sensor = productCapabilityResolver().resolve(
+                    sensorCapability.c_str(), sensorChannel.c_str());
+                if (!sensor.isOperational() || sensor.kind != "sensor" || !sensor.component ||
+                    !sensor.component->asSensorDriver() || sensor.componentId.isEmpty()) {
+                    Serial.printf("[THRESHOLD] %s.%s | REJECTED sensor resolution (%s)\n", capabilityId, channelId, sensorId.c_str());
+                    ++rejectedPolicies; continue;
+                }
+                JsonDocument policyDocument;
+                policyDocument["sensorComponentId"] = sensor.componentId;
+                policyDocument["lowThreshold"] = inlineConfiguration["lowThreshold"];
+                policyDocument["highThreshold"] = inlineConfiguration["highThreshold"];
+                policyDocument["lowAction"] = inlineConfiguration["lowAction"];
+                policyDocument["highAction"] = inlineConfiguration["highAction"];
+                serializeJson(policyDocument, policyJson);
+                Serial.printf("[THRESHOLD] %s.%s | LOADED sensor=%s component=%s low=%.3f high=%.3f actions=%s/%s\n", capabilityId, channelId, sensorId.c_str(), sensor.componentId.c_str(), inlineConfiguration["lowThreshold"].as<double>(), inlineConfiguration["highThreshold"].as<double>(), inlineConfiguration["lowAction"] | "?", inlineConfiguration["highAction"] | "?");
             }
             else if (manualBinary)
             {
@@ -357,8 +395,10 @@ void Scheduler::step()
         const CapabilityChannelResolution resolved = productCapabilityResolver().resolve(
             runtime.capabilityId.c_str(), runtime.channelId.c_str());
         IActuatorDriver *driver = resolved.component ? resolved.component->asActuatorDriver() : nullptr;
-        if (!resolved.isOperational() || resolved.kind != "actuator" || !driver)
+        if (!resolved.isOperational() || resolved.kind != "actuator" || !driver) {
+            if (runtime.policyType == POLICY_THRESHOLD_RULES) Serial.printf("[THRESHOLD] %s.%s | SKIPPED actuator driver unavailable\n", runtime.capabilityId.c_str(), runtime.channelId.c_str());
             continue;
+        }
         const String channelName = runtime.capabilityId + "." + runtime.channelId;
 
         const bool manualBinary = runtime.policyType == POLICY_MANUAL_BINARY;
@@ -396,6 +436,14 @@ void Scheduler::step()
                 policyDocument.as<JsonVariantConst>(), context, previousState);
             if (!result.valid)
             {
+                if (runtime.policyType == POLICY_THRESHOLD_RULES) {
+                    const char *sensorId = policyDocument["sensorComponentId"] | "";
+                    const SensorSnapshotEntry *entry = findSensorSnapshot(sensorId);
+                    Serial.printf("[THRESHOLD] %s | INVALID sensor=%s found=%d read=%d valid=%d status=%d numeric=%s\n", channelName.c_str(), sensorId, entry != nullptr, entry ? entry->readSucceeded : 0, entry ? entry->reading.valid : 0, entry ? static_cast<int>(entry->reading.status) : -1, entry ? entry->reading.value.numericValue.c_str() : "-");
+                    runtime.hasEvaluationStatus = true;
+                    runtime.lastEvaluationValid = false;
+                    continue;
+                }
                 if (timestampValid)
                     Serial.printf("[SCHEDULER] %04d-%02d-%02d %02d:%02d:%02d | %s | INVALID time_or_curve\n",
                                   dt.year, dt.month, dt.day, dt.hour, dt.minute, dt.second, channelName.c_str());
@@ -408,6 +456,10 @@ void Scheduler::step()
             _runtimeStates.set(stateKey.c_str(), result.nextState);
         }
 
+        if (!result.hasOutcome) {
+            if (runtime.policyType == POLICY_THRESHOLD_RULES) Serial.printf("[THRESHOLD] %s | HOLD (no established state)\n", channelName.c_str());
+            continue;
+        }
         runtime.hasEvaluationStatus = true;
         runtime.lastEvaluationValid = true;
         const double normalized = result.outcome < 0.0f ? 0.0 :
@@ -417,9 +469,15 @@ void Scheduler::step()
 
         // Quantize to the actual driver command. Every channel is resolved from
         // product capability mappings; no GPIO number is present in the scheduler.
-        const bool binary = runtime.policyType == POLICY_BINARY_CURVE || manualBinary;
+        const bool binary = runtime.policyType == POLICY_BINARY_CURVE || manualBinary ||
+            runtime.policyType == POLICY_THRESHOLD_RULES;
         const uint32_t target = binary ? (normalized >= 0.5 ? 1u : 0u)
             : static_cast<uint32_t>(engineeringValue * 1000.0 + 0.5);
+        if (runtime.policyType == POLICY_THRESHOLD_RULES) {
+            const char *sensorId = policyDocument["sensorComponentId"] | "";
+            const SensorSnapshotEntry *entry = findSensorSnapshot(sensorId);
+            Serial.printf("[THRESHOLD] %s | sensor=%s reading=%s low=%.3f high=%.3f decision=%s %s\n", channelName.c_str(), sensorId, entry ? entry->reading.value.numericValue.c_str() : "-", policyDocument["lowThreshold"].as<double>(), policyDocument["highThreshold"].as<double>(), target ? "ON" : "OFF", runtime.hasLastTarget && runtime.lastTarget == target ? "UNCHANGED" : "DRIVER_WRITE");
+        }
         if (runtime.hasLastTarget && runtime.lastTarget == target)
             continue;
 

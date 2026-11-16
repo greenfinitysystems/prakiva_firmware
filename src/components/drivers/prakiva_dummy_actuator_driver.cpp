@@ -1,21 +1,21 @@
-#include "components/drivers/null_actuator_driver.h"
+#include "components/drivers/prakiva_dummy_actuator_driver.h"
 #include <Arduino.h>
 #include <cmath>
 #include <cstdlib>
 
 namespace prakiva {
-bool NullActuatorDriver::begin() {
+bool DummyActuatorDriver::begin() {
     _last.numericValue = "0";
     _last.valueType = ValueType::Float32;
     _status = ComponentStatus::Ready;
     return true;
 }
-bool NullActuatorDriver::get(NumericValue &value) {
+bool DummyActuatorDriver::get(NumericValue &value) {
     if (_status != ComponentStatus::Ready) return false;
     value = _last;
     return true;
 }
-bool NullActuatorDriver::set(const NumericValue &value) {
+bool DummyActuatorDriver::set(const NumericValue &value) {
     if (_status != ComponentStatus::Ready || !value.isValid()) return false;
     char *end = nullptr;
     double n = strtod(value.numericValue.c_str(), &end);

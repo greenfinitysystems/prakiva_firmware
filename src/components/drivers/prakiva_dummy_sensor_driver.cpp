@@ -1,4 +1,4 @@
-#include "components/drivers/dummy_sensor_driver.h"
+#include "components/drivers/prakiva_dummy_sensor_driver.h"
 #include "core/prakiva_time.h"
 #include <cmath>
 #include <esp_system.h>

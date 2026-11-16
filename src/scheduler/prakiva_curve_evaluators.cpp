@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "scheduler/prakiva_policy_types.h"
+#include "core/prakiva_curve_engine.h"
 
 namespace prakiva
 {
@@ -83,16 +84,6 @@ double clamp01(double value)
     return value;
 }
 
-double hermite(double y0, double y1, double m0, double m1, double h, double t)
-{
-    const double t2 = t * t;
-    const double t3 = t2 * t;
-    return (2.0 * t3 - 3.0 * t2 + 1.0) * y0 +
-           (t3 - 2.0 * t2 + t) * h * m0 +
-           (-2.0 * t3 + 3.0 * t2) * y1 +
-           (t3 - t2) * h * m1;
-}
-
 // Mirrors CurveEditor.periodicMonotonePath(): shared midnight value, periodic
 // neighbouring-day points, monotone tangent limiting, and cubic Hermite output.
 bool evaluatePeriodicAnalog(const CurvePoint *source, size_t sourceCount,
@@ -113,62 +104,26 @@ bool evaluatePeriodicAnalog(const CurvePoint *source, size_t sourceCount,
             core[coreCount++] = source[i];
     core[coreCount++] = {DAY_HOURS, sharedY};
 
-    CurvePoint extended[(MAX_CURVE_POINTS + 2) * 3];
+    HermitePoint extended[(MAX_CURVE_POINTS + 2) * 3];
     size_t n = 0;
     for (size_t i = 0; i + 1 < coreCount; ++i)
         extended[n++] = {core[i].x - DAY_HOURS, core[i].y};
     for (size_t i = 0; i < coreCount; ++i)
-        extended[n++] = core[i];
+        extended[n++] = HermitePoint{core[i].x, core[i].y};
     for (size_t i = 1; i < coreCount; ++i)
         extended[n++] = {core[i].x + DAY_HOURS, core[i].y};
 
-    double secant[(MAX_CURVE_POINTS + 2) * 3] = {};
     double tangent[(MAX_CURVE_POINTS + 2) * 3] = {};
-    for (size_t i = 0; i + 1 < n; ++i)
-    {
-        const double dx = extended[i + 1].x - extended[i].x;
-        secant[i] = dx == 0.0 ? 0.0 : (extended[i + 1].y - extended[i].y) / dx;
-    }
-    tangent[0] = secant[0];
-    tangent[n - 1] = secant[n - 2];
-    for (size_t i = 1; i + 1 < n; ++i)
-    {
-        const double before = secant[i - 1];
-        const double after = secant[i];
-        if (before == 0.0 || after == 0.0 || ((before < 0.0) != (after < 0.0)))
-            tangent[i] = 0.0;
-        else
-            tangent[i] = (before + after) / 2.0;
-    }
-    for (size_t i = 0; i + 1 < n; ++i)
-    {
-        if (secant[i] == 0.0)
-        {
-            tangent[i] = tangent[i + 1] = 0.0;
-        }
-        else
-        {
-            const double a = tangent[i] / secant[i];
-            const double b = tangent[i + 1] / secant[i];
-            const double norm = a * a + b * b;
-            if (norm > 9.0)
-            {
-                const double tau = 3.0 / sqrt(norm);
-                tangent[i] = tau * a * secant[i];
-                tangent[i + 1] = tau * b * secant[i];
-            }
-        }
-    }
-
+    if (!PrakivaCurveEngine::prepareTangents(extended, n, tangent)) return false;
+    // Preserve the original half-open segment selection (x0, x1].
     for (size_t i = 0; i + 1 < n; ++i)
     {
         const double x0 = extended[i].x;
         const double x1 = extended[i + 1].x;
-        if (x <= x0 || x > x1)
-            continue;
+        if (x <= x0 || x > x1) continue;
         const double h = x1 - x0;
-        value = hermite(extended[i].y, extended[i + 1].y,
-                        tangent[i], tangent[i + 1], h, (x - x0) / h);
+        value = PrakivaCurveEngine::interpolate(extended[i].y, extended[i + 1].y,
+                                                tangent[i], tangent[i + 1], h, (x - x0) / h);
         return isfinite(value);
     }
     value = sharedY;

@@ -16,6 +16,7 @@ struct SystemDateTimeValue {
 struct SensorSnapshotEntry {
     String componentId;
     SensorValue reading;
+    SensorValue rawReading;
     bool readSucceeded = false;
 };
 
