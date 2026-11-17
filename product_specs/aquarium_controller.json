@@ -211,7 +211,7 @@
       "id": "water_temperature_sensor_driver",
       "driver": "Ds18b20SensorDriver",
       "component_type": "physical_sensor",
-      "unit": "°C",
+      "unit": "\u00b0C",
       "resources": {
         "data": "water_temperature_gpio"
       }
@@ -261,7 +261,7 @@
       "id": "ambient_temperature_sensor_driver",
       "driver": "Dht11TemperatureDriver",
       "component_type": "physical_sensor",
-      "unit": "°C",
+      "unit": "\u00b0C",
       "resources": {
         "data": "ambient_dht11_gpio"
       }
@@ -332,6 +332,11 @@
       },
       "inputs": {},
       "parameters": {
+        "endpoint_uri": {
+          "type": "string",
+          "label": "HTTP Endpoint",
+          "default": "http://192.168.29.215:8085/add"
+        },
         "a": {
           "type": "number",
           "label": "Operand A",
@@ -347,6 +352,60 @@
           "minimum": -1000000,
           "maximum": 1000000,
           "step": 0.1
+        }
+      }
+    },
+    {
+      "id": "custom_remote_sensor_1_driver",
+      "driver": "DormantVirtualSensorDriver",
+      "component_type": "virtual_sensor",
+      "unit": "n/a",
+      "supported_protocols": [
+        "http-get",
+        "http-post"
+      ],
+      "inputs": {},
+      "parameters": {
+        "endpoint_uri": {
+          "type": "string",
+          "default": "",
+          "label": "Endpoint URL"
+        }
+      }
+    },
+    {
+      "id": "custom_remote_sensor_2_driver",
+      "driver": "DormantVirtualSensorDriver",
+      "component_type": "virtual_sensor",
+      "unit": "n/a",
+      "supported_protocols": [
+        "http-get",
+        "http-post"
+      ],
+      "inputs": {},
+      "parameters": {
+        "endpoint_uri": {
+          "type": "string",
+          "default": "",
+          "label": "Endpoint URL"
+        }
+      }
+    },
+    {
+      "id": "custom_remote_sensor_3_driver",
+      "driver": "DormantVirtualSensorDriver",
+      "component_type": "virtual_sensor",
+      "unit": "n/a",
+      "supported_protocols": [
+        "http-get",
+        "http-post"
+      ],
+      "inputs": {},
+      "parameters": {
+        "endpoint_uri": {
+          "type": "string",
+          "default": "",
+          "label": "Endpoint URL"
         }
       }
     }
@@ -425,13 +484,13 @@
     },
     {
       "id": "co2",
-      "name": "CO₂ Solenoid",
+      "name": "CO\u2082 Solenoid",
       "kind": "actuator",
       "icon": "leaf-outline",
       "channels": [
         {
           "id": "output",
-          "label": "CO₂ Solenoid",
+          "label": "CO\u2082 Solenoid",
           "valueType": "binary",
           "supportedPolicies": [
             "manual_binary",
@@ -518,7 +577,7 @@
           "id": "value",
           "label": "Water Temperature",
           "valueType": "analog",
-          "unit": "°C",
+          "unit": "\u00b0C",
           "min": 0,
           "max": 50,
           "supportedPolicies": []
@@ -552,7 +611,7 @@
           "id": "value",
           "label": "Ambient Temperature",
           "valueType": "analog",
-          "unit": "°C",
+          "unit": "\u00b0C",
           "min": -10,
           "max": 60,
           "supportedPolicies": []
@@ -618,6 +677,57 @@
         {
           "id": "value",
           "label": "A + B",
+          "valueType": "analog",
+          "unit": "n/a",
+          "min": 0,
+          "max": 100,
+          "supportedPolicies": []
+        }
+      ]
+    },
+    {
+      "id": "custom_remote_sensor_1",
+      "name": "Custom Remote Sensor 1",
+      "kind": "sensor",
+      "icon": "cloud-outline",
+      "channels": [
+        {
+          "id": "value",
+          "label": "Custom Remote Sensor 1",
+          "valueType": "analog",
+          "unit": "n/a",
+          "min": 0,
+          "max": 100,
+          "supportedPolicies": []
+        }
+      ]
+    },
+    {
+      "id": "custom_remote_sensor_2",
+      "name": "Custom Remote Sensor 2",
+      "kind": "sensor",
+      "icon": "cloud-outline",
+      "channels": [
+        {
+          "id": "value",
+          "label": "Custom Remote Sensor 2",
+          "valueType": "analog",
+          "unit": "n/a",
+          "min": 0,
+          "max": 100,
+          "supportedPolicies": []
+        }
+      ]
+    },
+    {
+      "id": "custom_remote_sensor_3",
+      "name": "Custom Remote Sensor 3",
+      "kind": "sensor",
+      "icon": "cloud-outline",
+      "channels": [
+        {
+          "id": "value",
+          "label": "Custom Remote Sensor 3",
           "valueType": "analog",
           "unit": "n/a",
           "min": 0,
@@ -728,6 +838,24 @@
       "capability_id": "remote_addition",
       "channel_id": "value",
       "component_id": "remote_addition_sensor_driver",
+      "endpoint": "get"
+    },
+    {
+      "capability_id": "custom_remote_sensor_1",
+      "channel_id": "value",
+      "component_id": "custom_remote_sensor_1_driver",
+      "endpoint": "get"
+    },
+    {
+      "capability_id": "custom_remote_sensor_2",
+      "channel_id": "value",
+      "component_id": "custom_remote_sensor_2_driver",
+      "endpoint": "get"
+    },
+    {
+      "capability_id": "custom_remote_sensor_3",
+      "channel_id": "value",
+      "component_id": "custom_remote_sensor_3_driver",
       "endpoint": "get"
     }
   ],

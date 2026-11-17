@@ -61,32 +61,37 @@ bool validateVirtualSensorParameterSchema(JsonObjectConst parameters)
         const char *id = parameter.key().c_str();
         JsonObjectConst definition = parameter.value().as<JsonObjectConst>();
         if (!id || !id[0] || definition.isNull() ||
-            String(definition["type"] | "") != "number" ||
-            !definition["label"].is<const char *>() ||
-            !definition["default"].is<float>())
+            !definition["label"].is<const char *>())
             return false;
 
+        const String type = definition["type"] | "number";
+        if (type == "string")
+        {
+            if (!definition["default"].is<const char *>() ||
+                !definition["minimum"].isUnbound() ||
+                !definition["maximum"].isUnbound() ||
+                !definition["step"].isUnbound())
+                return false;
+            continue;
+        }
+        if (type != "number" || !definition["default"].is<float>())
+            return false;
         const double defaultValue = definition["default"].as<double>();
-        if (!std::isfinite(defaultValue))
-            return false;
-
-        const bool hasMinimum = definition["minimum"].is<float>();
-        const bool hasMaximum = definition["maximum"].is<float>();
-        if (hasMinimum && !std::isfinite(definition["minimum"].as<double>()))
-            return false;
-        if (hasMaximum && !std::isfinite(definition["maximum"].as<double>()))
-            return false;
+        if (!std::isfinite(defaultValue)) return false;
+        const bool hasMinimum = !definition["minimum"].isUnbound();
+        const bool hasMaximum = !definition["maximum"].isUnbound();
+        if ((hasMinimum && (!definition["minimum"].is<float>() ||
+                            !std::isfinite(definition["minimum"].as<double>()))) ||
+            (hasMaximum && (!definition["maximum"].is<float>() ||
+                            !std::isfinite(definition["maximum"].as<double>())))) return false;
         if (hasMinimum && hasMaximum &&
-            definition["minimum"].as<double>() > definition["maximum"].as<double>())
-            return false;
+            definition["minimum"].as<double>() > definition["maximum"].as<double>()) return false;
         if ((hasMinimum && defaultValue < definition["minimum"].as<double>()) ||
-            (hasMaximum && defaultValue > definition["maximum"].as<double>()))
-            return false;
-        if (definition["step"].isUnbound() &&
+            (hasMaximum && defaultValue > definition["maximum"].as<double>())) return false;
+        if (!definition["step"].isUnbound() &&
             (!definition["step"].is<float>() ||
              !std::isfinite(definition["step"].as<double>()) ||
-             definition["step"].as<double>() <= 0.0))
-            return false;
+             definition["step"].as<double>() <= 0.0)) return false;
     }
     return true;
 }
@@ -361,6 +366,8 @@ ProductSpecResult processProductSpecification(
         virtualSensor["component_id"] = componentId;
         virtualSensor["driver"] = component["driver"] | "";
         virtualSensor["parameters"].set(component["parameters"]);
+        if (component["supported_protocols"].is<JsonArrayConst>())
+            virtualSensor["supported_protocols"].set(component["supported_protocols"]);
 
         // Associate the component with its public sensor capability so the app
         // can offer its parameter editor from the corresponding sensor view.

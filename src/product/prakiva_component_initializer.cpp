@@ -10,6 +10,7 @@
 #include "components/drivers/prakiva_dht11_sensor_driver.h"
 #include "components/drivers/prakiva_ds18b20_sensor_driver.h"
 #include "components/drivers/prakiva_http_sensor_driver.h"
+#include "components/drivers/prakiva_dormant_virtual_sensor_driver.h"
 
 namespace prakiva
 {
@@ -135,6 +136,79 @@ bool configureVirtualSensors(
             return false;
         }
 
+        // Only protocol-advertising virtual sensors accept a selected_protocol.
+        // Empty/missing means Not Configured. The supported list is immutable
+        // product metadata; selection belongs to persisted user configuration.
+        JsonVariantConst selectedValue = configuredSensors[componentId]["selected_protocol"];
+        String selectedProtocol;
+        if (!selectedValue.isUnbound() && !selectedValue.isNull())
+        {
+            if (!selectedValue.is<const char *>())
+            {
+                errorMessage = String("selected_protocol must be a string for ") + componentId;
+                return false;
+            }
+            selectedProtocol = selectedValue.as<String>();
+        }
+        JsonArrayConst supportedProtocols = declaration["supported_protocols"].as<JsonArrayConst>();
+        if (selectedProtocol.length() > 0)
+        {
+            bool supported = false;
+            for (JsonVariantConst option : supportedProtocols)
+                if (selectedProtocol == option.as<String>()) { supported = true; break; }
+            if (!supported)
+            {
+                errorMessage = String("Unsupported protocol '") + selectedProtocol + "' for " + componentId;
+                return false;
+            }
+        }
+        // Stage 2: protocol selection is accepted only by the provisioned
+        // dormant driver. Actual HTTP transport is not activated yet.
+        if (String(declaration["driver"] | "") == "DormantVirtualSensorDriver")
+        {
+            auto *slot = static_cast<DormantVirtualSensorDriver *>(driver);
+            if (apply && !slot->setSelectedProtocol(selectedProtocol))
+            {
+                errorMessage = String("Could not set protocol for ") + componentId;
+                return false;
+            }
+        }
+        else if (selectedProtocol.length() > 0)
+        {
+            errorMessage = String("Protocol selection is not implemented for ") + componentId;
+            return false;
+        }
+
+        // Request construction is separate from product-declared driver parameters.
+        // Only the provisioned HTTP slots support this Stage 3B configuration.
+        JsonVariantConst requestValue = configuredSensors[componentId]["request"];
+        if (!requestValue.isUnbound() && !requestValue.isNull() &&
+            String(declaration["driver"] | "") != "DormantVirtualSensorDriver")
+        {
+            errorMessage = String("Request configuration is unsupported for ") + componentId;
+            return false;
+        }
+        if (String(declaration["driver"] | "") == "DormantVirtualSensorDriver")
+        {
+            auto *slot = static_cast<DormantVirtualSensorDriver *>(driver);
+            JsonObjectConst request = requestValue.as<JsonObjectConst>();
+            if ((!requestValue.isUnbound() && !requestValue.isNull() && request.isNull()) ||
+                !slot->validateRequest(request))
+            {
+                errorMessage = String("Invalid request configuration for ") + componentId;
+                return false;
+            }
+            if (apply)
+            {
+                slot->bindRegistry(&registry);
+                if (!slot->applyRequest(request))
+                {
+                    errorMessage = String("Could not apply request configuration for ") + componentId;
+                    return false;
+                }
+            }
+        }
+
         // Unit is fixed product metadata, independent of app-editable numeric parameters.
         // Configure it only on application; validation must not mutate driver state.
         if (apply)
@@ -170,30 +244,36 @@ bool configureVirtualSensors(
         {
             const char *parameterId = parameter.key().c_str();
             JsonObjectConst definition = parameter.value().as<JsonObjectConst>();
-            if (String(definition["type"] | "") != "number" ||
-                !definition["default"].is<float>())
+            const String type = definition["type"] | "number";
+            const bool hasSupplied = !supplied.isNull() && !supplied[parameterId].isUnbound();
+            JsonVariantConst value = hasSupplied ? supplied[parameterId] : definition["default"];
+            if (type == "string")
+            {
+                if (!value.is<const char *>())
+                {
+                    errorMessage = String("Parameter '") + parameterId + "' for " + componentId + " must be a string.";
+                    return false;
+                }
+            }
+            else if (type == "number")
+            {
+                if (!value.is<float>())
+                {
+                    errorMessage = String("Parameter '") + parameterId + "' for " + componentId + " must be numeric.";
+                    return false;
+                }
+                const double numeric = value.as<double>();
+                if (!std::isfinite(numeric) ||
+                    (!definition["minimum"].isUnbound() && numeric < definition["minimum"].as<double>()) ||
+                    (!definition["maximum"].isUnbound() && numeric > definition["maximum"].as<double>()))
+                {
+                    errorMessage = String("Parameter '") + parameterId + "' for " + componentId + " is outside its declared range.";
+                    return false;
+                }
+            }
+            else
             {
                 errorMessage = String("Unsupported parameter schema for ") + componentId + "." + parameterId;
-                return false;
-            }
-
-            const bool hasSupplied = !supplied.isNull() && !supplied[parameterId].isUnbound();
-            JsonVariantConst value = hasSupplied
-                ? supplied[parameterId]
-                : definition["default"];
-
-            if (!value.is<float>())
-            {
-                errorMessage = String("Parameter '") + parameterId + "' for " + componentId + " must be numeric.";
-                return false;
-            }
-
-            const double numeric = value.as<double>();
-            if (!std::isfinite(numeric) ||
-                (definition["minimum"].is<float>() && numeric < definition["minimum"].as<double>()) ||
-                (definition["maximum"].is<float>() && numeric > definition["maximum"].as<double>()))
-            {
-                errorMessage = String("Parameter '") + parameterId + "' for " + componentId + " is outside its declared range.";
                 return false;
             }
             effective[parameterId].set(value);

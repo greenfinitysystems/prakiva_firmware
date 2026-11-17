@@ -7,6 +7,7 @@
 #include "components/drivers/prakiva_binary_actuator_driver.h"
 #include "components/drivers/prakiva_dummy_virtual_actuator.h"
 #include "components/drivers/prakiva_http_sensor_driver.h"
+#include "components/drivers/prakiva_dormant_virtual_sensor_driver.h"
 
 namespace prakiva
 {
@@ -20,6 +21,7 @@ IComponent *makeDummyActuatorDriver() { return new DummyActuatorDriver(); }
 IComponent *makePwmActuatorDriver() { return new PwmActuatorDriver(); }
 IComponent *makeBinaryActuatorDriver() { return new BinaryActuatorDriver(); }
 IComponent *makeHttpSensorDriver() { return new HttpSensorDriver(); }
+IComponent *makeDormantVirtualSensorDriver() { return new DormantVirtualSensorDriver(); }
 IComponent *makeDummyVirtualActuator() { return new DummyVirtualActuator(); }
 } // namespace
 
@@ -34,6 +36,7 @@ bool registerPlatformDrivers(ComponentRegistry &registry)
     if (!registry.registerFactory("BinaryActuatorDriver", makeBinaryActuatorDriver)) return false;
     if (!registry.registerFactory("DummyVirtualActuator", makeDummyVirtualActuator)) return false;
     if (!registry.registerFactory("HttpSensorDriver", makeHttpSensorDriver)) return false;
+    if (!registry.registerFactory("DormantVirtualSensorDriver", makeDormantVirtualSensorDriver)) return false;
     return true;
 }
 } // namespace prakiva

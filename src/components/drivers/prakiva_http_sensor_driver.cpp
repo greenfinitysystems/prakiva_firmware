@@ -20,7 +20,10 @@ bool HttpSensorDriver::configure(const String &url, uint32_t intervalMs) {
 }
 
 bool HttpSensorDriver::validateParameters(JsonObjectConst p) const {
-    if (p.size() != 2 || !p["a"].is<double>() || !p["b"].is<double>()) return false;
+    if (p.size() != 3 || !p["a"].is<double>() || !p["b"].is<double>() ||
+        !p["endpoint_uri"].is<const char *>()) return false;
+    const String uri = p["endpoint_uri"].as<String>();
+    if (!uri.startsWith("http://") || uri.length() > 256 || uri.length() <= 7) return false;
     return std::isfinite(p["a"].as<double>()) && std::isfinite(p["b"].as<double>());
 }
 
@@ -28,12 +31,13 @@ bool HttpSensorDriver::applyParameters(JsonObjectConst p) {
     if (!validateParameters(p)) return false;
     const double a = p["a"].as<double>();
     const double b = p["b"].as<double>();
+    const String uri = p["endpoint_uri"].as<String>();
     if (_mutex) {
         if (xSemaphoreTake(_mutex, pdMS_TO_TICKS(100)) != pdTRUE) return false;
-        _a = a; _b = b;
+        _a = a; _b = b; _url = uri;
         xSemaphoreGive(_mutex);
     } else {
-        _a = a; _b = b;
+        _a = a; _b = b; _url = uri;
     }
     return true;
 }
@@ -66,17 +70,18 @@ void HttpSensorDriver::run() {
     for (;;) {
         SensorValue next;
         next.status = MeasurementStatus::SensorDisconnected;
+        String url;
+        double a = 0, b = 0;
+        if (xSemaphoreTake(_mutex, portMAX_DELAY) == pdTRUE) {
+            url = _url; a = _a; b = _b;
+            xSemaphoreGive(_mutex);
+        }
         if (WiFi.status() == WL_CONNECTED) {
             HTTPClient http;
             http.setTimeout(2000);
-            if (http.begin(_url)) {
+            if (http.begin(url)) {
                 http.addHeader("Content-Type", "application/json");
                 JsonDocument request;
-                double a, b;
-                if (xSemaphoreTake(_mutex, portMAX_DELAY) == pdTRUE) {
-                    a = _a; b = _b;
-                    xSemaphoreGive(_mutex);
-                } else { a = 0; b = 0; }
                 request["a"] = a;
                 request["b"] = b;
                 String body;
@@ -108,9 +113,9 @@ void HttpSensorDriver::run() {
             _latest = next;
             xSemaphoreGive(_mutex);
         }
-        Serial.printf("[HTTP SENSOR] %s value=%s status=%s\n", _url.c_str(),
-                      next.valid ? next.value.numericValue.c_str() : "--",
-                      measurementStatusName(next.status));
+        // Serial.printf("[HTTP SENSOR] %s value=%s status=%s\n", url.c_str(),
+        //               next.valid ? next.value.numericValue.c_str() : "--",
+        //               measurementStatusName(next.status));
         vTaskDelay(pdMS_TO_TICKS(_intervalMs));
     }
 }
