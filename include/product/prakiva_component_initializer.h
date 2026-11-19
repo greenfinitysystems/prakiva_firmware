@@ -42,6 +42,11 @@ ProductComponentInitializationResult initializeProductComponents(
 
 // Validate and apply virtual-sensor parameter values against the compiled
 // Product Specification schema. Validation never mutates a driver.
+bool validateRemoteActuatorConfiguration(const String &runtimeManifestJson,
+    ComponentRegistry &registry, JsonObjectConst configuration, String &errorMessage);
+bool applyRemoteActuatorConfiguration(const String &runtimeManifestJson,
+    ComponentRegistry &registry, JsonObjectConst configuration, String &errorMessage);
+
 bool validateVirtualSensorConfiguration(
     const String &runtimeManifestJson,
     ComponentRegistry &registry,

@@ -9,6 +9,7 @@
 #include "core/prakiva_storage.h"
 #include "core/prakiva_json.h"
 #include "product/prakiva_product_runtime.h"
+#include "product/prakiva_actuator_dispatcher.h"
 #include "scheduler/prakiva_curve_evaluators.h"
 #include "scheduler/prakiva_threshold_evaluator.h"
 #include "scheduler/prakiva_policy_types.h"
@@ -28,7 +29,7 @@ BinaryCurveEvaluator binaryCurveEvaluator;
 ThresholdRulesEvaluator thresholdRulesEvaluator;
 
 // Keep the established evaluation cadence while integrating driver dispatch.
-constexpr uint32_t SCHEDULER_DIAGNOSTIC_INTERVAL_MS = 5000;
+constexpr uint32_t SCHEDULER_EVALUATION_INTERVAL_MS = 5000;
 
 // Trigger schedules are evaluated independently of the 5-second curve cadence.
 constexpr const char *CALENDAR_POLICY = "trigger";
@@ -99,7 +100,12 @@ bool Scheduler::reloadPolicies()
             old.capabilityId.c_str(), old.channelId.c_str());
         IActuatorDriver *driver = resolved.component ? resolved.component->asActuatorDriver() : nullptr;
         if (resolved.isOperational() && driver && old.policyType != CALENDAR_POLICY)
-            driver->setState(false);
+        {
+            NumericValue off;
+            off.numericValue = "0";
+            off.valueType = ValueType::UInt32;
+            dispatchActuatorCommand(resolved, off);
+        }
     }
 
     for (size_t i = 0; i < MAX_ACTIVE_POLICIES; ++i)
@@ -236,7 +242,8 @@ bool Scheduler::reloadPolicies()
                 policyDocument["lowAction"] = inlineConfiguration["lowAction"];
                 policyDocument["highAction"] = inlineConfiguration["highAction"];
                 serializeJson(policyDocument, policyJson);
-                Serial.printf("[THRESHOLD] %s.%s | LOADED sensor=%s component=%s low=%.3f high=%.3f actions=%s/%s\n", capabilityId, channelId, sensorId.c_str(), sensor.componentId.c_str(), inlineConfiguration["lowThreshold"].as<double>(), inlineConfiguration["highThreshold"].as<double>(), inlineConfiguration["lowAction"] | "?", inlineConfiguration["highAction"] | "?");
+                // Routine policy-load diagnostic disabled to keep the console quiet.
+                // Serial.printf("[THRESHOLD] %s.%s | LOADED sensor=%s component=%s low=%.3f high=%.3f actions=%s/%s\n", capabilityId, channelId, sensorId.c_str(), sensor.componentId.c_str(), inlineConfiguration["lowThreshold"].as<double>(), inlineConfiguration["highThreshold"].as<double>(), inlineConfiguration["lowAction"] | "?", inlineConfiguration["highAction"] | "?");
             }
             else if (manualBinary)
             {
@@ -358,7 +365,10 @@ void Scheduler::evaluateCalendarTriggers()
             Serial.printf("[CALENDAR] %s.%s | BUSY (skipped)\n",policy.capabilityId.c_str(),policy.channelId.c_str());
             continue;
         }
-        const bool accepted=driver->setState(true);
+        NumericValue command;
+        command.valueType = ValueType::UInt32;
+        command.numericValue = "1";
+        const bool accepted=dispatchActuatorCommand(resolved, command);
         Serial.printf("[CALENDAR] %04d-%02d-%02d %02d:%02d | %s.%s | %s\n",
             dt.year,dt.month,dt.day,dt.hour,dt.minute,policy.capabilityId.c_str(),
             policy.channelId.c_str(),accepted?"FIRED":"REJECTED");
@@ -376,7 +386,7 @@ void Scheduler::step()
     // every five seconds.
     const uint32_t nowMs = static_cast<uint32_t>(millis());
     if (_hasEvaluated && static_cast<uint32_t>(nowMs - _lastEvaluationMs) <
-                             SCHEDULER_DIAGNOSTIC_INTERVAL_MS)
+                             SCHEDULER_EVALUATION_INTERVAL_MS)
         return;
     _lastEvaluationMs = nowMs;
     _hasEvaluated = true;
@@ -457,7 +467,6 @@ void Scheduler::step()
         }
 
         if (!result.hasOutcome) {
-            if (runtime.policyType == POLICY_THRESHOLD_RULES) Serial.printf("[THRESHOLD] %s | HOLD (no established state)\n", channelName.c_str());
             continue;
         }
         runtime.hasEvaluationStatus = true;
@@ -473,11 +482,6 @@ void Scheduler::step()
             runtime.policyType == POLICY_THRESHOLD_RULES;
         const uint32_t target = binary ? (normalized >= 0.5 ? 1u : 0u)
             : static_cast<uint32_t>(engineeringValue * 1000.0 + 0.5);
-        if (runtime.policyType == POLICY_THRESHOLD_RULES) {
-            const char *sensorId = policyDocument["sensorComponentId"] | "";
-            const SensorSnapshotEntry *entry = findSensorSnapshot(sensorId);
-            Serial.printf("[THRESHOLD] %s | sensor=%s reading=%s low=%.3f high=%.3f decision=%s %s\n", channelName.c_str(), sensorId, entry ? entry->reading.value.numericValue.c_str() : "-", policyDocument["lowThreshold"].as<double>(), policyDocument["highThreshold"].as<double>(), target ? "ON" : "OFF", runtime.hasLastTarget && runtime.lastTarget == target ? "UNCHANGED" : "DRIVER_WRITE");
-        }
         if (runtime.hasLastTarget && runtime.lastTarget == target)
             continue;
 
@@ -485,7 +489,7 @@ void Scheduler::step()
         command.numericValue = binary ? (target ? "1" : "0")
             : String(static_cast<double>(target) / 1000.0, 3);
         command.valueType = binary ? ValueType::UInt32 : ValueType::Float32;
-        const bool applied = driver->set(command);
+        const bool applied = dispatchActuatorCommand(resolved, command);
         if (applied)
         {
             runtime.lastTarget = target;

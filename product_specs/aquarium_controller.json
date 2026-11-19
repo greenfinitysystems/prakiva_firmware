@@ -120,13 +120,6 @@
       "gpio": 21,
       "direction": "output",
       "description": "Reserved hardware assignment; not activated in this patch"
-    },
-    {
-      "id": "remote_addition_http",
-      "type": "http",
-      "url": "http://192.168.29.215:8085/add",
-      "method": "POST",
-      "interval_ms": 5000
     }
   ],
   "components": [
@@ -323,39 +316,6 @@
       "actuators": {}
     },
     {
-      "id": "remote_addition_sensor_driver",
-      "driver": "HttpSensorDriver",
-      "component_type": "virtual_sensor",
-      "unit": "n/a",
-      "resources": {
-        "data": "remote_addition_http"
-      },
-      "inputs": {},
-      "parameters": {
-        "endpoint_uri": {
-          "type": "string",
-          "label": "HTTP Endpoint",
-          "default": "http://192.168.29.215:8085/add"
-        },
-        "a": {
-          "type": "number",
-          "label": "Operand A",
-          "default": 12.5,
-          "minimum": -1000000,
-          "maximum": 1000000,
-          "step": 0.1
-        },
-        "b": {
-          "type": "number",
-          "label": "Operand B",
-          "default": 7.3,
-          "minimum": -1000000,
-          "maximum": 1000000,
-          "step": 0.1
-        }
-      }
-    },
-    {
       "id": "custom_remote_sensor_1_driver",
       "driver": "DormantVirtualSensorDriver",
       "component_type": "virtual_sensor",
@@ -408,6 +368,28 @@
           "label": "Endpoint URL"
         }
       }
+    },
+    {
+      "id": "custom_remote_actuator_1_driver",
+      "driver": "RemoteHttpActuatorDriver",
+      "component_type": "remote_actuator",
+      "parameters": {
+        "endpoint_uri": {
+          "type": "string",
+          "default": "",
+          "label": "Endpoint URL"
+        }
+      }
+    },
+    {
+      "id": "custom_remote_actuator_2_driver",
+      "driver": "DummyActuatorDriver",
+      "component_type": "remote_actuator"
+    },
+    {
+      "id": "custom_remote_actuator_3_driver",
+      "driver": "DummyActuatorDriver",
+      "component_type": "remote_actuator"
     }
   ],
   "capabilities": [
@@ -415,7 +397,7 @@
       "id": "lighting",
       "name": "Lighting Fixture",
       "kind": "actuator",
-      "icon": "sunny-outline",
+      "icon": "bulb-outline",
       "channels": [
         {
           "id": "white",
@@ -426,6 +408,9 @@
           "max": 100,
           "supportedPolicies": [
             "analog_curve"
+          ],
+          "supportedActuationMethods": [
+            "local"
           ]
         },
         {
@@ -437,6 +422,9 @@
           "max": 100,
           "supportedPolicies": [
             "analog_curve"
+          ],
+          "supportedActuationMethods": [
+            "local"
           ]
         },
         {
@@ -448,6 +436,9 @@
           "max": 100,
           "supportedPolicies": [
             "analog_curve"
+          ],
+          "supportedActuationMethods": [
+            "local"
           ]
         },
         {
@@ -459,6 +450,9 @@
           "max": 100,
           "supportedPolicies": [
             "analog_curve"
+          ],
+          "supportedActuationMethods": [
+            "local"
           ]
         }
       ]
@@ -467,7 +461,7 @@
       "id": "fan",
       "name": "Cooling Fan",
       "kind": "actuator",
-      "icon": "snow-outline",
+      "icon": "cog-outline",
       "channels": [
         {
           "id": "output",
@@ -478,6 +472,9 @@
             "binary_curve",
             "threshold_rules",
             "periodic_pulse"
+          ],
+          "supportedActuationMethods": [
+            "local"
           ]
         }
       ]
@@ -497,6 +494,9 @@
             "binary_curve",
             "threshold_rules",
             "periodic_pulse"
+          ],
+          "supportedActuationMethods": [
+            "local"
           ]
         }
       ]
@@ -516,6 +516,9 @@
             "binary_curve",
             "threshold_rules",
             "periodic_pulse"
+          ],
+          "supportedActuationMethods": [
+            "local"
           ]
         }
       ]
@@ -535,6 +538,9 @@
             "binary_curve",
             "threshold_rules",
             "periodic_pulse"
+          ],
+          "supportedActuationMethods": [
+            "local"
           ]
         }
       ]
@@ -554,6 +560,9 @@
             "binary_curve",
             "threshold_rules",
             "periodic_pulse"
+          ],
+          "supportedActuationMethods": [
+            "local"
           ]
         },
         {
@@ -563,6 +572,9 @@
           "supportedPolicies": [
             "manual_binary",
             "binary_curve"
+          ],
+          "supportedActuationMethods": [
+            "local"
           ]
         }
       ]
@@ -637,13 +649,13 @@
     },
     {
       "id": "water_distance",
-      "name": "Water Distance",
+      "name": "Water Level",
       "kind": "sensor",
-      "icon": "resize-outline",
+      "icon": "water-outline",
       "channels": [
         {
           "id": "value",
-          "label": "Water Distance",
+          "label": "Water Level",
           "valueType": "analog",
           "unit": "cm",
           "min": 0,
@@ -664,24 +676,10 @@
           "valueType": "trigger",
           "supportedPolicies": [
             "trigger"
+          ],
+          "supportedActuationMethods": [
+            "local"
           ]
-        }
-      ]
-    },
-    {
-      "id": "remote_addition",
-      "name": "Remote Addition",
-      "kind": "sensor",
-      "icon": "calculator-outline",
-      "channels": [
-        {
-          "id": "value",
-          "label": "A + B",
-          "valueType": "analog",
-          "unit": "n/a",
-          "min": 0,
-          "max": 100,
-          "supportedPolicies": []
         }
       ]
     },
@@ -733,6 +731,82 @@
           "min": 0,
           "max": 100,
           "supportedPolicies": []
+        }
+      ]
+    },
+    {
+      "id": "custom_remote_actuator_1",
+      "name": "Custom Remote Actuator 1",
+      "kind": "actuator",
+      "icon": "cloud-upload-outline",
+      "channels": [
+        {
+          "id": "output",
+          "label": "Remote Output",
+          "valueType": "analog",
+          "unit": "%",
+          "min": 0,
+          "max": 100,
+          "supportedPolicies": [
+            "analog_curve",
+            "binary_curve",
+            "manual_binary",
+            "threshold_rules"
+          ],
+          "supportedActuationMethods": [
+            "http-get",
+            "http-post"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "custom_remote_actuator_2",
+      "name": "Custom Remote Actuator 2",
+      "kind": "actuator",
+      "icon": "cloud-upload-outline",
+      "channels": [
+        {
+          "id": "output",
+          "label": "Remote Output",
+          "valueType": "analog",
+          "unit": "%",
+          "min": 0,
+          "max": 100,
+          "supportedPolicies": [
+            "analog_curve",
+            "binary_curve",
+            "manual_binary",
+            "threshold_rules"
+          ],
+          "supportedActuationMethods": [
+            "local"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "custom_remote_actuator_3",
+      "name": "Custom Remote Actuator 3",
+      "kind": "actuator",
+      "icon": "cloud-upload-outline",
+      "channels": [
+        {
+          "id": "output",
+          "label": "Remote Output",
+          "valueType": "analog",
+          "unit": "%",
+          "min": 0,
+          "max": 100,
+          "supportedPolicies": [
+            "analog_curve",
+            "binary_curve",
+            "manual_binary",
+            "threshold_rules"
+          ],
+          "supportedActuationMethods": [
+            "local"
+          ]
         }
       ]
     }
@@ -835,12 +909,6 @@
       "endpoint": "get_set"
     },
     {
-      "capability_id": "remote_addition",
-      "channel_id": "value",
-      "component_id": "remote_addition_sensor_driver",
-      "endpoint": "get"
-    },
-    {
       "capability_id": "custom_remote_sensor_1",
       "channel_id": "value",
       "component_id": "custom_remote_sensor_1_driver",
@@ -857,6 +925,24 @@
       "channel_id": "value",
       "component_id": "custom_remote_sensor_3_driver",
       "endpoint": "get"
+    },
+    {
+      "capability_id": "custom_remote_actuator_1",
+      "channel_id": "output",
+      "component_id": "custom_remote_actuator_1_driver",
+      "endpoint": "get_set"
+    },
+    {
+      "capability_id": "custom_remote_actuator_2",
+      "channel_id": "output",
+      "component_id": "custom_remote_actuator_2_driver",
+      "endpoint": "get_set"
+    },
+    {
+      "capability_id": "custom_remote_actuator_3",
+      "channel_id": "output",
+      "component_id": "custom_remote_actuator_3_driver",
+      "endpoint": "get_set"
     }
   ],
   "configuration_schema": {

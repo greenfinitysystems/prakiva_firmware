@@ -9,8 +9,8 @@
 #include "components/drivers/prakiva_binary_actuator_driver.h"
 #include "components/drivers/prakiva_dht11_sensor_driver.h"
 #include "components/drivers/prakiva_ds18b20_sensor_driver.h"
-#include "components/drivers/prakiva_http_sensor_driver.h"
 #include "components/drivers/prakiva_dormant_virtual_sensor_driver.h"
+#include "components/drivers/prakiva_remote_http_actuator_driver.h"
 
 namespace prakiva
 {
@@ -65,6 +65,172 @@ bool dependenciesReady(const ComponentNode &node, const ComponentNode *nodes, si
     return true;
 }
 
+bool configureRemoteActuators(const String &manifestJson, ComponentRegistry &registry,
+    JsonObjectConst configuration, bool apply, String &errorMessage)
+{
+    JsonDocument manifest;
+    if (deserializeJson(manifest, manifestJson)) { errorMessage = "Invalid runtime manifest"; return false; }
+    JsonArrayConst components = manifest["components"].as<JsonArrayConst>();
+    JsonVariantConst configValue = configuration["remote_actuators"];
+    JsonObjectConst entries = configValue.as<JsonObjectConst>();
+    if (!configValue.isUnbound() && !configValue.isNull() && entries.isNull()) {
+        errorMessage = "remote_actuators must be an object"; return false;
+    }
+    for (JsonPairConst entry : entries) {
+        bool found = false;
+        for (JsonVariantConst c : components)
+            if (String(c["id"] | "") == entry.key().c_str() &&
+                String(c["component_type"] | "") == "remote_actuator") found = true;
+        if (!found) { errorMessage = String("Unknown remote actuator: ") + entry.key().c_str(); return false; }
+        if (!entry.value().is<JsonObjectConst>()) { errorMessage = "Remote actuator entry must be an object"; return false; }
+    }
+    for (JsonVariantConst c : components) {
+        if (String(c["component_type"] | "") != "remote_actuator") continue;
+        const char *id = c["id"] | "";
+        const String driverType = c["driver"] | "";
+        // Placeholder remote actuator slots use the existing dummy driver.
+        // They have no network configuration until the product specification
+        // explicitly switches them to RemoteHttpActuatorDriver.
+        if (driverType == "DummyActuatorDriver") {
+            if (!entries[id].isUnbound()) {
+                errorMessage = String("Dummy remote actuator cannot have HTTP configuration: ") + id;
+                return false;
+            }
+            continue;
+        }
+        if (driverType != "RemoteHttpActuatorDriver") {
+            errorMessage = String("Unsupported remote actuator driver: ") + id; return false;
+        }
+        JsonObjectConst entry = entries[id].as<JsonObjectConst>();
+        for (JsonPairConst field : entry) {
+            String key = field.key().c_str();
+            if (key != "parameters" && key != "request" && key != "command_field") {
+                errorMessage = String("Unknown remote actuator setting: ") + key; return false;
+            }
+        }
+        // Resolve the delivery choice from the mapped capability/channel.
+        // Every channel mapped to a shared driver must agree on the method.
+        String protocol;
+        bool mapped = false;
+        JsonArrayConst channelMappings = manifest["mappings"].as<JsonArrayConst>();
+        for (JsonVariantConst mapping : channelMappings) {
+            if (String(mapping["component_id"] | "") != id) continue;
+            const char *capabilityId = mapping["capability_id"] | "";
+            const char *channelId = mapping["channel_id"] | "";
+            if (!capabilityId[0] || !channelId[0]) continue;
+            mapped = true;
+            JsonVariantConst choice =
+                configuration["actuator_channels"][capabilityId][channelId]["selected_actuation_method"];
+            if (!choice.is<const char *>()) continue;
+            const String candidate = choice.as<String>();
+            if (!protocol.isEmpty() && protocol != candidate) {
+                errorMessage = String("Conflicting actuation methods for ") + id;
+                return false;
+            }
+            protocol = candidate;
+        }
+        if (!mapped) {
+            errorMessage = String("Remote actuator has no capability mapping: ") + id;
+            return false;
+        }
+        // Channel declarations are validated by validateActuatorChannelSelections.
+        // This driver only implements HTTP GET and POST.
+        if (!protocol.isEmpty() && protocol != "http-get" && protocol != "http-post") {
+            errorMessage = String("Unsupported HTTP method for ") + id;
+            return false;
+        }
+        JsonVariantConst parametersValue = entry["parameters"];
+        JsonObjectConst parameters = parametersValue.as<JsonObjectConst>();
+        if (!parametersValue.isUnbound() && !parametersValue.isNull() && parameters.isNull()) {
+            errorMessage = String("Invalid parameters for ") + id; return false;
+        }
+        for (JsonPairConst parameter : parameters)
+            if (String(parameter.key().c_str()) != "endpoint_uri") {
+                errorMessage = String("Unknown remote actuator parameter for ") + id; return false;
+            }
+        String endpoint = parameters["endpoint_uri"] | "";
+        if (!parameters["endpoint_uri"].isUnbound() && !parameters["endpoint_uri"].is<const char *>()) {
+            errorMessage = String("Invalid endpoint for ") + id; return false;
+        }
+        if (!endpoint.isEmpty() && (!endpoint.startsWith("http://") || endpoint.length() > 256)) {
+            errorMessage = String("Invalid HTTP endpoint for ") + id; return false;
+        }
+        String field = entry["command_field"] | "command";
+        if (!entry["command_field"].isUnbound() && !entry["command_field"].is<const char *>()) {
+            errorMessage = String("Invalid command field for ") + id; return false;
+        }
+        if (field.isEmpty() || field.length() > 80 || field == "controller_time") {
+            errorMessage = String("Invalid command field for ") + id; return false;
+        }
+        JsonVariantConst requestValue = entry["request"];
+        JsonObjectConst request = requestValue.as<JsonObjectConst>();
+        if (!requestValue.isUnbound() && !requestValue.isNull() && request.isNull()) {
+            errorMessage = String("Invalid request for ") + id; return false;
+        }
+        for (JsonPairConst item : request) {
+            String key = item.key().c_str();
+            if (key != "include_controller_time" && key != "additional_json" && key != "sensor_mappings") {
+                errorMessage = String("Unknown request field for ") + id; return false;
+            }
+        }
+        if (!request["include_controller_time"].isUnbound() && !request["include_controller_time"].is<bool>()) {
+            errorMessage = String("Invalid time option for ") + id; return false;
+        }
+        JsonVariantConst extraValue = request["additional_json"];
+        JsonObjectConst extra = extraValue.as<JsonObjectConst>();
+        if (!extraValue.isUnbound() && !extra.isNull()) {
+            // valid object
+        } else if (!extraValue.isUnbound() && extra.isNull()) {
+            errorMessage = String("Invalid additional JSON for ") + id; return false;
+        }
+        for (JsonPairConst item : extra) {
+            String key = item.key().c_str();
+            if (key.isEmpty() || key == field || key == "controller_time" ||
+                item.value().is<JsonObjectConst>() || item.value().is<JsonArrayConst>() || item.value().isNull()) {
+                errorMessage = String("Invalid static JSON member for ") + id; return false;
+            }
+        }
+        JsonVariantConst mappingsValue = request["sensor_mappings"];
+        JsonArrayConst mappings = mappingsValue.as<JsonArrayConst>();
+        if (!mappingsValue.isUnbound() && mappings.isNull()) {
+            errorMessage = String("Invalid sensor mappings for ") + id; return false;
+        }
+        if (mappings.size() > 12) { errorMessage = "Too many sensor mappings"; return false; }
+        for (JsonVariantConst mapping : mappings) {
+            JsonObjectConst m = mapping.as<JsonObjectConst>();
+            if (m.isNull() || !m["component_id"].is<const char *>() || !m["field"].is<const char *>()) {
+                errorMessage = "Invalid remote actuator sensor mapping"; return false;
+            }
+            String sensor = m["component_id"].as<String>();
+            String name = m["field"].as<String>();
+            IComponent *source = registry.find(sensor.c_str());
+            if (sensor.isEmpty() || sensor.length() > 80 || name.isEmpty() || name.length() > 80 ||
+                name == field || name == "controller_time" || !extra[name].isUnbound() ||
+                !source || !source->asSensorDriver() ||
+                (!m["include"].isUnbound() && !m["include"].is<bool>())) {
+                errorMessage = "Invalid remote actuator sensor mapping"; return false;
+            }
+        }
+        JsonDocument requestDoc;
+        // A newly declared remote actuator may have no persisted request yet.
+        // Treat it as an empty request object, not JSON null.
+        if (!request.isNull())
+            requestDoc.set(request);
+        else
+            requestDoc.to<JsonObject>();
+        if (measureJson(requestDoc) > 2048) { errorMessage = "Remote actuator request too large"; return false; }
+        if (apply) {
+            IComponent *component = registry.find(id);
+            auto *driver = component ? static_cast<RemoteHttpActuatorDriver *>(component->asActuatorDriver()) : nullptr;
+            String requestJson; serializeJson(requestDoc, requestJson);
+            if (!driver || !driver->configure(protocol, endpoint, requestJson, field, &registry)) {
+                errorMessage = String("Failed to configure remote actuator: ") + id; return false;
+            }
+        }
+    }
+    return true;
+}
+
 bool configureVirtualSensors(
     const String &runtimeManifestJson,
     ComponentRegistry &registry,
@@ -107,15 +273,6 @@ bool configureVirtualSensors(
             }
             if (!declared)
             {
-                // Firmware 006 exposed the two ambient channels as configurable
-                // dummy virtual sensors. Firmware 007 promotes them to physical
-                // DHT11 channels. Ignore only these legacy parameter records;
-                // reject all other unknown IDs as before.
-                const String legacyId = configured.key().c_str();
-                if (legacyId == "ambient_temperature_sensor_driver" ||
-                    legacyId == "ambient_humidity_sensor_driver" ||
-                    legacyId == "water_temperature_sensor_driver")
-                    continue;
                 errorMessage = String("Unknown virtual sensor component: ") + configured.key().c_str();
                 return false;
             }
@@ -297,6 +454,14 @@ bool configureVirtualSensors(
 }
 } // namespace
 
+bool validateRemoteActuatorConfiguration(const String &manifest, ComponentRegistry &registry,
+    JsonObjectConst configuration, String &errorMessage)
+{ return configureRemoteActuators(manifest, registry, configuration, false, errorMessage); }
+
+bool applyRemoteActuatorConfiguration(const String &manifest, ComponentRegistry &registry,
+    JsonObjectConst configuration, String &errorMessage)
+{ return configureRemoteActuators(manifest, registry, configuration, true, errorMessage); }
+
 bool validateVirtualSensorConfiguration(
     const String &runtimeManifestJson,
     ComponentRegistry &registry,
@@ -354,7 +519,7 @@ ProductComponentInitializationResult initializeProductComponents(
 
         if (nodes[index].type == "physical_sensor" && !component->asSensorDriver())
             return failure(ProductComponentInitializationError::SensorInterfaceMismatch, id);
-        if (nodes[index].type == "physical_actuator" && !component->asActuatorDriver())
+        if ((nodes[index].type == "physical_actuator" || nodes[index].type == "remote_actuator") && !component->asActuatorDriver())
             return failure(ProductComponentInitializationError::VirtualActuatorInterfaceMismatch, id);
 
         if (nodes[index].type == "virtual_sensor" && !component->asVirtualSensorDriver())
@@ -485,32 +650,6 @@ ProductComponentInitializationResult initializeProductComponents(
         Serial.printf("[PRODUCT RUNTIME] Bound %s to DS18B20 GPIO%d\n", id, pin);
     }
 
-    // Bind HTTP-backed sensors through the same resource reference mechanism.
-    for (JsonVariantConst declaration : components)
-    {
-        if (String(declaration["driver"] | "") != "HttpSensorDriver") continue;
-        const char *id = declaration["id"] | "";
-        if (String(declaration["component_type"] | "") != "virtual_sensor")
-            return failure(ProductComponentInitializationError::InvalidComponentDeclaration, id);
-        const char *resourceId = declaration["resources"]["data"] | "";
-        bool configured = false;
-        for (JsonVariantConst resource : resources)
-        {
-            if (String(resource["id"] | "") != resourceId) continue;
-            if (String(resource["type"] | "") != "http" ||
-                !resource["url"].is<const char *>() ||
-                String(resource["method"] | "") != "POST") break;
-            auto *driver = static_cast<HttpSensorDriver *>(registry.find(id));
-            configured = driver && driver->configure(
-                String(resource["url"].as<const char *>()),
-                resource["interval_ms"] | 5000U);
-            break;
-        }
-        if (!configured)
-            return failure(ProductComponentInitializationError::InvalidComponentDeclaration, id);
-        Serial.printf("[PRODUCT RUNTIME] Bound %s to HTTP resource %s\n", id, resourceId);
-    }
-
     // Bind all inputs before any component is initialized. This allows a
     // virtual sensor to hold references to upstream drivers before begin().
     for (size_t i = 0; i < count; ++i)
@@ -591,6 +730,9 @@ ProductComponentInitializationResult initializeProductComponents(
     }
 
     String parameterError;
+    if (!configureRemoteActuators(runtimeManifestJson, registry,
+            configurationDocument.as<JsonObjectConst>(), true, parameterError))
+        return failure(ProductComponentInitializationError::InvalidComponentDeclaration, parameterError);
     if (!applyVirtualSensorConfiguration(
             runtimeManifestJson, registry, configurationDocument.as<JsonObjectConst>(), parameterError))
         return failure(ProductComponentInitializationError::InvalidComponentDeclaration, parameterError);

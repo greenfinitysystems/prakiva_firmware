@@ -7,6 +7,7 @@
 #include "components/core/prakiva_actuator_driver.h"
 #include "components/core/prakiva_sensor_driver.h"
 #include "product/prakiva_capability_resolver.h"
+#include "product/prakiva_actuator_dispatcher.h"
 #include "product/prakiva_product_runtime.h"
 #include "core/prakiva_data_acquisition.h"
 
@@ -208,7 +209,7 @@ CapabilityWriteResult writeCapabilityChannel(
         return result;
     }
 
-    if (!driver->set(value))
+    if (!dispatchActuatorCommand(resolution, value))
     {
         result.status = CapabilityOperationStatus::DriverRejected;
         return result;

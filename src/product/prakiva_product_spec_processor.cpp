@@ -183,6 +183,23 @@ ProductSpecResult processProductSpecification(
             if (!valueType[0])
                 return fail(ProductSpecError::InvalidEntry, productId);
 
+            // Actuation methods are declared per channel. This is discovery-only:
+            // the current runtime dispatch remains unchanged in this migration step.
+            if (String(kind) == "actuator")
+            {
+                JsonArrayConst methods = channel["supportedActuationMethods"].as<JsonArrayConst>();
+                if (methods.isNull() || methods.size() == 0)
+                    return fail(ProductSpecError::InvalidEntry, productId);
+                for (JsonVariantConst method : methods)
+                {
+                    if (!method.is<const char *>())
+                        return fail(ProductSpecError::InvalidEntry, productId);
+                    const String name = method.as<String>();
+                    if (name != "local" && name != "http-get" && name != "http-post")
+                        return fail(ProductSpecError::InvalidEntry, productId);
+                }
+            }
+
             const bool needsRange = String(kind) == "sensor" ||
                                     (String(kind) == "actuator" && String(valueType) == "analog");
             if (needsRange)
@@ -250,6 +267,7 @@ ProductSpecResult processProductSpecification(
             String(componentType) != "virtual_sensor" &&
             String(componentType) != "virtual_actuator" &&
             String(componentType) != "physical_actuator" &&
+            String(componentType) != "remote_actuator" &&
             String(componentType) != "actuator" &&
             String(componentType) != "service")
             return fail(ProductSpecError::InvalidVirtualSensorDeclaration, productId);
@@ -317,6 +335,17 @@ ProductSpecResult processProductSpecification(
                 if (!sourceIsActuator) return fail(ProductSpecError::InvalidVirtualSensorDeclaration, productId);
             }
         }
+        else if (String(componentType) == "remote_actuator")
+        {
+            // Remote actuators declare transport parameters but no local
+            // sensor inputs or actuator dependencies in the product specification.
+            if (hasInputs || !component["actuators"].isNull() ||
+                (hasParameters &&
+                 (!component["parameters"].is<JsonObjectConst>() ||
+                  !validateVirtualSensorParameterSchema(
+                      component["parameters"].as<JsonObjectConst>()))))
+                return fail(ProductSpecError::InvalidVirtualSensorDeclaration, productId);
+        }
         else if (hasInputs || hasParameters || !component["actuators"].isNull())
         {
             return fail(ProductSpecError::InvalidVirtualSensorDeclaration, productId);
@@ -377,6 +406,22 @@ ProductSpecResult processProductSpecification(
                 continue;
             virtualSensor["capability_id"] = mapping["capability_id"] | "";
             virtualSensor["channel_id"] = mapping["channel_id"] | "";
+            break;
+        }
+    }
+
+    JsonArray remoteActuatorsView = capabilitiesView["remote_actuators"].to<JsonArray>();
+    for (JsonVariantConst component : components) {
+        if (String(component["component_type"] | "") != "remote_actuator") continue;
+        const char *componentId = component["id"] | "";
+        JsonObject item = remoteActuatorsView.add<JsonObject>();
+        item["component_id"] = componentId;
+        item["driver"] = component["driver"] | "";
+        item["parameters"].set(component["parameters"]);
+        for (JsonVariantConst mapping : mappings) {
+            if (String(mapping["component_id"] | "") != componentId) continue;
+            item["capability_id"] = mapping["capability_id"] | "";
+            item["channel_id"] = mapping["channel_id"] | "";
             break;
         }
     }

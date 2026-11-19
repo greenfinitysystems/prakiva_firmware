@@ -19,23 +19,6 @@ bool componentsReady = false;
 CapabilityResolver runtimeCapabilityResolver;
 bool capabilityResolverReady = false;
 
-void logComponentStatuses()
-{
-    for (size_t i = 0; i < runtimeRegistry.instanceCount(); ++i)
-    {
-        const char *id = runtimeRegistry.componentIdAt(i);
-        if (!id)
-            continue;
-
-        const ComponentStatus status = runtimeRegistry.getStatus(id);
-        const char *label = status == ComponentStatus::Ready
-                                ? "READY"
-                                : status == ComponentStatus::NotInitialized
-                                      ? "NOT_INITIALIZED"
-                                      : "ERROR";
-        Serial.printf("[PRODUCT RUNTIME] Component %s: %s\n", id, label);
-    }
-}
 } // namespace
 
 bool beginProductRuntime()
@@ -132,7 +115,6 @@ bool beginProductRuntime()
         initializeProductComponents(runtimeProjections.runtimeManifestJson, runtimeRegistry,
                                     savedConfigurationJson);
     componentsReady = initialization.success;
-    logComponentStatuses();
     if (!componentsReady)
     {
         Serial.printf("[PRODUCT RUNTIME] ERROR: component initialization failed (code=%u component=%s initialized=%u)\n",
@@ -195,15 +177,143 @@ bool productCapabilityResolverReady()
     return capabilityResolverReady;
 }
 
-bool validateProductConfiguration(JsonObjectConst configuration, String &errorMessage)
+// Validate optional channel-level method selections against both capability
+// declarations and the driver currently bound by the product manifest.
+static bool validateChannelActuationSelections(
+    JsonObjectConst configuration, String &errorMessage)
+{
+    JsonVariantConst selectionsValue = configuration["actuator_channels"];
+    if (selectionsValue.isUnbound() || selectionsValue.isNull())
+        return true; // Existing persisted configurations remain valid.
+    if (!selectionsValue.is<JsonObjectConst>()) {
+        errorMessage = "actuator_channels must be an object";
+        return false;
+    }
+
+    JsonDocument capabilities;
+    if (deserializeJson(capabilities, runtimeProjections.capabilitiesJson)) {
+        errorMessage = "Invalid capability projection";
+        return false;
+    }
+
+    JsonArrayConst declared = capabilities["capabilities"].as<JsonArrayConst>();
+    if (declared.isNull()) {
+        errorMessage = "Capability projection has no capabilities";
+        return false;
+    }
+
+    JsonDocument manifestDoc;
+    if (deserializeJson(manifestDoc, runtimeProjections.runtimeManifestJson)) {
+        errorMessage = "Invalid runtime manifest";
+        return false;
+    }
+    JsonArrayConst mappings = manifestDoc["mappings"].as<JsonArrayConst>();
+    JsonArrayConst components = manifestDoc["components"].as<JsonArrayConst>();
+    if (mappings.isNull() || components.isNull()) {
+        errorMessage = "Runtime manifest missing component mappings";
+        return false;
+    }
+
+    for (JsonPairConst selection : selectionsValue.as<JsonObjectConst>()) {
+        const String capabilityId = selection.key().c_str();
+        if (!selection.value().is<JsonObjectConst>()) {
+            errorMessage = "Actuator channel selections must be objects: " + capabilityId;
+            return false;
+        }
+        JsonObjectConst channels = selection.value().as<JsonObjectConst>();
+        for (JsonPairConst channelSelection : channels) {
+            const String channelId = channelSelection.key().c_str();
+            JsonObjectConst settings = channelSelection.value().as<JsonObjectConst>();
+            if (settings.isNull()) {
+                errorMessage = "Actuator channel setting must be an object: " + capabilityId + "." + channelId;
+                return false;
+            }
+            for (JsonPairConst field : settings) {
+                if (String(field.key().c_str()) != "selected_actuation_method") {
+                    errorMessage = "Unknown actuator channel setting: " + String(field.key().c_str());
+                    return false;
+                }
+            }
+            JsonVariantConst selectedValue = settings["selected_actuation_method"];
+            if (!selectedValue.is<const char *>()) {
+                errorMessage = "Missing selected_actuation_method: " + capabilityId + "." + channelId;
+                return false;
+            }
+            const String selected = selectedValue.as<String>();
+            bool foundChannel = false;
+            bool supported = false;
+            for (JsonVariantConst capability : declared) {
+                if (String(capability["id"] | "") != capabilityId ||
+                    String(capability["kind"] | "") != "actuator")
+                    continue;
+                for (JsonVariantConst channel : capability["channels"].as<JsonArrayConst>()) {
+                    if (String(channel["id"] | "") != channelId) continue;
+                    foundChannel = true;
+                    for (JsonVariantConst method : channel["supportedActuationMethods"].as<JsonArrayConst>())
+                        if (method.as<String>() == selected) supported = true;
+                }
+            }
+            if (!foundChannel || !supported) {
+                errorMessage = "Unsupported actuation method or channel: " + capabilityId + "." + channelId;
+                return false;
+            }
+            // The advertised choice must also be executable by the bound
+            // driver. Do not infer a delivery method from a component name.
+            String componentId;
+            for (JsonVariantConst mapping : mappings) {
+                if (String(mapping["capability_id"] | "") == capabilityId &&
+                    String(mapping["channel_id"] | "") == channelId) {
+                    componentId = String(mapping["component_id"] | "");
+                    break;
+                }
+            }
+            String driverType;
+            for (JsonVariantConst component : components) {
+                if (String(component["id"] | "") == componentId) {
+                    driverType = String(component["driver"] | "");
+                    break;
+                }
+            }
+            const bool httpDriver = driverType == "RemoteHttpActuatorDriver";
+            const bool compatible = !componentId.isEmpty() && !driverType.isEmpty() &&
+                (httpDriver ? (selected == "http-get" || selected == "http-post")
+                            : selected == "local");
+            if (!compatible) {
+                errorMessage = "Actuation method incompatible with bound driver: " +
+                    capabilityId + "." + channelId;
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+bool validateProductConfiguration(JsonObjectConst configuration, String &errorMessage, String *errorCode)
 {
     if (!runtimeReady || !componentsReady)
     {
         errorMessage = "The product runtime is not ready.";
+        if (errorCode) *errorCode = "PRODUCT_RUNTIME_NOT_READY";
         return false;
     }
-    return validateVirtualSensorConfiguration(
-        runtimeProjections.runtimeManifestJson, runtimeRegistry, configuration, errorMessage);
+    if (!validateChannelActuationSelections(configuration, errorMessage))
+    {
+        if (errorCode) *errorCode = "INVALID_ACTUATOR_CONFIGURATION";
+        return false;
+    }
+    if (!validateRemoteActuatorConfiguration(runtimeProjections.runtimeManifestJson,
+            runtimeRegistry, configuration, errorMessage))
+    {
+        if (errorCode) *errorCode = "INVALID_ACTUATOR_CONFIGURATION";
+        return false;
+    }
+    if (!validateVirtualSensorConfiguration(runtimeProjections.runtimeManifestJson,
+            runtimeRegistry, configuration, errorMessage))
+    {
+        if (errorCode) *errorCode = "INVALID_VIRTUAL_SENSOR_CONFIGURATION";
+        return false;
+    }
+    return true;
 }
 
 bool applyProductConfiguration(JsonObjectConst configuration, String &errorMessage)
@@ -213,8 +323,10 @@ bool applyProductConfiguration(JsonObjectConst configuration, String &errorMessa
         errorMessage = "The product runtime is not ready.";
         return false;
     }
-    return applyVirtualSensorConfiguration(
-        runtimeProjections.runtimeManifestJson, runtimeRegistry, configuration, errorMessage);
+    return applyRemoteActuatorConfiguration(runtimeProjections.runtimeManifestJson,
+            runtimeRegistry, configuration, errorMessage) &&
+        applyVirtualSensorConfiguration(runtimeProjections.runtimeManifestJson,
+            runtimeRegistry, configuration, errorMessage);
 }
 
 } // namespace prakiva

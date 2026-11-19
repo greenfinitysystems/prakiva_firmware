@@ -1,3 +1,4 @@
+#include "core/prakiva_reboot.h"
 #include "core/prakiva_protocol.h"
 
 #include <ArduinoJson.h>
@@ -19,6 +20,7 @@
 #include "components/core/prakiva_virtual_actuator_driver.h"
 #include "product/prakiva_capability_resolver.h"
 #include "product/prakiva_capability_operations.h"
+#include "product/prakiva_actuator_dispatcher.h"
 #include "scheduler/prakiva_scheduler.h"
 
 namespace prakiva
@@ -105,6 +107,7 @@ namespace prakiva
 
             JsonObject operations = data["operations"].to<JsonObject>();
             operations["get_capabilities"] = true;
+            operations["factory_reset_controller"] = true;
             operations["invoke_actuator"] = true;
             operations["get_actuator_execution_state"] = true;
             operations["get_capability"] = true;
@@ -123,6 +126,8 @@ namespace prakiva
             data["capabilities"].set(capabilityProjection["capabilities"]);
             if (capabilityProjection["virtual_sensors"].is<JsonArray>())
                 data["virtual_sensors"].set(capabilityProjection["virtual_sensors"]);
+            if (capabilityProjection["remote_actuators"].is<JsonArray>())
+                data["remote_actuators"].set(capabilityProjection["remote_actuators"]);
 
             String output;
             serializeJson(response, output);
@@ -343,7 +348,10 @@ namespace prakiva
             NumericValue state;
             if (!driver->get(state) || state.numericValue != "0")
                 return makeErrorResponse(requestId, "ACTUATOR_BUSY", "Virtual actuator is not idle.");
-            if (!driver->setState(true))
+            NumericValue command;
+            command.valueType = ValueType::UInt32;
+            command.numericValue = "1";
+            if (!dispatchActuatorCommand(resolved, command))
                 return makeErrorResponse(requestId, "ACTUATOR_REJECTED", "Virtual actuator rejected the invocation.");
             JsonDocument response;
             response["request_id"] = requestId;
@@ -497,8 +505,10 @@ namespace prakiva
                 return makeErrorResponse(requestId, "INVALID_REQUEST", "configuration must be a JSON object.");
 
             String validationMessage;
-            if (!validateProductConfiguration(configuration.as<JsonObjectConst>(), validationMessage))
-                return makeErrorResponse(requestId, "INVALID_VIRTUAL_SENSOR_CONFIGURATION",
+            String validationErrorCode;
+            if (!validateProductConfiguration(configuration.as<JsonObjectConst>(),
+                    validationMessage, &validationErrorCode))
+                return makeErrorResponse(requestId, validationErrorCode.c_str(),
                                          validationMessage.c_str());
 
             uint32_t configurationTimestamp = 0;
@@ -515,8 +525,8 @@ namespace prakiva
                 return makeErrorResponse(requestId, "VIRTUAL_SENSOR_APPLY_FAILED",
                                          validationMessage.c_str());
 
-            // Rebuild the diagnostic policy runtime from the just-committed
-            // configuration. Actuator dispatch remains deliberately disabled.
+            // Reload active scheduler policies from the committed configuration.
+            // Actuator commands are dispatched through the resolved drivers.
             if (scheduler.ready() && !scheduler.reloadPolicies())
                 return makeErrorResponse(requestId, "SCHEDULER_RELOAD_FAILED",
                                          "Configuration was saved, but the scheduler could not reload its policy definitions.");
@@ -1159,6 +1169,51 @@ namespace prakiva
             if (!isConfigReady())
                 return makeErrorResponse(requestId, "CONFIG_NOT_READY", "The configuration state is not initialized.");
             return makeSetWifiResponse(requestId, request);
+        }
+
+        if (operation == "reboot_controller")
+        {
+            if (!isConfigReady())
+                return makeErrorResponse(requestId, "CONFIG_NOT_READY", "The configuration state is not initialized.");
+            String authError;
+            if (!requireOwnerSession(requestId, request, authError))
+                return authError;
+            JsonDocument response;
+            response["request_id"] = requestId;
+            response["protocol_version"] = PROTOCOL_VERSION;
+            response["status"] = "ok";
+            JsonObject data = response["data"].to<JsonObject>();
+            data["reconnect_required"] = true;
+            data["reboot_scheduled"] = true;
+            String output;
+            serializeJson(response, output);
+            scheduleControllerReboot();
+            return output;
+        }
+
+        if (operation == "factory_reset_controller")
+        {
+            if (!isConfigReady())
+                return makeErrorResponse(requestId, "CONFIG_NOT_READY", "The configuration state is not initialized.");
+            String authError;
+            if (!requireOwnerSession(requestId, request, authError))
+                return authError;
+            // Require a deliberate, exact confirmation in addition to the authenticated session.
+            if (!request["confirmation"].is<const char *>() ||
+                request["confirmation"].as<String>() != "ERASE EVERYTHING")
+                return makeErrorResponse(requestId, "CONFIRMATION_REQUIRED", "Enter ERASE EVERYTHING to confirm factory reset.");
+            if (!scheduleControllerFactoryReset())
+                return makeErrorResponse(requestId, "RESET_IN_PROGRESS", "Factory reset is already scheduled.");
+            JsonDocument response;
+            response["request_id"] = requestId;
+            response["protocol_version"] = PROTOCOL_VERSION;
+            response["status"] = "ok";
+            JsonObject data = response["data"].to<JsonObject>();
+            data["factory_reset_scheduled"] = true;
+            data["reconnect_required"] = true;
+            String output;
+            serializeJson(response, output);
+            return output;
         }
 
         if (operation == "reset_controller")

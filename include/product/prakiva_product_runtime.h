@@ -23,7 +23,7 @@ bool productCapabilityResolverReady();
 
 // Controller-owned virtual sensor parameters are validated against the
 // compiled Product Specification and applied to the active driver instances.
-bool validateProductConfiguration(JsonObjectConst configuration, String &errorMessage);
+bool validateProductConfiguration(JsonObjectConst configuration, String &errorMessage, String *errorCode = nullptr);
 bool applyProductConfiguration(JsonObjectConst configuration, String &errorMessage);
 
 } // namespace prakiva

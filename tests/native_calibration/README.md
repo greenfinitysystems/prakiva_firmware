@@ -1,1 +1,0 @@
-Run: g++ -std=c++17 -Iinclude tests/native_calibration/test_curve_engine.cpp src/core/prakiva_curve_engine.cpp src/core/prakiva_calibration_curve.cpp -o /tmp/prakiva_curve_test && /tmp/prakiva_curve_test

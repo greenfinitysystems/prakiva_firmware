@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include "core/prakiva_reboot.h"
 
 #include "core/prakiva_config.h"
 #include "core/prakiva_identity.h"
@@ -15,6 +16,9 @@
 #include "scheduler/prakiva_scheduler.h"
 
 #include <LittleFS.h>
+#include <Preferences.h>
+#include <WiFi.h>
+#include <nvs_flash.h>
 
 // The editor configuration is nested JSON; allow adequate stack for bounded parsing.
 SET_LOOP_TASK_STACK_SIZE(16 * 1024);
@@ -24,6 +28,71 @@ namespace
     constexpr unsigned long SERIAL_BAUD_RATE = 115200;
 
 } // namespace
+
+namespace prakiva {
+namespace {
+    bool rebootPending = false;
+    bool factoryResetPending = false;
+    unsigned long rebootRequestedAt = 0;
+}
+void scheduleControllerReboot() { rebootPending = true; rebootRequestedAt = millis(); }
+bool scheduleControllerFactoryReset() {
+    if (factoryResetPending) return false;
+    factoryResetPending = true;
+    rebootRequestedAt = millis();
+    return true;
+}
+void processPendingControllerReboot() {
+    if (millis() - rebootRequestedAt < 1500UL) return;
+    if (factoryResetPending) {
+        Serial.println("[FACTORY RESET] Starting destructive erase");
+        Serial.flush();
+        // Preserve the immutable device identity before erasing the NVS partition.
+        const String identity = getDeviceId();
+        if (identity.length() != 32) {
+            Serial.println("[FACTORY RESET] ABORT: invalid device identity");
+            factoryResetPending = false;
+            return;
+        }
+        // Stop the active HTTP/Wi-Fi stack before erasing its NVS state.
+        WiFi.disconnect(true, true);
+        WiFi.mode(WIFI_OFF);
+        LittleFS.end();
+        if (!LittleFS.format()) {
+            Serial.println("[FACTORY RESET] FAILED: LittleFS format");
+            factoryResetPending = false;
+            ESP.restart();
+            return;
+        }
+        const esp_err_t erased = nvs_flash_erase();
+        const esp_err_t initialized = erased == ESP_OK ? nvs_flash_init() : erased;
+        if (initialized != ESP_OK) {
+            Serial.printf("[FACTORY RESET] FAILED: NVS erase/init (%d)\n", (int)initialized);
+            ESP.restart();
+            return;
+        }
+        Preferences identityStore;
+        if (!identityStore.begin("prakiva", false)) {
+            Serial.println("[FACTORY RESET] FAILED: identity namespace");
+            ESP.restart();
+            return;
+        }
+        const bool restored = identityStore.putString("device_id", identity) > 0 &&
+                              identityStore.getString("device_id", "") == identity;
+        identityStore.end();
+        Serial.println(restored ? "[FACTORY RESET] Complete; rebooting unclaimed" :
+                                 "[FACTORY RESET] FAILED: identity restore; rebooting");
+        Serial.flush();
+        ESP.restart();
+        return;
+    }
+    if (rebootPending) {
+        Serial.println("[SYSTEM] Reboot requested; restarting");
+        Serial.flush();
+        ESP.restart();
+    }
+}
+}
 
 void setup()
 {
@@ -120,6 +189,7 @@ void loop()
     prakiva::history.flush();
     prakiva::scheduler.step();
     prakiva::handleWifiApi();
+    prakiva::processPendingControllerReboot();
     prakiva::updateIndicator();
     delay(2);
 }

@@ -271,11 +271,9 @@ namespace prakiva
         }
         else
         {
-            // Backward compatibility: older firmware stored the configuration
-            // itself as the root object, without a trustworthy timestamp.
-            storedConfiguration = record.as<JsonObjectConst>();
-            configurationTimestamp = 0;
-            Serial.println("[STORAGE] Legacy configuration format detected; timestamp unavailable until next save");
+            errorCode = "CONFIGURATION_READ_FAILED";
+            errorMessage = "The saved configuration record has an invalid structure.";
+            return false;
         }
 
         const size_t jsonSize = measureJson(storedConfiguration);
