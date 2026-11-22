@@ -1,3 +1,4 @@
+#include "core/prakiva_boot_log.h"
 #include "product/prakiva_product_runtime.h"
 
 #include "components/drivers/prakiva_driver_registration.h"
@@ -106,6 +107,8 @@ bool beginProductRuntime()
                                configurationErrorCode, configurationErrorMessage))
     {
         if (configurationErrorCode != "CONFIGURATION_NOT_FOUND")
+            bootLogWarning("saved_configuration", String("Unable to load saved configuration: ") + configurationErrorCode);
+        if (configurationErrorCode != "CONFIGURATION_NOT_FOUND")
             Serial.printf("[PRODUCT RUNTIME] WARNING: saved configuration unavailable (%s); using defaults\\n",
                           configurationErrorCode.c_str());
         savedConfigurationJson = "{}";
@@ -117,6 +120,7 @@ bool beginProductRuntime()
     componentsReady = initialization.success;
     if (!componentsReady)
     {
+        bootLogFailure("components", String("Component initialization failed: ") + initialization.componentId + " code=" + String(static_cast<unsigned>(initialization.error)));
         Serial.printf("[PRODUCT RUNTIME] ERROR: component initialization failed (code=%u component=%s initialized=%u)\n",
                       static_cast<unsigned>(initialization.error),
                       initialization.componentId.c_str(),
@@ -137,6 +141,7 @@ bool beginProductRuntime()
     else
     {
         Serial.println("[PRODUCT RUNTIME] ERROR: capability resolver initialization failed");
+        bootLogWarning("capability_resolver", "Capability resolver initialization failed");
     }
 
     runtimeReady = true;

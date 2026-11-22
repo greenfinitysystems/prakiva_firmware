@@ -36,6 +36,8 @@ private:
     TaskHandle_t _task = nullptr;
     bool _begun = false;
     uint32_t _configGeneration = 0;
+    bool _httpFaultActive = false;
+    uint8_t _consecutiveHttpFailures = 0;
     SensorValue _latest;
 };
 } // namespace prakiva

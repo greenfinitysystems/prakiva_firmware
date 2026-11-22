@@ -99,7 +99,7 @@ bool Scheduler::reloadPolicies()
         const auto resolved = productCapabilityResolver().resolve(
             old.capabilityId.c_str(), old.channelId.c_str());
         IActuatorDriver *driver = resolved.component ? resolved.component->asActuatorDriver() : nullptr;
-        if (resolved.isOperational() && driver && old.policyType != CALENDAR_POLICY)
+        if (resolved.isOperational() && driver && old.policyType != CALENDAR_POLICY && old.policyType != POLICY_SLAVE)
         {
             NumericValue off;
             off.numericValue = "0";
@@ -165,6 +165,10 @@ bool Scheduler::reloadPolicies()
         {
             const char *channelId = policyPair.key().c_str();
             const char *type = policyName(policyPair.value());
+            // Slave channels are deliberately excluded from the scheduled policy inventory.
+            // Their driver can only be commanded by the authenticated external API.
+            if (strcmp(type, POLICY_SLAVE) == 0)
+                continue;
             const bool analog = strcmp(type, POLICY_ANALOG_CURVE) == 0;
             const bool binary = strcmp(type, POLICY_BINARY_CURVE) == 0;
             const bool manualBinary = strcmp(type, POLICY_MANUAL_BINARY) == 0;

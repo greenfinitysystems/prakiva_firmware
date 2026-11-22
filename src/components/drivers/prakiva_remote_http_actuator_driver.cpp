@@ -1,6 +1,8 @@
 #include "components/drivers/prakiva_remote_http_actuator_driver.h"
 #include "components/core/prakiva_remote_http_transport.h"
 #include "core/prakiva_time.h"
+#include "core/prakiva_alerts.h"
+#include "core/prakiva_cycle_settings.h"
 #include <WiFi.h>
 #include <ArduinoJson.h>
 #include <cmath>
@@ -34,6 +36,7 @@ bool RemoteHttpActuatorDriver::configure(const String &protocol, const String &e
     if (_busy || _pendingReady) { xSemaphoreGive(_mutex); return false; }
     _protocol = protocol; _endpoint = endpoint; _requestJson = requestJson;
     _commandField = commandField; _registry = registry;
+    _httpFaultActive = false; _consecutiveHttpFailures = 0;
     xSemaphoreGive(_mutex);
     return true;
 }
@@ -83,6 +86,15 @@ void RemoteHttpActuatorDriver::run() {
         protocol = _protocol; endpoint = _endpoint; request = _requestJson;
         field = _commandField; registry = _registry;
         xSemaphoreGive(_mutex);
+        // Minimum spacing between HTTP attempts. This wait runs only in the
+        // asynchronous worker, never in the scheduler/main loop.
+        if (_hasAttempted) {
+            const uint32_t intervalMs = remoteActuatorIntervalSeconds() * 1000UL;
+            const uint32_t elapsed = millis() - _lastAttemptMs;
+            if (elapsed < intervalMs) vTaskDelay(pdMS_TO_TICKS(intervalMs - elapsed));
+        }
+        _lastAttemptMs = millis();
+        _hasAttempted = true;
         double numeric = strtod(command.numericValue.c_str(), nullptr);
         int code = -1;
         if (WiFi.status() == WL_CONNECTED) {
@@ -91,6 +103,37 @@ void RemoteHttpActuatorDriver::run() {
             const RemoteHttpResult result = executeRemoteHttpRequest(
                 protocol, endpoint, request, registry, valid, now, field.c_str(), &numeric);
             code = result.httpCode;
+        }
+        // Only report transitions; a persistently failing endpoint must not flood
+        // the durable alert mailbox. Never include query strings or credentials.
+        const bool succeeded = code == 200;
+        bool reportFailure = false;
+        bool reportRecovery = false;
+        if (succeeded) {
+            reportRecovery = _httpFaultActive;
+            _httpFaultActive = false;
+            _consecutiveHttpFailures = 0;
+        } else if (!_httpFaultActive) {
+            if (_consecutiveHttpFailures < 3) ++_consecutiveHttpFailures;
+            if (_consecutiveHttpFailures == 3) {
+                _httpFaultActive = true;
+                reportFailure = true;
+            }
+        }
+        if (reportFailure || reportRecovery) {
+            String source = endpoint.substring(0, endpoint.indexOf('?') < 0 ? endpoint.length() : endpoint.indexOf('?'));
+            // A URL may contain userinfo; redact it as well.
+            const int scheme = source.indexOf("://");
+            if (scheme >= 0) {
+                const int at = source.indexOf('@', scheme + 3);
+                const int slash = source.indexOf('/', scheme + 3);
+                if (at >= 0 && (slash < 0 || at < slash))
+                    source = source.substring(0, scheme + 3) + source.substring(at + 1);
+            }
+            if (reportRecovery)
+                queueAlert("HTTP_ACTUATOR_RECOVERED", source, "Remote actuator HTTP request succeeded");
+            else
+                queueAlert("HTTP_ACTUATOR_FAILED", source, String("Three consecutive remote actuator HTTP requests failed (last HTTP ") + code + ")");
         }
         if (xSemaphoreTake(_mutex, portMAX_DELAY) == pdTRUE) {
             _httpCode = code; _succeeded = code == 200; _completed = true;

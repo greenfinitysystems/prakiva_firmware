@@ -1,5 +1,7 @@
 #include "components/drivers/prakiva_dormant_virtual_sensor_driver.h"
 #include "core/prakiva_time.h"
+#include "core/prakiva_alerts.h"
+#include "core/prakiva_cycle_settings.h"
 #include <ArduinoJson.h>
 #include "components/core/prakiva_remote_http_transport.h"
 #include <WiFi.h>
@@ -91,7 +93,9 @@ namespace prakiva
                     return false;
                 String id = map["component_id"].as<String>();
                 String field = map["field"].as<String>();
-                if (id.isEmpty() || field.isEmpty() || field == "controller_time" || id.length() > 80 || field.length() > 80)
+                const bool included = map["include"].isUnbound() || map["include"].as<bool>();
+                if (id.isEmpty() || id.length() > 80 || field.length() > 80 ||
+                    (included && (field.isEmpty() || field == "controller_time")))
                     return false;
                 if (!map["include"].isUnbound() && !map["include"].is<bool>())
                     return false;
@@ -168,6 +172,7 @@ namespace prakiva
     }
     void DormantVirtualSensorDriver::run()
     {
+        uint32_t observedGeneration = UINT32_MAX;
         for (;;)
         {
             String protocol, url, unit, requestConfig;
@@ -180,6 +185,12 @@ namespace prakiva
                 requestConfig = _requestJson;
                 generation = _configGeneration;
                 xSemaphoreGive(_mutex);
+            }
+            if (generation != observedGeneration)
+            {
+                _httpFaultActive = false;
+                _consecutiveHttpFailures = 0;
+                observedGeneration = generation;
             }
             SensorValue next;
             next.status = MeasurementStatus::Invalid;
@@ -230,7 +241,42 @@ namespace prakiva
                 vTaskDelay(pdMS_TO_TICKS(500));
                 continue;
             }
-            vTaskDelay(pdMS_TO_TICKS(5000));
+            // The published sensor reading is authoritative. Report one event
+            // per failure/recovery transition, not one per polling iteration.
+            bool reportFailure = false;
+            bool reportRecovery = false;
+            if (next.valid)
+            {
+                reportRecovery = _httpFaultActive;
+                _httpFaultActive = false;
+                _consecutiveHttpFailures = 0;
+            }
+            else if (!_httpFaultActive)
+            {
+                if (_consecutiveHttpFailures < 3) ++_consecutiveHttpFailures;
+                if (_consecutiveHttpFailures == 3)
+                {
+                    _httpFaultActive = true;
+                    reportFailure = true;
+                }
+            }
+            if (reportFailure || reportRecovery)
+            {
+                String source = url.substring(0, url.indexOf('?') < 0 ? url.length() : url.indexOf('?'));
+                const int scheme = source.indexOf("://");
+                if (scheme >= 0)
+                {
+                    const int at = source.indexOf('@', scheme + 3);
+                    const int slash = source.indexOf('/', scheme + 3);
+                    if (at >= 0 && (slash < 0 || at < slash))
+                        source = source.substring(0, scheme + 3) + source.substring(at + 1);
+                }
+                if (reportRecovery)
+                    queueAlert("HTTP_SENSOR_RECOVERED", source, "Remote sensor response recovered");
+                else
+                    queueAlert("HTTP_SENSOR_FAILED", source, "Three consecutive remote sensor HTTP requests or responses failed");
+            }
+            vTaskDelay(pdMS_TO_TICKS(remoteSensorIntervalSeconds() * 1000UL));
         }
     }
 } // namespace prakiva

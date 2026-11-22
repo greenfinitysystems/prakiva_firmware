@@ -204,8 +204,9 @@ bool configureRemoteActuators(const String &manifestJson, ComponentRegistry &reg
             String sensor = m["component_id"].as<String>();
             String name = m["field"].as<String>();
             IComponent *source = registry.find(sensor.c_str());
-            if (sensor.isEmpty() || sensor.length() > 80 || name.isEmpty() || name.length() > 80 ||
-                name == field || name == "controller_time" || !extra[name].isUnbound() ||
+            const bool included = m["include"].isUnbound() || m["include"].as<bool>();
+            if (sensor.isEmpty() || sensor.length() > 80 || name.length() > 80 ||
+                (included && (name.isEmpty() || name == field || name == "controller_time" || !extra[name].isUnbound())) ||
                 !source || !source->asSensorDriver() ||
                 (!m["include"].isUnbound() && !m["include"].is<bool>())) {
                 errorMessage = "Invalid remote actuator sensor mapping"; return false;

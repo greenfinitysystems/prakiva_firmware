@@ -1,3 +1,4 @@
+#include "core/prakiva_network_monitor.h"
 #include <Arduino.h>
 #include "core/prakiva_reboot.h"
 
@@ -10,6 +11,8 @@
 #include "core/prakiva_data_acquisition.h"
 #include "core/prakiva_history.h"
 #include "core/prakiva_calibration_service.h"
+#include "core/prakiva_alerts.h"
+#include "core/prakiva_boot_log.h"
 
 #include "product/prakiva_product_runtime.h"
 #include "components/core/prakiva_actuator_driver.h"
@@ -105,30 +108,55 @@ void setup()
     prakiva::beginIndicator();
     prakiva::updateIndicator();
 
+    // Mount before NVS identity/configuration/time and product initialization.
+    // A mount failure cannot itself be written to LittleFS; preserve data (no auto-format).
+    const bool storageOk = prakiva::beginStorage();
+    if (storageOk) {
+        if (!prakiva::beginBootLog())
+            Serial.println("[BOOT LOG] Unable to persist startup record");
+    } else {
+        Serial.println("[STORAGE] Initialization FAILED; boot log unavailable");
+        prakiva::setIndicatorFault(prakiva::IndicatorFault::StorageInitialization);
+    }
+
+
     if (!prakiva::beginIdentity())
     {
         Serial.println("[IDENTITY] Initialization FAILED");
+        prakiva::bootLogFailure("identity", "Device identity initialization failed");
         prakiva::setIndicatorFault(prakiva::IndicatorFault::IdentityInitialization);
         return;
     }
 
+    prakiva::bootLogInfo("identity", "Device identity initialized");
+
     if (!prakiva::beginConfig())
     {
         Serial.println("[CONFIG] Initialization FAILED");
+        prakiva::bootLogFailure("configuration", "NVS setup configuration initialization failed");
         prakiva::setIndicatorFault(prakiva::IndicatorFault::ConfigurationInitialization);
         return;
     }
 
+    prakiva::bootLogInfo("configuration", "NVS setup configuration initialized");
+
     if (!prakiva::beginTime())
     {
         Serial.println("[TIME] Initialization FAILED; continuing without time settings");
+        prakiva::bootLogWarning("time", "Time initialization failed; continuing");
     }
 
-    if (!prakiva::beginStorage())
-    {
-        Serial.println("[STORAGE] Initialization FAILED; configuration persistence unavailable");
-        prakiva::setIndicatorFault(prakiva::IndicatorFault::StorageInitialization);
+    prakiva::bootLogInfo("time", prakiva::isClockValid() ? "System clock valid after time initialization" : "System clock not yet valid; timestamp may become available after synchronization");
+
+    prakiva::beginNetworkMonitor();
+    prakiva::bootLogInfo("network_monitor", "Network monitoring initialized");
+
+    if (!prakiva::beginAlerts()) {
+        Serial.println("[ALERTS] Mailbox unavailable; alerts will not be retained");
+        prakiva::bootLogWarning("alerts", "Persistent alert mailbox unavailable");
     }
+
+    else prakiva::bootLogInfo("alerts", "Persistent alert mailbox initialized");
 
     // LittleFS.remove("/configuration.json");
     // LittleFS.remove("/configuration.bak");
@@ -137,31 +165,49 @@ void setup()
     if (!prakiva::beginProductRuntime())
     {
         Serial.println("[PRODUCT RUNTIME] Initialization FAILED");
+        prakiva::bootLogFailure("product_runtime", "Product runtime initialization failed");
         return;
     }
 
-    if (!prakiva::calibration.begin())
+    prakiva::bootLogInfo("product_runtime", "Product runtime initialized");
+    if (!prakiva::calibration.begin()) {
         Serial.println("[CALIBRATION] Initialization FAILED; continuing without calibration");
+        prakiva::bootLogWarning("calibration", "Calibration initialization failed");
+    }
+
+    else prakiva::bootLogInfo("calibration", "Sensor calibration initialized");
 
     if (!prakiva::data_acquisition.begin(prakiva::productComponentRegistry()))
     {
         Serial.println("[DATA ACQUISITION] Initialization FAILED");
+        prakiva::bootLogWarning("data_acquisition", "Data acquisition initialization failed");
     }
+    else prakiva::bootLogInfo("data_acquisition", "Sensor acquisition initialized");
+
     if (!prakiva::history.begin(prakiva::productComponentRegistry(), prakiva::activeProductProjections().runtimeManifestJson))
     {
         Serial.println("[HISTORY] Initialization FAILED; controller will continue without history");
+        prakiva::bootLogWarning("history", "History initialization failed");
     }
+
+    else prakiva::bootLogInfo("history", "Sensor history initialized");
 
     if (!prakiva::scheduler.init())
     {
         Serial.println("[SCHEDULER] Initialization FAILED; controller will continue without policy execution");
+        prakiva::bootLogWarning("scheduler", "Scheduler initialization failed");
     }
+
+    else prakiva::bootLogInfo("scheduler", "Scheduler initialized");
 
     if (!prakiva::beginWifiApi())
     {
         Serial.println("[WIFI] Initialization FAILED");
+        prakiva::bootLogFailure("wifi_api", "Wi-Fi API initialization failed");
         return;
     }
+    prakiva::bootLogInfo("wifi_api", "Wi-Fi API initialized; network connectivity may still be pending");
+    prakiva::finishBootLog();
 }
 
 // Progress actuator-owned operations independently of policy evaluation.
@@ -189,6 +235,7 @@ void loop()
     prakiva::history.flush();
     prakiva::scheduler.step();
     prakiva::handleWifiApi();
+    prakiva::updateNetworkMonitor();
     prakiva::processPendingControllerReboot();
     prakiva::updateIndicator();
     delay(2);

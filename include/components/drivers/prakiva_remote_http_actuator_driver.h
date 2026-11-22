@@ -31,6 +31,10 @@ private:
     NumericValue _pending;
     bool _hasAccepted = false, _pendingReady = false, _busy = false;
     bool _completed = false, _succeeded = false;
+    bool _httpFaultActive = false;
+    uint8_t _consecutiveHttpFailures = 0;
     int _httpCode = -1;
+    uint32_t _lastAttemptMs = 0;
+    bool _hasAttempted = false;
 };
 } // namespace prakiva

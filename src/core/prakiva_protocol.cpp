@@ -1,7 +1,10 @@
+#include "core/prakiva_cycle_settings.h"
+#include "core/prakiva_network_monitor.h"
 #include "core/prakiva_reboot.h"
 #include "core/prakiva_protocol.h"
 
 #include <ArduinoJson.h>
+#include <WiFi.h>
 #include <freertos/FreeRTOS.h>
 
 #include "core/prakiva_config.h"
@@ -12,9 +15,11 @@
 #include "core/prakiva_storage.h"
 #include "core/prakiva_json.h"
 #include "core/prakiva_history.h"
+#include "core/prakiva_alerts.h"
+#include "core/prakiva_boot_log.h"
 #include "core/prakiva_calibration_service.h"
 #include "core/prakiva_data_acquisition.h"
-#include <math.h>
+#include <cstring>
 
 #include "product/prakiva_product_runtime.h"
 #include "components/core/prakiva_virtual_actuator_driver.h"
@@ -22,6 +27,7 @@
 #include "product/prakiva_capability_operations.h"
 #include "product/prakiva_actuator_dispatcher.h"
 #include "scheduler/prakiva_scheduler.h"
+#include "scheduler/prakiva_policy_types.h"
 
 namespace prakiva
 {
@@ -109,6 +115,14 @@ namespace prakiva
             operations["get_capabilities"] = true;
             operations["factory_reset_controller"] = true;
             operations["invoke_actuator"] = true;
+            operations["set_slave_actuator"] = true;
+            operations["get_alerts"] = true;
+            operations["get_last_boot_log"] = true;
+            operations["get_system_timing"] = true;
+            operations["set_system_timing"] = true;
+            operations["get_network_monitor"] = true;
+            operations["set_network_monitor"] = true;
+            operations["acknowledge_alerts"] = true;
             operations["get_actuator_execution_state"] = true;
             operations["get_capability"] = true;
             operations["get_sensor_history"] = true;
@@ -327,6 +341,94 @@ namespace prakiva
 
         // Explicit operation invocation: only virtual actuator channels are eligible.
         // No GPIO/physical actuator can be invoked through this endpoint.
+        // Unauthenticated by owner session, but restricted to explicitly opted-in
+        // channels with a configured slave policy and matching channel secret.
+        String makeSlaveActuatorResponse(const String &requestId, const JsonDocument &request)
+        {
+            const String capabilityId = request["capability_id"] | "";
+            const String channelId = request["channel_id"] | "";
+            const String suppliedKey = request["secret_key"] | "";
+            JsonVariantConst value = request["value"];
+            if (capabilityId.isEmpty() || channelId.isEmpty() ||
+                capabilityId.length() > 64 || channelId.length() > 64 ||
+                suppliedKey.isEmpty() || suppliedKey.length() > 128 ||
+                (!value.is<float>() && !value.is<int>()))
+                return makeErrorResponse(requestId, "INVALID_REQUEST", "Invalid target, key, or numeric value.");
+
+            if (!productCapabilityResolverReady())
+                return makeErrorResponse(requestId, "CAPABILITY_RUNTIME_NOT_READY", "Capability resolver is unavailable.");
+            const auto resolved = productCapabilityResolver().resolve(capabilityId.c_str(), channelId.c_str());
+            if (!resolved.isOperational() || resolved.kind != "actuator" || !resolved.component ||
+                !resolved.component->asActuatorDriver())
+                return makeErrorResponse(requestId, "ACTUATOR_NOT_OPERATIONAL", "Actuator channel is unavailable.");
+
+            // The developer's Product Specification is the authority for
+            // whether this channel can ever be used in slave mode.
+            JsonDocument projection;
+            if (deserializeJson(projection, activeProductProjections().capabilitiesJson))
+                return makeErrorResponse(requestId, "CAPABILITIES_UNAVAILABLE", "Capability metadata is unavailable.");
+            bool allowed = false;
+            for (JsonObjectConst cap : projection["capabilities"].as<JsonArrayConst>()) {
+                if (String(cap["id"] | "") != capabilityId) continue;
+                for (JsonObjectConst ch : cap["channels"].as<JsonArrayConst>()) {
+                    if (String(ch["id"] | "") != channelId) continue;
+                    for (JsonVariantConst policy : ch["supportedPolicies"].as<JsonArrayConst>())
+                        if (policy.is<const char *>() && strcmp(policy.as<const char *>(), POLICY_SLAVE) == 0)
+                            allowed = true;
+                }
+            }
+            if (!allowed)
+                return makeErrorResponse(requestId, "SLAVE_NOT_SUPPORTED", "Developer has not enabled slave mode for this channel.");
+
+            String saved, storageError, storageMessage;
+            uint32_t timestamp = 0;
+            if (!loadConfigurationJson(saved, timestamp, storageError, storageMessage))
+                return makeErrorResponse(requestId, "SLAVE_NOT_CONFIGURED", "Slave mode is not configured.");
+            JsonDocument configuration;
+            if (deserializeJson(configuration, saved, DeserializationOption::NestingLimit(JSON_NESTING_LIMIT)))
+                return makeErrorResponse(requestId, "CONFIGURATION_INVALID", "Saved configuration cannot be parsed.");
+            JsonVariantConst control = configuration["app_configuration"]["controls"][capabilityId];
+            const String policy = control["channelPolicies"][channelId] | "";
+            const String expectedKey = control["inlineConfigurations"][channelId]["secretKey"] | "";
+            if (policy != POLICY_SLAVE || expectedKey.isEmpty() || expectedKey.length() > 128)
+                return makeErrorResponse(requestId, "SLAVE_NOT_CONFIGURED", "Target is not configured for external control.");
+            // Compare every byte to avoid an early-exit key comparison.
+            unsigned int difference = expectedKey.length() ^ suppliedKey.length();
+            for (size_t i = 0; i < 128; ++i) {
+                const uint8_t a = i < expectedKey.length() ? expectedKey[i] : 0;
+                const uint8_t b = i < suppliedKey.length() ? suppliedKey[i] : 0;
+                difference |= a ^ b;
+            }
+            if (difference)
+                return makeErrorResponse(requestId, "UNAUTHENTICATED", "Invalid actuator credential.");
+
+            const double requested = value.as<double>();
+            if (!isfinite(requested))
+                return makeErrorResponse(requestId, "INVALID_VALUE", "Output must be finite.");
+            const bool binary = resolved.declaredValueType == "binary";
+            const double minimum = binary ? 0.0 : (resolved.hasMinimum ? resolved.minimum : 0.0);
+            const double maximum = binary ? 1.0 : (resolved.hasMaximum ? resolved.maximum : 1.0);
+            if (requested < minimum || requested > maximum || (binary && requested != 0.0 && requested != 1.0))
+                return makeErrorResponse(requestId, "INVALID_VALUE", "Output is outside the channel's supported range.");
+            NumericValue command;
+            command.valueType = binary ? ValueType::UInt32 : ValueType::Float32;
+            command.numericValue = binary ? (requested == 1.0 ? "1" : "0") : String(requested, 3);
+            if (!dispatchActuatorCommand(resolved, command))
+                return makeErrorResponse(requestId, "ACTUATOR_REJECTED", "Actuator driver rejected the command.");
+            JsonDocument response;
+            response["request_id"] = requestId;
+            response["protocol_version"] = PROTOCOL_VERSION;
+            response["status"] = "ok";
+            JsonObject data = response["data"].to<JsonObject>();
+            data["capability_id"] = capabilityId;
+            data["channel_id"] = channelId;
+            data["accepted"] = true;
+            data["applied_value"] = command.numericValue;
+            String output;
+            serializeJson(response, output);
+            return output;
+        }
+
         String makeInvokeActuatorResponse(const String &requestId, const JsonDocument &request)
         {
             JsonVariantConst cap = request["capability_id"];
@@ -791,6 +893,8 @@ namespace prakiva
             JsonObject data = response["data"].to<JsonObject>();
             data["wifi_type"] = prakiva::wifiModeName();
             data["wifi_status"] = prakiva::wifiStatusName();
+            if (WiFi.status() == WL_CONNECTED && strcmp(prakiva::wifiModeName(), "STA") == 0)
+                data["ssid"] = WiFi.SSID();
             String output;
             serializeJson(response, output);
             return output;
@@ -1016,6 +1120,101 @@ namespace prakiva
                 "UNSUPPORTED_VERSION",
                 "The requested protocol version is not supported.");
         }
+
+        if (operation == "get_system_timing" || operation == "set_system_timing")
+        {
+            String authError;
+            if (!requireOwnerSession(requestId, request, authError)) return authError;
+            if (operation == "set_system_timing") {
+                if (!request["controller_cycle_seconds"].is<uint32_t>())
+                    return makeErrorResponse(requestId, "INVALID_REQUEST", "controller_cycle_seconds is required.");
+                String error;
+                // Legacy clients may send only the cycle duration. New clients send both
+                // HTTP intervals; require them as a pair to avoid partial updates.
+                const bool hasSensor = !request["remote_sensor_interval_seconds"].isUnbound();
+                const bool hasActuator = !request["remote_actuator_interval_seconds"].isUnbound();
+                if (hasSensor != hasActuator ||
+                    (hasSensor && (!request["remote_sensor_interval_seconds"].is<uint32_t>() ||
+                                   !request["remote_actuator_interval_seconds"].is<uint32_t>())))
+                    return makeErrorResponse(requestId, "INVALID_REQUEST", "Both remote HTTP intervals must be positive integer seconds.");
+                if (hasSensor && !setRemoteHttpIntervals(request["remote_sensor_interval_seconds"].as<uint32_t>(),
+                    request["remote_actuator_interval_seconds"].as<uint32_t>(), error))
+                    return makeErrorResponse(requestId, "INVALID_REQUEST", error.c_str());
+                if (!setControllerCycleSeconds(request["controller_cycle_seconds"].as<uint32_t>(), error))
+                    return makeErrorResponse(requestId, "INVALID_REQUEST", error.c_str());
+            }
+            JsonDocument response;
+            response["request_id"] = requestId;
+            response["protocol_version"] = PROTOCOL_VERSION;
+            response["status"] = "ok";
+            JsonObject data = response["data"].to<JsonObject>();
+            addControllerCycleStatus(data);
+            String output; serializeJson(response, output); return output;
+        }
+
+        if (operation == "get_network_monitor" || operation == "set_network_monitor")
+        {
+            String authError;
+            if (!requireOwnerSession(requestId, request, authError)) return authError;
+            if (operation == "set_network_monitor") {
+                if (!request["enabled"].is<bool>() || !request["target_mode"].is<const char *>() ||
+                    !request["interval_cycles"].is<uint32_t>())
+                    return makeErrorResponse(requestId, "INVALID_REQUEST", "enabled, target_mode and interval_cycles are required.");
+                const String mode = request["target_mode"].as<String>();
+                if (mode != "gateway" && mode != "custom")
+                    return makeErrorResponse(requestId, "INVALID_REQUEST", "target_mode must be gateway or custom.");
+                const String address = request["monitor_address"] | "";
+                String error;
+                if (!configureNetworkMonitor(request["enabled"].as<bool>(), mode == "gateway", address,
+                                             request["interval_cycles"].as<uint32_t>(), error))
+                    return makeErrorResponse(requestId, "INVALID_REQUEST", error.c_str());
+            }
+            JsonDocument response;
+            response["request_id"] = requestId;
+            response["protocol_version"] = PROTOCOL_VERSION;
+            response["status"] = "ok";
+            JsonObject data = response["data"].to<JsonObject>();
+            addNetworkMonitorStatus(data);
+            String output; serializeJson(response, output); return output;
+        }
+
+        if (operation == "get_last_boot_log")
+        {
+            String authError;
+            if (!requireOwnerSession(requestId, request, authError)) return authError;
+            JsonDocument response;
+            response["request_id"] = requestId;
+            response["protocol_version"] = PROTOCOL_VERSION;
+            response["status"] = "ok";
+            JsonObject data = response["data"].to<JsonObject>();
+            addLastBootLog(data);
+            String output; serializeJson(response, output); return output;
+        }
+
+        if (operation == "get_alerts" || operation == "acknowledge_alerts")
+        {
+            String authError;
+            if (!requireOwnerSession(requestId, request, authError)) return authError;
+            uint32_t removed = 0;
+            if (operation == "acknowledge_alerts") {
+                JsonVariantConst v = request["through_id"];
+                if (!v.is<uint32_t>() || v.as<uint32_t>() == 0)
+                    return makeErrorResponse(requestId, "INVALID_REQUEST", "through_id must be a positive integer.");
+                if (!acknowledgeAlerts(v.as<uint32_t>(), removed))
+                    return makeErrorResponse(requestId, "ALERT_STORAGE_ERROR", "Unable to acknowledge alerts or invalid through_id.");
+            }
+            JsonDocument response;
+            response["request_id"] = requestId;
+            response["protocol_version"] = PROTOCOL_VERSION;
+            response["status"] = "ok";
+            JsonObject data = response["data"].to<JsonObject>();
+            if (operation == "acknowledge_alerts") data["removed"] = removed;
+            addQueuedAlerts(data);
+            String output; serializeJson(response, output); return output;
+        }
+
+        if (operation == "set_slave_actuator")
+            return makeSlaveActuatorResponse(requestId, request);
 
         if (operation == "get_actuator_execution_state")
         {

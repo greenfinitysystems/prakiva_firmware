@@ -493,7 +493,8 @@
             "manual_binary",
             "binary_curve",
             "threshold_rules",
-            "periodic_pulse"
+            "periodic_pulse",
+            "slave"
           ],
           "supportedActuationMethods": [
             "local"
@@ -515,7 +516,8 @@
             "manual_binary",
             "binary_curve",
             "threshold_rules",
-            "periodic_pulse"
+            "periodic_pulse",
+            "slave"
           ],
           "supportedActuationMethods": [
             "local"
@@ -537,7 +539,8 @@
             "manual_binary",
             "binary_curve",
             "threshold_rules",
-            "periodic_pulse"
+            "periodic_pulse",
+            "slave"
           ],
           "supportedActuationMethods": [
             "local"
