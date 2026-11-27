@@ -32,9 +32,10 @@ public:
     void get();
 };
 extern DataAcquisitionService data_acquisition;
-const SensorSnapshot &currentSensorSnapshot();
+bool copySensorSnapshot(SensorSnapshot &out);
+bool copySnapshotDateTime(SystemDateTimeValue &out);
 void updateDataAcquisition();
 size_t sensorSnapshotCount();
-const SensorSnapshotEntry *sensorSnapshotAt(size_t index);
-const SensorSnapshotEntry *findSensorSnapshot(const char *componentId);
+bool copySensorSnapshotAt(size_t index, SensorSnapshotEntry &out);
+bool copySensorSnapshotEntry(const char *componentId, SensorSnapshotEntry &out);
 }

@@ -158,7 +158,8 @@ void historyRecord() {
     uint32_t now=0; if(!getCurrentUnixTime(now)) return;
     if(nextWindow==0) nextWindow=((now/aggregationWindowSeconds)+1)*aggregationWindowSeconds;
     for(size_t i=0;i<sensorCount;++i) {
-        const SensorSnapshotEntry *entry=findSensorSnapshot(sensorIds[i].c_str());
+        SensorSnapshotEntry entryCopy;
+            const SensorSnapshotEntry *entry = copySensorSnapshotEntry(sensorIds[i].c_str(), entryCopy) ? &entryCopy : nullptr;
         if(!entry || !entry->readSucceeded || !entry->reading.valid || !entry->reading.value.isValid()) continue;
         const uint64_t stamp=entry->reading.timestamp;
         if(stamp==0 || stamp==aggregates[i].lastTimestamp) continue;

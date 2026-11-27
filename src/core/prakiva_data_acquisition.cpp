@@ -3,6 +3,8 @@
 #include "core/prakiva_time.h"
 #include "core/prakiva_calibration_service.h"
 #include <time.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
 
 namespace prakiva {
 namespace {
@@ -10,9 +12,25 @@ ISensorDriver *drivers[MAX_COMPONENT_INSTANCES] = {};
 size_t count = 0;
 bool ready = false;
 SensorSnapshot currentSnapshot;
+SensorSnapshot stagingSnapshot;
+SemaphoreHandle_t snapshotMutex = nullptr;
+class SnapshotLock {
+public:
+    SnapshotLock() : locked(snapshotMutex && xSemaphoreTake(snapshotMutex, portMAX_DELAY) == pdTRUE) {}
+    ~SnapshotLock() { if (locked) xSemaphoreGive(snapshotMutex); }
+    explicit operator bool() const { return locked; }
+    SnapshotLock(const SnapshotLock &) = delete;
+    SnapshotLock &operator=(const SnapshotLock &) = delete;
+private:
+    bool locked;
+};
 }
 
 bool beginDataAcquisition(ComponentRegistry &registry) {
+    if (!snapshotMutex) snapshotMutex = xSemaphoreCreateMutex();
+    if (!snapshotMutex) return false;
+    SnapshotLock lock;
+    if (!lock) return false;
     count = 0;
     for (size_t i=0; i<registry.instanceCount() && count<MAX_COMPONENT_INSTANCES; ++i) {
         const char *id = registry.componentIdAt(i);
@@ -27,58 +45,87 @@ bool beginDataAcquisition(ComponentRegistry &registry) {
         ++count;
     }
     currentSnapshot.sensorCount = count;
+    stagingSnapshot = currentSnapshot;
     ready = true;
     Serial.printf("[DATA ACQUISITION] Ready: sensors=%u\n", static_cast<unsigned>(count));
     return true;
 }
 
-const SensorSnapshot &currentSensorSnapshot() { return currentSnapshot; }
+bool copySensorSnapshot(SensorSnapshot &out) {
+    SnapshotLock lock;
+    if (!lock || !ready) return false;
+    out = currentSnapshot;
+    return true;
+}
+bool copySnapshotDateTime(SystemDateTimeValue &out) {
+    SnapshotLock lock;
+    if (!lock || !ready) return false;
+    out = currentSnapshot.datetime;
+    return true;
+}
 
 void updateDataAcquisition() {
     if (!ready) return;
     uint32_t now=0;
-    currentSnapshot.datetime = SystemDateTimeValue{};
+    stagingSnapshot.datetime = SystemDateTimeValue{};
     if (getCurrentUnixTime(now)) {
         const time_t localEpoch = static_cast<time_t>(static_cast<int64_t>(now) + static_cast<int64_t>(getScheduleOffsetMinutes())*60);
         struct tm parts;
         if (gmtime_r(&localEpoch, &parts)) {
-            currentSnapshot.datetime.unixTimestamp=now;
-            currentSnapshot.datetime.year=parts.tm_year+1900;
-            currentSnapshot.datetime.month=parts.tm_mon+1;
-            currentSnapshot.datetime.day=parts.tm_mday;
-            currentSnapshot.datetime.weekday=parts.tm_wday==0?7:parts.tm_wday;
-            currentSnapshot.datetime.hour=parts.tm_hour;
-            currentSnapshot.datetime.minute=parts.tm_min;
-            currentSnapshot.datetime.second=parts.tm_sec;
-            currentSnapshot.datetime.valid=true;
+            stagingSnapshot.datetime.unixTimestamp=now;
+            stagingSnapshot.datetime.year=parts.tm_year+1900;
+            stagingSnapshot.datetime.month=parts.tm_mon+1;
+            stagingSnapshot.datetime.day=parts.tm_mday;
+            stagingSnapshot.datetime.weekday=parts.tm_wday==0?7:parts.tm_wday;
+            stagingSnapshot.datetime.hour=parts.tm_hour;
+            stagingSnapshot.datetime.minute=parts.tm_min;
+            stagingSnapshot.datetime.second=parts.tm_sec;
+            stagingSnapshot.datetime.valid=true;
         }
     }
     for (size_t i=0; i<count; ++i) {
         SensorValue latest;
         const bool succeeded = drivers[i]->get(latest);
-        currentSnapshot.sensors[i].readSucceeded = succeeded;
+        stagingSnapshot.sensors[i].readSucceeded = succeeded;
         if (succeeded) {
-            currentSnapshot.sensors[i].rawReading = latest;
+            stagingSnapshot.sensors[i].rawReading = latest;
             SensorValue calibrated;
-            if (calibration.correct(currentSnapshot.sensors[i].componentId, latest, calibrated))
-                currentSnapshot.sensors[i].reading = calibrated;
-            else currentSnapshot.sensors[i].reading = latest;
+            if (calibration.correct(stagingSnapshot.sensors[i].componentId, latest, calibrated))
+                stagingSnapshot.sensors[i].reading = calibrated;
+            else stagingSnapshot.sensors[i].reading = latest;
         }
         else {
-            currentSnapshot.sensors[i].rawReading.valid = false;
-            currentSnapshot.sensors[i].rawReading.status = MeasurementStatus::Error;
-            currentSnapshot.sensors[i].reading.valid = false;
-            currentSnapshot.sensors[i].reading.status = MeasurementStatus::Error;
+            stagingSnapshot.sensors[i].rawReading.valid = false;
+            stagingSnapshot.sensors[i].rawReading.status = MeasurementStatus::Error;
+            stagingSnapshot.sensors[i].reading.valid = false;
+            stagingSnapshot.sensors[i].reading.status = MeasurementStatus::Error;
         }
     }
+    // Only the acquisition owner writes stagingSnapshot. Readers see a complete cycle.
+    SnapshotLock lock;
+    if (lock) currentSnapshot = stagingSnapshot;
 }
 
-size_t sensorSnapshotCount() { return ready ? count : 0; }
-const SensorSnapshotEntry *sensorSnapshotAt(size_t index) { return (ready && index<count) ? &currentSnapshot.sensors[index] : nullptr; }
-const SensorSnapshotEntry *findSensorSnapshot(const char *id) {
-    if (!ready || !id) return nullptr;
-    for (size_t i=0; i<count; ++i) if (currentSnapshot.sensors[i].componentId == id) return &currentSnapshot.sensors[i];
-    return nullptr;
+size_t sensorSnapshotCount() {
+    SnapshotLock lock;
+    return (lock && ready) ? currentSnapshot.sensorCount : 0;
+}
+bool copySensorSnapshotAt(size_t index, SensorSnapshotEntry &out) {
+    SnapshotLock lock;
+    if (!lock || !ready || index >= currentSnapshot.sensorCount) return false;
+    out = currentSnapshot.sensors[index];
+    return true;
+}
+bool copySensorSnapshotEntry(const char *id, SensorSnapshotEntry &out) {
+    SnapshotLock lock;
+    if (!lock || !ready || !id) return false;
+    for (size_t i=0; i<currentSnapshot.sensorCount; ++i) {
+        if (currentSnapshot.sensors[i].componentId == id) {
+            out = currentSnapshot.sensors[i];
+            return true;
+        }
+    }
+    return false;
 }
 DataAcquisitionService data_acquisition;
 bool DataAcquisitionService::begin(ComponentRegistry &registry) { return beginDataAcquisition(registry); }

@@ -10,6 +10,7 @@ struct RemoteHttpResult {
     int httpCode = -1;
     String responseBody;
     bool requestStarted = false;
+    bool dependencyUnavailable = false;
 };
 
 RemoteHttpResult executeRemoteHttpRequest(

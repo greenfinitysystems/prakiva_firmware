@@ -1,5 +1,7 @@
 #include "components/core/prakiva_remote_http_transport.h"
-#include "components/core/prakiva_sensor_driver.h"
+#include "core/prakiva_data_acquisition.h"
+#include <memory>
+#include <new>
 #include "core/prakiva_time.h"
 #include <HTTPClient.h>
 #include <cmath>
@@ -49,7 +51,7 @@ namespace prakiva {
     }
 RemoteHttpResult executeRemoteHttpRequest(
     const String &protocol, const String &url, const String &requestConfig,
-    ComponentRegistry *registry, bool timeValid, uint32_t unixTime,
+    ComponentRegistry * /*registry*/, bool timeValid, uint32_t unixTime,
     const char *commandField, const double *commandValue)
 {
     RemoteHttpResult result;
@@ -66,22 +68,45 @@ RemoteHttpResult executeRemoteHttpRequest(
                     for (JsonPairConst field : extra)
                         payload[field.key().c_str()].set(field.value());
                     JsonArrayConst mappings = requestSettings["sensor_mappings"].as<JsonArrayConst>();
+                    // Allocate only for enabled mappings; never put a full snapshot on the worker stack.
+                    std::unique_ptr<SensorSnapshot> snapshot;
                     for (JsonVariantConst item : mappings)
                     {
                         if (item["include"].is<bool>() && !item["include"].as<bool>())
                             continue;
                         const char *id = item["component_id"] | "";
                         const char *field = item["field"] | "";
-                        IComponent *component = registry ? registry->find(id) : nullptr;
-                        ISensorDriver *source = component ? component->asSensorDriver() : nullptr;
-                        SensorValue reading;
-                        if (source && source->get(reading) && reading.valid && reading.status == MeasurementStatus::Ok)
+                        if (!snapshot)
                         {
-                            const double value = strtod(reading.value.numericValue.c_str(), nullptr);
-                            if (std::isfinite(value))
-                                payload[field] = value;
+                            snapshot.reset(new (std::nothrow) SensorSnapshot);
+                            if (!snapshot || !copySensorSnapshot(*snapshot))
+                            {
+                                result.dependencyUnavailable = true;
+                                Serial.println("[REMOTE_HTTP] Measurement snapshot unavailable; request suppressed");
+                                return result;
+                            }
                         }
+                        const SensorSnapshotEntry *entry = nullptr;
+                        for (size_t i = 0; i < snapshot->sensorCount; ++i)
+                            if (snapshot->sensors[i].componentId == id)
+                            { entry = &snapshot->sensors[i]; break; }
+                        if (entry && entry->readSucceeded && entry->rawReading.valid &&
+                            entry->rawReading.status == MeasurementStatus::Ok && *field)
+                        {
+                            const char *text = entry->rawReading.value.numericValue.c_str();
+                            char *end = nullptr;
+                            const double value = strtod(text, &end);
+                            if (end != text && *end == '\0' && std::isfinite(value))
+                            {
+                                payload[field] = value;
+                                continue;
+                            }
+                        }
+                        result.dependencyUnavailable = true;
+                        Serial.printf("[REMOTE_HTTP] Dependency unavailable: %s -> %s; request suppressed\n", id, field);
+                        return result;
                     }
+                    snapshot.reset(); // Release before network I/O.
                     const bool includeTime = requestSettings["include_controller_time"].isUnbound() ||
                                              requestSettings["include_controller_time"].as<bool>();
                     if (timeValid && includeTime)
@@ -118,8 +143,12 @@ RemoteHttpResult executeRemoteHttpRequest(
                         result.httpCode = code;
                         if (code == HTTP_CODE_OK)
                             result.responseBody = http.getString();
+                        else
+                            Serial.printf("[REMOTE_HTTP] Request failed: protocol=%s code=%d\n", protocol.c_str(), code);
                         http.end();
                     }
+                    else
+                        Serial.println("[REMOTE_HTTP] Request not started (URL length or HTTP begin failure)");
     return result;
 }
 } // namespace prakiva

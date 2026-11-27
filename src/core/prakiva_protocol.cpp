@@ -114,6 +114,7 @@ namespace prakiva
             JsonObject operations = data["operations"].to<JsonObject>();
             operations["get_capabilities"] = true;
             operations["factory_reset_controller"] = true;
+            operations["change_owner_password"] = true;
             operations["invoke_actuator"] = true;
             operations["set_slave_actuator"] = true;
             operations["get_alerts"] = true;
@@ -210,7 +211,8 @@ namespace prakiva
             data["capability_id"]=request["capability_id"].as<String>();
             data["channel_id"]=request["channel_id"].as<String>();
             data["minimum"]=minimum;data["maximum"]=maximum;
-            const SensorSnapshotEntry *snapshot=findSensorSnapshot(componentId.c_str());
+            SensorSnapshotEntry snapshotCopy;
+            const SensorSnapshotEntry *snapshot = copySensorSnapshotEntry(componentId.c_str(), snapshotCopy) ? &snapshotCopy : nullptr;
             if(snapshot && snapshot->rawReading.valid) {
                 data["raw_value"]=snapshot->rawReading.value.numericValue;
                 data["calibrated_value"]=snapshot->reading.value.numericValue;
@@ -826,6 +828,47 @@ namespace prakiva
             return makeErrorResponse(requestId, "INTERNAL_ERROR", "Owner authentication failed.");
         }
 
+        String makeChangeOwnerPasswordResponse(const String &requestId, const JsonDocument &request)
+        {
+            if (!request["session_token"].is<const char *>() ||
+                !request["current_password"].is<const char *>() ||
+                !request["new_password"].is<const char *>())
+                return makeErrorResponse(requestId, "INVALID_REQUEST", "session_token, current_password and new_password must be strings.");
+            const auto result = changeOwnerPassword(request["session_token"].as<String>(),
+                                                   request["current_password"].as<String>(),
+                                                   request["new_password"].as<String>());
+            switch (result)
+            {
+            case PasswordChangeResult::Success:
+            {
+                JsonDocument response;
+                response["request_id"] = requestId;
+                response["protocol_version"] = PROTOCOL_VERSION;
+                response["status"] = "ok";
+                JsonObject data = response["data"].to<JsonObject>();
+                data["device_id"] = getDeviceId();
+                data["password_changed"] = true;
+                data["session_valid"] = false;
+                String output;
+                serializeJson(response, output);
+                return output;
+            }
+            case PasswordChangeResult::NotReady:
+                return makeErrorResponse(requestId, "CONFIG_NOT_READY", "The configuration state is not initialized.");
+            case PasswordChangeResult::Unauthenticated:
+                return makeErrorResponse(requestId, "UNAUTHENTICATED", "A valid owner session is required for this operation.");
+            case PasswordChangeResult::InvalidCurrentPassword:
+                return makeErrorResponse(requestId, "INVALID_CURRENT_PASSWORD", "The current password is incorrect.");
+            case PasswordChangeResult::InvalidNewPassword:
+                return makeErrorResponse(requestId, "INVALID_NEW_PASSWORD", "The new password must contain 8 to 64 bytes and differ from the current password.");
+            case PasswordChangeResult::CryptoFailure:
+                return makeErrorResponse(requestId, "CRYPTO_FAILURE", "The controller could not derive the password securely.");
+            case PasswordChangeResult::StorageFailure:
+                return makeErrorResponse(requestId, "STORAGE_FAILURE", "The credential operation could not be verified. Authenticate again before retrying.");
+            }
+            return makeErrorResponse(requestId, "INTERNAL_ERROR", "Password change failed.");
+        }
+
         String makeValidateSessionResponse(const String &requestId, const JsonDocument &request)
         {
             JsonVariantConst tokenValue = request["session_token"];
@@ -1331,6 +1374,9 @@ namespace prakiva
                 return makeErrorResponse(requestId, "CONFIG_NOT_READY", "The configuration state is not initialized.");
             return makeAuthenticateResponse(requestId, request);
         }
+
+        if (operation == "change_owner_password")
+            return makeChangeOwnerPasswordResponse(requestId, request);
 
         if (operation == "validate_session")
         {

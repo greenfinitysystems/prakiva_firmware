@@ -1,6 +1,7 @@
 #include "core/prakiva_config.h"
 
 #include <Preferences.h>
+#include <cstring>
 #include <esp_system.h>
 #include <mbedtls/md.h>
 #include <mbedtls/pkcs5.h>
@@ -14,6 +15,7 @@ namespace prakiva
         constexpr char OWNER_ID_KEY[] = "owner_id";
         constexpr char OWNER_SALT_KEY[] = "owner_salt";
         constexpr char OWNER_HASH_KEY[] = "owner_hash";
+        constexpr char OWNER_CREDENTIAL_KEY[] = "owner_cred";
         constexpr char RESET_PIN_SALT_KEY[] = "reset_pin_salt";
         constexpr char RESET_PIN_HASH_KEY[] = "reset_pin_hash";
 
@@ -137,6 +139,41 @@ namespace prakiva
             mbedtls_md_free(&context);
             return result == 0;
         }
+        // The combined record is authoritative whenever present, even if malformed.
+        // Never fall back to legacy credentials after a password replacement.
+        bool readOwnerCredential(Preferences &preferences, uint8_t *salt, uint8_t *hash)
+        {
+            if (preferences.isKey(OWNER_CREDENTIAL_KEY))
+            {
+                uint8_t record[SALT_BYTES + HASH_BYTES];
+                if (preferences.getBytesLength(OWNER_CREDENTIAL_KEY) != sizeof(record) ||
+                    preferences.getBytes(OWNER_CREDENTIAL_KEY, record, sizeof(record)) != sizeof(record))
+                    return false;
+                memcpy(salt, record, SALT_BYTES);
+                memcpy(hash, record + SALT_BYTES, HASH_BYTES);
+                return true;
+            }
+            return fromHex(preferences.getString(OWNER_SALT_KEY, ""), salt, SALT_BYTES) &&
+                   fromHex(preferences.getString(OWNER_HASH_KEY, ""), hash, HASH_BYTES);
+        }
+
+        bool writeOwnerCredential(Preferences &preferences, const uint8_t *salt, const uint8_t *hash)
+        {
+            uint8_t record[SALT_BYTES + HASH_BYTES];
+            uint8_t verified[sizeof(record)];
+            memcpy(record, salt, SALT_BYTES);
+            memcpy(record + SALT_BYTES, hash, HASH_BYTES);
+            return preferences.putBytes(OWNER_CREDENTIAL_KEY, record, sizeof(record)) == sizeof(record) &&
+                   preferences.getBytesLength(OWNER_CREDENTIAL_KEY) == sizeof(record) &&
+                   preferences.getBytes(OWNER_CREDENTIAL_KEY, verified, sizeof(verified)) == sizeof(verified) &&
+                   memcmp(record, verified, sizeof(record)) == 0;
+        }
+
+        void removeLegacyOwnerCredential(Preferences &preferences)
+        {
+            if (preferences.isKey(OWNER_SALT_KEY)) preferences.remove(OWNER_SALT_KEY);
+            if (preferences.isKey(OWNER_HASH_KEY)) preferences.remove(OWNER_HASH_KEY);
+        }
     }
 
     bool beginConfig()
@@ -214,8 +251,6 @@ namespace prakiva
             !derivePasswordHash(resetPin, resetSalt, resetHash))
             return ClaimResult::CryptoFailure;
 
-        const String saltHex = toHex(salt, sizeof(salt));
-        const String hashHex = toHex(hash, sizeof(hash));
         const String resetSaltHex = toHex(resetSalt, sizeof(resetSalt));
         const String resetHashHex = toHex(resetHash, sizeof(resetHash));
         Preferences preferences;
@@ -224,17 +259,14 @@ namespace prakiva
 
         // Store and verify credentials before marking the controller claimed.
         const size_t ownerWritten = preferences.putString(OWNER_ID_KEY, userId);
-        const size_t saltWritten = preferences.putString(OWNER_SALT_KEY, saltHex);
-        const size_t hashWritten = preferences.putString(OWNER_HASH_KEY, hashHex);
+        const bool ownerCredentialWritten = writeOwnerCredential(preferences, salt, hash);
         const size_t resetSaltWritten = preferences.putString(RESET_PIN_SALT_KEY, resetSaltHex);
         const size_t resetHashWritten = preferences.putString(RESET_PIN_HASH_KEY, resetHashHex);
         const bool verified = ownerWritten == userId.length() &&
-                              saltWritten == saltHex.length() && hashWritten == hashHex.length() &&
+                              ownerCredentialWritten &&
                               resetSaltWritten == resetSaltHex.length() &&
                               resetHashWritten == resetHashHex.length() &&
                               preferences.getString(OWNER_ID_KEY, "") == userId &&
-                              preferences.getString(OWNER_SALT_KEY, "") == saltHex &&
-                              preferences.getString(OWNER_HASH_KEY, "") == hashHex &&
                               preferences.getString(RESET_PIN_SALT_KEY, "") == resetSaltHex &&
                               preferences.getString(RESET_PIN_HASH_KEY, "") == resetHashHex;
 
@@ -244,6 +276,7 @@ namespace prakiva
             return ClaimResult::StorageFailure;
         }
 
+        removeLegacyOwnerCredential(preferences);
         const size_t stateWritten = preferences.putUChar(SETUP_STATE_KEY, static_cast<uint8_t>(SetupState::Claimed));
         const uint8_t verifiedState = preferences.getUChar(SETUP_STATE_KEY, 255);
         preferences.end();
@@ -269,15 +302,12 @@ namespace prakiva
             return AuthenticationResult::StorageFailure;
 
         const String storedUserId = preferences.getString(OWNER_ID_KEY, "");
-        const String saltHex = preferences.getString(OWNER_SALT_KEY, "");
-        const String hashHex = preferences.getString(OWNER_HASH_KEY, "");
-        preferences.end();
-
         uint8_t salt[SALT_BYTES];
         uint8_t expectedHash[HASH_BYTES];
         uint8_t actualHash[HASH_BYTES];
-        if (storedUserId.isEmpty() || !fromHex(saltHex, salt, sizeof(salt)) ||
-            !fromHex(hashHex, expectedHash, sizeof(expectedHash)))
+        const bool credentialRead = readOwnerCredential(preferences, salt, expectedHash);
+        preferences.end();
+        if (storedUserId.isEmpty() || !credentialRead)
             return AuthenticationResult::StorageFailure;
 
         if (!derivePasswordHash(password, salt, actualHash))
@@ -292,6 +322,44 @@ namespace prakiva
             return AuthenticationResult::InvalidCredentials;
 
         return AuthenticationResult::Success;
+    }
+
+    PasswordChangeResult changeOwnerPassword(const String &sessionToken,
+                                            const String &currentPassword,
+                                            const String &newPassword)
+    {
+        if (!configReady) return PasswordChangeResult::NotReady;
+        if (!isOwnerSessionValid(sessionToken)) return PasswordChangeResult::Unauthenticated;
+        if (newPassword.length() < 8 || newPassword.length() > 64 || newPassword == currentPassword)
+            return PasswordChangeResult::InvalidNewPassword;
+
+        Preferences preferences;
+        if (!preferences.begin(NVS_NAMESPACE, true)) return PasswordChangeResult::StorageFailure;
+        const String ownerId = preferences.getString(OWNER_ID_KEY, "");
+        preferences.end();
+        if (ownerId.isEmpty()) return PasswordChangeResult::StorageFailure;
+        switch (authenticateOwner(ownerId, currentPassword))
+        {
+        case AuthenticationResult::Success: break;
+        case AuthenticationResult::InvalidCredentials: return PasswordChangeResult::InvalidCurrentPassword;
+        case AuthenticationResult::CryptoFailure: return PasswordChangeResult::CryptoFailure;
+        case AuthenticationResult::NotReady: return PasswordChangeResult::NotReady;
+        case AuthenticationResult::NotClaimed: return PasswordChangeResult::Unauthenticated;
+        default: return PasswordChangeResult::StorageFailure;
+        }
+
+        uint8_t salt[SALT_BYTES];
+        uint8_t hash[HASH_BYTES];
+        esp_fill_random(salt, sizeof(salt));
+        if (!derivePasswordHash(newPassword, salt, hash)) return PasswordChangeResult::CryptoFailure;
+        if (!preferences.begin(NVS_NAMESPACE, false)) return PasswordChangeResult::StorageFailure;
+        const bool written = writeOwnerCredential(preferences, salt, hash);
+        // A failed readback can leave the commit outcome uncertain. Revoke the
+        // session even on this failure, and require authentication again.
+        invalidateOwnerSession();
+        if (written) removeLegacyOwnerCredential(preferences);
+        preferences.end();
+        return written ? PasswordChangeResult::Success : PasswordChangeResult::StorageFailure;
     }
 
     String createOwnerSession()
@@ -386,6 +454,9 @@ namespace prakiva
         preferences.remove(OWNER_ID_KEY);
         preferences.remove(OWNER_SALT_KEY);
         preferences.remove(OWNER_HASH_KEY);
+        // Remove the authoritative record only after legacy verifiers are gone.
+        if (!preferences.isKey(OWNER_SALT_KEY) && !preferences.isKey(OWNER_HASH_KEY))
+            preferences.remove(OWNER_CREDENTIAL_KEY);
         preferences.remove(RESET_PIN_SALT_KEY);
         preferences.remove(RESET_PIN_HASH_KEY);
 
@@ -393,6 +464,7 @@ namespace prakiva
             !preferences.isKey(OWNER_ID_KEY) &&
             !preferences.isKey(OWNER_SALT_KEY) &&
             !preferences.isKey(OWNER_HASH_KEY) &&
+            !preferences.isKey(OWNER_CREDENTIAL_KEY) &&
             !preferences.isKey(RESET_PIN_SALT_KEY) &&
             !preferences.isKey(RESET_PIN_HASH_KEY);
 

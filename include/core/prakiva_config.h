@@ -41,6 +41,21 @@ namespace prakiva
 
     AuthenticationResult authenticateOwner(const String &userId, const String &password);
 
+    enum class PasswordChangeResult : uint8_t
+    {
+        Success = 0,
+        NotReady,
+        Unauthenticated,
+        InvalidCurrentPassword,
+        InvalidNewPassword,
+        CryptoFailure,
+        StorageFailure,
+    };
+
+    PasswordChangeResult changeOwnerPassword(const String &sessionToken,
+                                            const String &currentPassword,
+                                            const String &newPassword);
+
     // RAM-only session: one active owner session per controller, invalidated on reboot.
     String createOwnerSession();
     bool isOwnerSessionValid(const String &sessionToken);

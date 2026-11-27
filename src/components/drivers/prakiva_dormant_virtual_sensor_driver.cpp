@@ -192,6 +192,7 @@ namespace prakiva
                 _consecutiveHttpFailures = 0;
                 observedGeneration = generation;
             }
+            bool dependencyUnavailable = false;
             SensorValue next;
             next.status = MeasurementStatus::Invalid;
             if (!protocol.isEmpty() && !url.isEmpty())
@@ -203,6 +204,7 @@ namespace prakiva
                     const bool timeValid = getCurrentUnixTime(now);
                     const RemoteHttpResult transport = executeRemoteHttpRequest(
                         protocol, url, requestConfig, _registry, timeValid, now);
+                    dependencyUnavailable = transport.dependencyUnavailable;
                     if (transport.httpCode == 200)
                     {
                         JsonDocument response;
@@ -223,7 +225,13 @@ namespace prakiva
                         }
                     }
                     if (!next.valid)
-                        next.status = transport.httpCode < 0 ? MeasurementStatus::SensorDisconnected : MeasurementStatus::Error;
+                    {
+                        Serial.printf("[REMOTE_SENSOR] Invalid measurement: HTTP=%d started=%d response_bytes=%u\n",
+                                      transport.httpCode, transport.requestStarted,
+                                      static_cast<unsigned>(transport.responseBody.length()));
+                        next.status = dependencyUnavailable ? MeasurementStatus::Invalid :
+                            (transport.httpCode < 0 ? MeasurementStatus::SensorDisconnected : MeasurementStatus::Error);
+                    }
                 }
             }
             bool published = false;
@@ -245,7 +253,11 @@ namespace prakiva
             // per failure/recovery transition, not one per polling iteration.
             bool reportFailure = false;
             bool reportRecovery = false;
-            if (next.valid)
+            if (dependencyUnavailable)
+            {
+                _consecutiveHttpFailures = 0;
+            }
+            else if (next.valid)
             {
                 reportRecovery = _httpFaultActive;
                 _httpFaultActive = false;

@@ -954,8 +954,7 @@
   },
   "history_policy": {
     "enabled": true,
-    "aggregation_window_seconds": 12,
-    "retention_points": 288,
-    "test_mode": true
+    "aggregation_window_seconds": 300,
+    "retention_points": 288
   }
 }

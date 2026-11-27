@@ -48,7 +48,8 @@ CapabilityReadResult readCapabilityChannel(const char *capabilityId, const char 
             result.status = CapabilityOperationStatus::InterfaceMismatch;
             return result;
         }
-        const SensorSnapshotEntry *snapshot = findSensorSnapshot(resolution.componentId.c_str());
+        SensorSnapshotEntry snapshotCopy;
+            const SensorSnapshotEntry *snapshot = copySensorSnapshotEntry(resolution.componentId.c_str(), snapshotCopy) ? &snapshotCopy : nullptr;
         if (snapshot)
         {
             result.sensorValue = snapshot->reading;

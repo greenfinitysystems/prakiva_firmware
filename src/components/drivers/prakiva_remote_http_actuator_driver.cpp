@@ -97,19 +97,23 @@ void RemoteHttpActuatorDriver::run() {
         _hasAttempted = true;
         double numeric = strtod(command.numericValue.c_str(), nullptr);
         int code = -1;
+        bool dependencyUnavailable = false;
         if (WiFi.status() == WL_CONNECTED) {
             uint32_t now = 0;
             bool valid = getCurrentUnixTime(now);
             const RemoteHttpResult result = executeRemoteHttpRequest(
                 protocol, endpoint, request, registry, valid, now, field.c_str(), &numeric);
             code = result.httpCode;
+            dependencyUnavailable = result.dependencyUnavailable;
         }
         // Only report transitions; a persistently failing endpoint must not flood
         // the durable alert mailbox. Never include query strings or credentials.
         const bool succeeded = code == 200;
         bool reportFailure = false;
         bool reportRecovery = false;
-        if (succeeded) {
+        if (dependencyUnavailable) {
+            _consecutiveHttpFailures = 0;
+        } else if (succeeded) {
             reportRecovery = _httpFaultActive;
             _httpFaultActive = false;
             _consecutiveHttpFailures = 0;

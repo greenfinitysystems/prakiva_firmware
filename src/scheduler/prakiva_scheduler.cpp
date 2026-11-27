@@ -316,7 +316,8 @@ bool Scheduler::reloadPolicies()
 // over one or more minutes, no event is replayed.
 void Scheduler::evaluateCalendarTriggers()
 {
-    const SystemDateTimeValue &dt = currentSensorSnapshot().datetime;
+    SystemDateTimeValue dt;
+    if (!copySnapshotDateTime(dt)) return;
     if (!dt.valid) { _hasObservedMinute = false; return; }
     const uint64_t minuteKey = dt.unixTimestamp / 60;
     if (!_hasObservedMinute) {
@@ -395,7 +396,9 @@ void Scheduler::step()
     _lastEvaluationMs = nowMs;
     _hasEvaluated = true;
 
-    const SensorSnapshot &snapshot = currentSensorSnapshot();
+    // Scheduler runs in the acquisition owner context; avoid a large task-stack allocation.
+    static SensorSnapshot snapshot;
+    if (!copySensorSnapshot(snapshot)) return;
     const PolicyEvaluationContext context{snapshot, static_cast<uint64_t>(nowMs)};
     const SystemDateTimeValue &dt = snapshot.datetime;
     const bool timestampValid = dt.valid;
@@ -452,7 +455,10 @@ void Scheduler::step()
             {
                 if (runtime.policyType == POLICY_THRESHOLD_RULES) {
                     const char *sensorId = policyDocument["sensorComponentId"] | "";
-                    const SensorSnapshotEntry *entry = findSensorSnapshot(sensorId);
+                    const SensorSnapshotEntry *entry = nullptr;
+                    for (size_t i = 0; i < snapshot.sensorCount; ++i) {
+                        if (snapshot.sensors[i].componentId == sensorId) { entry = &snapshot.sensors[i]; break; }
+                    }
                     Serial.printf("[THRESHOLD] %s | INVALID sensor=%s found=%d read=%d valid=%d status=%d numeric=%s\n", channelName.c_str(), sensorId, entry != nullptr, entry ? entry->readSucceeded : 0, entry ? entry->reading.valid : 0, entry ? static_cast<int>(entry->reading.status) : -1, entry ? entry->reading.value.numericValue.c_str() : "-");
                     runtime.hasEvaluationStatus = true;
                     runtime.lastEvaluationValid = false;
