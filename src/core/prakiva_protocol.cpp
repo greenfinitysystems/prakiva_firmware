@@ -9,6 +9,7 @@
 
 #include "core/prakiva_config.h"
 #include "core/prakiva_device.h"
+#include "core/prakiva_ota.h"
 #include "core/prakiva_identity.h"
 #include "core/prakiva_wifi.h"
 #include "core/prakiva_time.h"
@@ -68,6 +69,7 @@ namespace prakiva
             data["device_id"] = getDeviceId();
             data["product"] = device.productName;
             data["firmware_version"] = device.firmwareVersion;
+            data["firmware_build"] = device.firmwareBuild;
             data["hardware_family"] = device.hardwareFamily;
 
             String output;
@@ -98,6 +100,7 @@ namespace prakiva
             JsonObject controller = data["controller"].to<JsonObject>();
             controller["product"] = device.productName;
             controller["firmware_version"] = device.firmwareVersion;
+            controller["firmware_build"] = device.firmwareBuild;
             controller["hardware_family"] = device.hardwareFamily;
             controller["flash_mb"] = 16;
             controller["psram_mb"] = 8;
@@ -113,6 +116,10 @@ namespace prakiva
 
             JsonObject operations = data["operations"].to<JsonObject>();
             operations["get_capabilities"] = true;
+            operations["get_ota_status"] = true;
+            operations["begin_ota"] = true;
+            operations["finish_ota"] = true;
+            operations["abort_ota"] = true;
             operations["factory_reset_controller"] = true;
             operations["change_owner_password"] = true;
             operations["invoke_actuator"] = true;
@@ -1273,6 +1280,30 @@ namespace prakiva
             if (!requireOwnerSession(requestId, request, authError))
                 return authError;
             return makeInvokeActuatorResponse(requestId, request);
+        }
+
+        if (operation == "get_ota_status" || operation == "begin_ota" || operation == "finish_ota" || operation == "abort_ota")
+        {
+            String authError;
+            if (!requireOwnerSession(requestId, request, authError))
+                return authError;
+            JsonDocument response;
+            response["request_id"] = requestId;
+            response["protocol_version"] = PROTOCOL_VERSION;
+            response["status"] = "ok";
+            const String token = request["session_token"].as<String>();
+            const char *error = nullptr;
+            if (operation == "begin_ota") {
+                if (!request["manifest"].is<const char *>() || !request["signature_hex"].is<const char *>())
+                    return makeErrorResponse(requestId, "INVALID_REQUEST", "manifest and signature_hex required.");
+                error = beginOta(token, request["manifest"].as<String>(), request["signature_hex"].as<String>());
+            } else if (operation == "finish_ota") error = finishOta(token);
+            else if (operation == "abort_ota") error = abortOta(token);
+            if (error) return makeErrorResponse(requestId, error, "OTA staging operation failed.");
+            appendOtaStatus(response["data"].to<JsonObject>());
+            String output;
+            serializeJson(response, output);
+            return output;
         }
 
         if (operation == "get_capabilities")

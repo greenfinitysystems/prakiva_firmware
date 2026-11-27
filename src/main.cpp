@@ -4,6 +4,7 @@
 
 #include "core/prakiva_config.h"
 #include "core/prakiva_identity.h"
+#include "core/prakiva_ota.h"
 #include "core/prakiva_wifi.h"
 #include "core/prakiva_time.h"
 #include "core/prakiva_storage.h"
@@ -120,6 +121,7 @@ void setup()
     Serial.println();
     Serial.println("Prakiva controller");
     Serial.println("==================");
+    prakiva::logOtaStatus();
     prakiva::beginIndicator();
     prakiva::updateIndicator();
 

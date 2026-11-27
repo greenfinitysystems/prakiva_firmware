@@ -1,0 +1,13 @@
+#pragma once
+#include <Arduino.h>
+#include <ArduinoJson.h>
+namespace prakiva {
+    void appendOtaStatus(JsonObject data);
+    void logOtaStatus();
+    void pollOta();
+    const char *beginOta(const String &token, const String &manifest, const String &signature);
+    const char *writeOtaChunk(const String &token, size_t offset, const uint8_t *bytes, size_t size);
+    const char *finishOta(const String &token);
+    const char *abortOta(const String &token);
+    constexpr size_t OTA_CHUNK_MAX = 16384;
+}

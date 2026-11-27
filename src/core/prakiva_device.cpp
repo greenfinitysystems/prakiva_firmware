@@ -8,7 +8,8 @@ namespace prakiva
         constexpr DeviceInfo DEVICE_INFO = {
             "Prakiva",
             "0.1.0",
-            "ESP32-S3"};
+            "ESP32-S3",
+            "fw-115c"};
 
     } // namespace
 

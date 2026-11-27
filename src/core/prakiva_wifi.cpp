@@ -7,6 +7,8 @@
 #include "core/prakiva_identity.h"
 #include "core/prakiva_protocol.h"
 #include "core/prakiva_indicator.h"
+#include "core/prakiva_ota.h"
+#include "core/prakiva_config.h"
 
 namespace prakiva
 {
@@ -140,6 +142,39 @@ namespace prakiva
             String response = handleProtocolRequest(requestBody);
             server.send(200, "application/json", response);
         }
+        // Bounded multipart chunks; commit only after the complete HTTP request.
+        uint8_t otaBuffer[OTA_CHUNK_MAX];
+        size_t otaLength = 0;
+        bool otaComplete = false, otaAccept = false;
+        void receiveOtaChunk() {
+            HTTPUpload &upload = server.upload();
+            if (upload.status == UPLOAD_FILE_START) {
+                otaLength = 0; otaComplete = false;
+                otaAccept = upload.name == "chunk" && isOwnerSessionValid(server.header("X-Session-Token"));
+            } else if (upload.status == UPLOAD_FILE_WRITE) {
+                if (!otaAccept || upload.currentSize > OTA_CHUNK_MAX-otaLength) { otaAccept=false; return; }
+                memcpy(otaBuffer+otaLength, upload.buf, upload.currentSize); otaLength += upload.currentSize;
+            } else if (upload.status == UPLOAD_FILE_END) {
+                otaComplete = otaAccept && otaLength == upload.totalSize;
+            } else if (upload.status == UPLOAD_FILE_ABORTED) {
+                otaComplete = otaAccept = false; otaLength=0;
+            }
+        }
+        void handleOtaChunk() {
+            const String token = server.header("X-Session-Token");
+            const String offsetText = server.header("X-OTA-Offset");
+            bool valid = offsetText.length() > 0 && offsetText.length() <= 7;
+            for (size_t i=0;i<offsetText.length();++i) if (offsetText[i]<'0' || offsetText[i]>'9') valid=false;
+            const char *error = !isOwnerSessionValid(token) ? "UNAUTHENTICATED" :
+                (!otaComplete || !valid ? "OTA_INVALID_CHUNK" : writeOtaChunk(token, offsetText.toInt(), otaBuffer, otaLength));
+            otaComplete = otaAccept = false; otaLength=0;
+            JsonDocument response;
+            response["status"] = error ? "error" : "ok";
+            if (error) response["error"]["code"] = error;
+            else appendOtaStatus(response["data"].to<JsonObject>());
+            String body; serializeJson(response,body);
+            server.send(error ? 400 : 200,"application/json",body);
+        }
         void handleDiscovery()
         {
             int packetSize = discoveryUdp.parsePacket();
@@ -221,6 +256,9 @@ namespace prakiva
         server.on("/api/v1", HTTP_POST, handleProtocol);
         server.onNotFound([]()
                           { server.send(404, "application/json", "{\"status\":\"error\",\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"Endpoint not found.\"}}"); });
+        const char *otaHeaders[] = {"X-Session-Token", "X-OTA-Offset"};
+        server.collectHeaders(otaHeaders, 2);
+        server.on("/api/v1/ota/upload", HTTP_POST, handleOtaChunk, receiveOtaChunk);
         server.begin();
         if (!discoveryUdp.begin(DISCOVERY_PORT))
         {
@@ -252,6 +290,8 @@ namespace prakiva
                 }
             }
         }
+        pollOta();
+        otaComplete = otaAccept = false; otaLength=0;
         server.handleClient();
         handleDiscovery();
     }
