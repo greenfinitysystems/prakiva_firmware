@@ -79,8 +79,14 @@ bool Scheduler::init()
     Serial.printf("[SCHEDULER] Curve evaluators registered: %u\n",
                   static_cast<unsigned>(_evaluators.count()));
 
-    if (!reloadPolicies())
+    const bool policiesLoaded = reloadPolicies();
+    _startupPoliciesHealthy = policiesLoaded && _rejectedPolicies == 0;
+    Serial.printf("[SCHEDULER] Startup policy health: loaded=%u rejected=%u\n",
+                  static_cast<unsigned>(policiesLoaded), static_cast<unsigned>(_rejectedPolicies));
+    if (!policiesLoaded)
         Serial.println("[SCHEDULER] WARNING: policy configuration could not be loaded; no policies active");
+    else if (_rejectedPolicies != 0)
+        Serial.println("[SCHEDULER] WARNING: one or more configured policies rejected");
     Serial.println("[SCHEDULER] Product-resolved actuator driver dispatch enabled (no direct GPIO writes)");
     return true;
 }
@@ -111,6 +117,7 @@ bool Scheduler::reloadPolicies()
     for (size_t i = 0; i < MAX_ACTIVE_POLICIES; ++i)
         _policies[i] = RuntimePolicy{};
     _activePolicyCount = 0;
+    _rejectedPolicies = 0;
     _runtimeStates.clear();
     _hasEvaluated = false; // Evaluate the newly loaded configuration on the next scheduler step.
 
@@ -178,9 +185,14 @@ bool Scheduler::reloadPolicies()
                 continue; // Other policy evaluators are introduced in later phases.
 
             ++configuredCurvePolicies;
+            const auto reject = [&](const char *reason) {
+                ++rejectedPolicies;
+                Serial.printf("[SCHEDULER] REJECTED %s.%s | policy=%s reason=%s\n",
+                              capabilityId, channelId, type, reason);
+            };
             if (_activePolicyCount >= MAX_ACTIVE_POLICIES)
             {
-                ++rejectedPolicies;
+                reject("CAPACITY_EXCEEDED");
                 break;
             }
 
@@ -189,14 +201,14 @@ bool Scheduler::reloadPolicies()
             if (!resolution.isOperational() || resolution.kind != "actuator" || !resolution.component)
             {
                 if (threshold) Serial.printf("[THRESHOLD] %s.%s | REJECTED actuator resolution\n", capabilityId, channelId);
-                ++rejectedPolicies;
+                reject("ACTUATOR_RESOLUTION");
                 continue;
             }
 
             if (calendar && (resolution.declaredValueType != "trigger" ||
                              !resolution.component->asVirtualActuatorDriver()))
             {
-                ++rejectedPolicies;
+                reject("INCOMPATIBLE_CALENDAR_ACTUATOR");
                 continue;
             }
 
@@ -204,7 +216,7 @@ bool Scheduler::reloadPolicies()
             double maximum = (binary || manualBinary || threshold) ? 1.0 : resolution.maximum;
             if (analog && (!resolution.hasMinimum || !resolution.hasMaximum || maximum <= minimum))
             {
-                ++rejectedPolicies;
+                reject("INVALID_ANALOG_RANGE");
                 continue;
             }
 
@@ -213,7 +225,7 @@ bool Scheduler::reloadPolicies()
             {
                 JsonObjectConst inlineConfigurations = control["inlineConfigurations"].as<JsonObjectConst>();
                 JsonObjectConst inlineConfiguration = inlineConfigurations[channelId].as<JsonObjectConst>();
-                if (inlineConfiguration.isNull()) { ++rejectedPolicies; continue; }
+                if (inlineConfiguration.isNull()) { reject("MISSING_CALENDAR_CONFIGURATION"); continue; }
                 serializeJson(inlineConfiguration, policyJson);
             }
             else if (threshold)
@@ -228,7 +240,7 @@ bool Scheduler::reloadPolicies()
                     (!inlineConfiguration["highThreshold"].is<double>() &&
                      !inlineConfiguration["highThreshold"].is<int>())) {
                     Serial.printf("[THRESHOLD] %s.%s | REJECTED invalid inline configuration (sensor=%s)\n", capabilityId, channelId, sensorId.c_str());
-                    ++rejectedPolicies; continue;
+                    reject("INVALID_THRESHOLD_CONFIGURATION"); continue;
                 }
                 const String sensorCapability = sensorId.substring(0, separator);
                 const String sensorChannel = sensorId.substring(separator + 1);
@@ -237,7 +249,7 @@ bool Scheduler::reloadPolicies()
                 if (!sensor.isOperational() || sensor.kind != "sensor" || !sensor.component ||
                     !sensor.component->asSensorDriver() || sensor.componentId.isEmpty()) {
                     Serial.printf("[THRESHOLD] %s.%s | REJECTED sensor resolution (%s)\n", capabilityId, channelId, sensorId.c_str());
-                    ++rejectedPolicies; continue;
+                    reject("THRESHOLD_SENSOR_RESOLUTION"); continue;
                 }
                 JsonDocument policyDocument;
                 policyDocument["sensorComponentId"] = sensor.componentId;
@@ -277,7 +289,7 @@ bool Scheduler::reloadPolicies()
                 }
                 if (curve.isNull() || !curve["points"].is<JsonArrayConst>())
                 {
-                    ++rejectedPolicies;
+                    reject("MISSING_CURVE_OR_POINTS");
                     continue;
                 }
 
@@ -289,7 +301,7 @@ bool Scheduler::reloadPolicies()
             }
             if (!policyJson.length())
             {
-                ++rejectedPolicies;
+                reject("EMPTY_POLICY_JSON");
                 continue;
             }
 
@@ -306,8 +318,11 @@ bool Scheduler::reloadPolicies()
 
     // Keep routine policy inventory out of the bench-test console. The two
     // selected channels are reported once per diagnostic evaluation interval.
-    (void)configuredCurvePolicies;
-    (void)rejectedPolicies;
+    Serial.printf("[SCHEDULER] Policy inventory: examined=%u active=%u rejected=%u\n",
+                  static_cast<unsigned>(configuredCurvePolicies),
+                  static_cast<unsigned>(_activePolicyCount),
+                  static_cast<unsigned>(rejectedPolicies));
+    _rejectedPolicies = rejectedPolicies;
     (void)configurationTimestamp;
     return true;
 }

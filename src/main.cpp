@@ -41,6 +41,7 @@ namespace prakiva
         bool factoryResetPending = false;
         unsigned long rebootRequestedAt = 0;
     }
+    bool controllerRebootPending() { return rebootPending || factoryResetPending; }
     void scheduleControllerReboot()
     {
         rebootPending = true;
@@ -48,7 +49,7 @@ namespace prakiva
     }
     bool scheduleControllerFactoryReset()
     {
-        if (factoryResetPending)
+        if (factoryResetPending || otaActivationPending() || otaTrialPending())
             return false;
         factoryResetPending = true;
         rebootRequestedAt = millis();
@@ -121,6 +122,7 @@ void setup()
     Serial.println();
     Serial.println("Prakiva controller");
     Serial.println("==================");
+    prakiva::beginOtaHealth();
     prakiva::logOtaStatus();
     prakiva::beginIndicator();
     prakiva::updateIndicator();
@@ -144,6 +146,7 @@ void setup()
         Serial.println("[IDENTITY] Initialization FAILED");
         prakiva::bootLogFailure("identity", "Device identity initialization failed");
         prakiva::setIndicatorFault(prakiva::IndicatorFault::IdentityInitialization);
+        prakiva::completeOtaStartup(false);
         return;
     }
 
@@ -154,6 +157,7 @@ void setup()
         Serial.println("[CONFIG] Initialization FAILED");
         prakiva::bootLogFailure("configuration", "NVS setup configuration initialization failed");
         prakiva::setIndicatorFault(prakiva::IndicatorFault::ConfigurationInitialization);
+        prakiva::completeOtaStartup(false);
         return;
     }
 
@@ -187,11 +191,13 @@ void setup()
     {
         Serial.println("[PRODUCT RUNTIME] Initialization FAILED");
         prakiva::bootLogFailure("product_runtime", "Product runtime initialization failed");
+        prakiva::completeOtaStartup(false);
         return;
     }
 
     prakiva::bootLogInfo("product_runtime", "Product runtime initialized");
-    if (!prakiva::calibration.begin())
+    const bool calibrationOk = prakiva::calibration.begin();
+    if (!calibrationOk)
     {
         Serial.println("[CALIBRATION] Initialization FAILED; continuing without calibration");
         prakiva::bootLogWarning("calibration", "Calibration initialization failed");
@@ -200,7 +206,8 @@ void setup()
     else
         prakiva::bootLogInfo("calibration", "Sensor calibration initialized");
 
-    if (!prakiva::data_acquisition.begin(prakiva::productComponentRegistry()))
+    const bool acquisitionOk = prakiva::data_acquisition.begin(prakiva::productComponentRegistry());
+    if (!acquisitionOk)
     {
         Serial.println("[DATA ACQUISITION] Initialization FAILED");
         prakiva::bootLogWarning("data_acquisition", "Data acquisition initialization failed");
@@ -208,7 +215,8 @@ void setup()
     else
         prakiva::bootLogInfo("data_acquisition", "Sensor acquisition initialized");
 
-    if (!prakiva::history.begin(prakiva::productComponentRegistry(), prakiva::activeProductProjections().runtimeManifestJson))
+    const bool historyOk = prakiva::history.begin(prakiva::productComponentRegistry(), prakiva::activeProductProjections().runtimeManifestJson);
+    if (!historyOk)
     {
         Serial.println("[HISTORY] Initialization FAILED; controller will continue without history");
         prakiva::bootLogWarning("history", "History initialization failed");
@@ -217,7 +225,8 @@ void setup()
     else
         prakiva::bootLogInfo("history", "Sensor history initialized");
 
-    if (!prakiva::scheduler.init())
+    const bool schedulerOk = prakiva::scheduler.init();
+    if (!schedulerOk)
     {
         Serial.println("[SCHEDULER] Initialization FAILED; controller will continue without policy execution");
         prakiva::bootLogWarning("scheduler", "Scheduler initialization failed");
@@ -230,10 +239,16 @@ void setup()
     {
         Serial.println("[WIFI] Initialization FAILED");
         prakiva::bootLogFailure("wifi_api", "Wi-Fi API initialization failed");
+        prakiva::completeOtaStartup(false);
         return;
     }
     prakiva::bootLogInfo("wifi_api", "Wi-Fi API initialized; network connectivity may still be pending");
     prakiva::finishBootLog();
+    const bool policiesOk = prakiva::scheduler.startupPoliciesHealthy();
+    Serial.printf("[OTA] Startup checks: storage=%d acquisition=%d scheduler=%d policies=%d calibration=%d history=%d\n",
+                  storageOk, acquisitionOk, schedulerOk, policiesOk, calibrationOk, historyOk);
+    prakiva::completeOtaStartup(storageOk && acquisitionOk && schedulerOk &&
+                                policiesOk && calibrationOk && historyOk);
 }
 
 // Progress actuator-owned operations independently of policy evaluation.
@@ -264,5 +279,6 @@ void loop()
     prakiva::updateNetworkMonitor();
     prakiva::processPendingControllerReboot();
     prakiva::updateIndicator();
+    prakiva::pollOtaHealth();
     delay(2);
 }

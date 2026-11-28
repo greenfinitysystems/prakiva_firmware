@@ -2,6 +2,6 @@
 namespace prakiva {
     void scheduleControllerReboot();
     bool scheduleControllerFactoryReset();
-    bool scheduleControllerFactoryReset();
+    bool controllerRebootPending();
     void processPendingControllerReboot();
 }

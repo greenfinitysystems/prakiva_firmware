@@ -9,7 +9,7 @@ namespace prakiva
             "Prakiva",
             "0.1.0",
             "ESP32-S3",
-            "fw-115c"};
+            "fw-116c-test2"};
 
     } // namespace
 

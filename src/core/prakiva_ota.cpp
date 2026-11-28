@@ -4,10 +4,17 @@
 #include "product/prakiva_product_specification.h"
 #include <Arduino.h>
 #include <esp_ota_ops.h>
+#include <esp_timer.h>
+#include <esp_system.h>
 #include <esp_partition.h>
 #include <sdkconfig.h>
 #include <mbedtls/md.h>
 #include "core/prakiva_config.h"
+#include "core/prakiva_reboot.h"
+
+extern "C" bool verifyRollbackLater() {
+    return true;
+}
 
 namespace prakiva
 {
@@ -15,6 +22,41 @@ namespace prakiva
     {
         enum class Stage { Idle, Receiving, Staged, Failed };
         Stage stage = Stage::Idle;
+        const esp_partition_t *stagedPartition = nullptr;
+        String stagedOwner;
+        bool activationPending = false;
+        bool trial = false, startupHealthy = false;
+        uint32_t healthStart = 0;
+        constexpr uint32_t TRIAL_DEADLINE_MS = 120000;
+        esp_timer_handle_t trialDeadline = nullptr;
+        void trialDeadlineExpired(void *) {
+            // Do not depend on the Arduino loop, logging or storage locks.
+            // A pending image is rolled back by the bootloader on restart.
+            esp_restart();
+        }
+        bool armTrialDeadline() {
+            esp_timer_create_args_t args = {};
+            args.callback = trialDeadlineExpired;
+            args.dispatch_method = ESP_TIMER_TASK;
+            args.name = "ota_trial";
+            if (esp_timer_create(&args, &trialDeadline) != ESP_OK) return false;
+            if (esp_timer_start_once(trialDeadline, uint64_t(TRIAL_DEADLINE_MS) * 1000) == ESP_OK) return true;
+            esp_timer_delete(trialDeadline);
+            trialDeadline = nullptr;
+            return false;
+        }
+        void disarmTrialDeadline() {
+            if (!trialDeadline) return;
+            esp_timer_stop(trialDeadline);
+            esp_timer_delete(trialDeadline);
+            trialDeadline = nullptr;
+        }
+        const char *healthState = "NOT_PENDING";
+#if defined(PRAKIVA_OTA_BENCH_ACTIVATION) && PRAKIVA_OTA_BENCH_ACTIVATION && defined(CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE) && CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE
+        constexpr bool benchActivation = true;
+#else
+        constexpr bool benchActivation = false;
+#endif
         esp_ota_handle_t handle = 0;
         bool opened = false;
         String owner, expectedHash;
@@ -54,6 +96,67 @@ namespace prakiva
         }
     }
 
+    bool otaActivationPending() { return activationPending; }
+    bool otaTrialPending() { return trial; }
+    void beginOtaHealth() {
+        esp_ota_img_states_t state;
+        const auto *running = esp_ota_get_running_partition();
+        trial = running && esp_ota_get_state_partition(running, &state) == ESP_OK && state == ESP_OTA_IMG_PENDING_VERIFY;
+        if (trial) {
+            healthState = "PENDING_STARTUP";
+            if (!armTrialDeadline()) {
+                Serial.println("[OTA] Trial watchdog arm failed; restarting");
+                esp_restart();
+            }
+            Serial.println("[OTA] Trial boot: pending verification");
+            Serial.printf("[OTA] Trial watchdog armed: %lu ms\n", (unsigned long)TRIAL_DEADLINE_MS);
+#if defined(PRAKIVA_OTA_TEST_HANG_STARTUP) && PRAKIVA_OTA_TEST_HANG_STARTUP
+            Serial.println("[OTA] TEST: startup stalled");
+            for (;;) delay(1000);
+#endif
+        }
+    }
+    void completeOtaStartup(bool healthy) {
+        if (!trial) return;
+#if defined(PRAKIVA_OTA_TEST_FAIL_HEALTH) && PRAKIVA_OTA_TEST_FAIL_HEALTH
+        healthy = false;
+#endif
+        if (!healthy) {
+            healthState = "ROLLBACK_REQUESTED";
+            Serial.println("[OTA] Startup health failed; requesting rollback"); Serial.flush();
+            esp_err_t result = esp_ota_mark_app_invalid_rollback_and_reboot();
+            Serial.printf("[OTA] Rollback returned: %d\n", (int)result);
+            healthState = "ROLLBACK_FAILED";
+            return;
+        }
+        startupHealthy = true; healthStart = millis(); healthState = "OBSERVING";
+#if defined(PRAKIVA_OTA_TEST_HANG_OBSERVATION) && PRAKIVA_OTA_TEST_HANG_OBSERVATION
+        Serial.println("[OTA] TEST: observation stalled");
+        for (;;) delay(1000);
+#endif
+    }
+    void pollOtaHealth() {
+        if (!trial || !startupHealthy || uint32_t(millis()-healthStart)<30000) return;
+        startupHealthy = false;
+        esp_err_t result = esp_ota_mark_app_valid_cancel_rollback();
+        if (result == ESP_OK) {
+            disarmTrialDeadline();
+            trial = false; healthState = "VALID";
+            Serial.println("[OTA] Trial watchdog disarmed");
+            Serial.println("[OTA] Trial accepted");
+        }
+        else { healthState = "VALIDATION_FAILED"; Serial.printf("[OTA] Validation failed: %d\n", (int)result); }
+    }
+    const char *commitOta(const String &token) {
+        if (!isOwnerSessionValid(token) || token != stagedOwner) return "UNAUTHENTICATED";
+        if (!benchActivation) return "OTA_ACTIVATION_DISABLED";
+        if (activationPending || trial || controllerRebootPending()) return "OTA_BUSY";
+        if (stage != Stage::Staged || !stagedPartition) return "OTA_NOT_STAGED";
+        if (esp_ota_set_boot_partition(stagedPartition) != ESP_OK) return "OTA_BOOT_PARTITION_FAILURE";
+        activationPending = true;
+        scheduleControllerReboot();
+        return nullptr;
+    }
     void pollOta() {
         if (stage == Stage::Receiving && (!isOwnerSessionValid(owner) ||
             uint32_t(millis() - lastActivity) >= 60000)) fail("OTA_EXPIRED");
@@ -61,7 +164,7 @@ namespace prakiva
     const char *beginOta(const String &token, const String &manifest, const String &signature) {
         pollOta();
         if (!isOwnerSessionValid(token)) return "UNAUTHENTICATED";
-        if (stage == Stage::Receiving) return "OTA_BUSY";
+        if (stage == Stage::Receiving || activationPending || trial || controllerRebootPending()) return "OTA_BUSY";
         size_t size=0; String sha;
         if (const char *error=verifyOtaManifest(manifest, signature, size, sha)) return error;
         const auto *running = esp_ota_get_running_partition();
@@ -71,10 +174,12 @@ namespace prakiva
         for (size_t i=0; i<64; ++i) {
             char c=sha[i]; if (!((c>='0' && c<='9') || (c>='a' && c<='f') || (c>='A' && c<='F'))) return "INVALID_REQUEST";
         }
+        stagedPartition = nullptr; stagedOwner = "";
         expected=size; received=0; expectedHash=sha; expectedHash.toLowerCase(); owner=token;
         mbedtls_md_init(&digest); digestOpen=true;
         if (mbedtls_md_setup(&digest, mbedtls_md_info_from_type(MBEDTLS_MD_SHA256), 0) || mbedtls_md_starts(&digest)) return fail("OTA_HASH_FAILURE");
         if (esp_ota_begin(next, size, &handle) != ESP_OK) return fail("OTA_BEGIN_FAILURE");
+        stagedPartition=next;
         opened=true; stage=Stage::Receiving; lastActivity=millis(); lastError="";
         return nullptr;
     }
@@ -97,11 +202,14 @@ namespace prakiva
         if (expectedHash != hex) return fail("OTA_HASH_MISMATCH");
         esp_err_t result=esp_ota_end(handle); opened=false;
         if (result != ESP_OK) return fail("OTA_IMAGE_INVALID");
+        stagedOwner=token;
         cleanup(Stage::Staged, ""); return nullptr;
     }
     const char *abortOta(const String &token) {
         if (!isOwnerSessionValid(token)) return "UNAUTHENTICATED";
         if (stage == Stage::Receiving && !authorized(token)) return "UNAUTHENTICATED";
+        if (activationPending) return "OTA_BUSY";
+        stagedPartition=nullptr; stagedOwner="";
         cleanup(Stage::Idle, ""); expected=received=0; return nullptr;
     }
     void appendOtaStatus(JsonObject data)
@@ -125,6 +233,11 @@ namespace prakiva
         }
         data["ota_partition_available"] = available;
         data["upgrade_enabled"] = false;
+        data["bench_activation_enabled"] = benchActivation;
+        data["activation_pending"] = activationPending;
+        data["health_state"] = healthState;
+        data["trial_watchdog_armed"] = trialDeadline != nullptr;
+        data["trial_watchdog_timeout_ms"] = TRIAL_DEADLINE_MS;
         data["signed_manifest_required"] = true;
         data["release_sequence"] = OTA_RELEASE_SEQUENCE;
         data["staging_enabled"] = available;
@@ -143,7 +256,7 @@ namespace prakiva
         data["rollback_config_enabled"] = false;
 #endif
         // The application SDK configuration is not proof of the flashed bootloader.
-        data["bootloader_rollback_verified"] = false;
+        data["bootloader_rollback_verified"] = nullptr; // Unknown for this installed bootloader.
         esp_ota_img_states_t state;
         const esp_err_t result = running ? esp_ota_get_state_partition(running, &state) : ESP_ERR_INVALID_ARG;
         data["running_image_state_result"] = static_cast<int>(result);

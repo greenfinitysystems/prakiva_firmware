@@ -18,6 +18,7 @@ public:
     bool reloadPolicies();
     void step();
     bool ready() const;
+    bool startupPoliciesHealthy() const { return _startupPoliciesHealthy; }
     size_t activePolicyCount() const;
 
 private:
@@ -38,6 +39,8 @@ private:
 
     static constexpr size_t MAX_ACTIVE_POLICIES = 64;
     bool _initialized = false;
+    bool _startupPoliciesHealthy = false;
+    size_t _rejectedPolicies = 0;
     size_t _activePolicyCount = 0;
     RuntimePolicy _policies[MAX_ACTIVE_POLICIES];
     PolicyEvaluatorRegistry _evaluators;

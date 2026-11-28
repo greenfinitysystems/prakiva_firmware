@@ -119,6 +119,7 @@ namespace prakiva
             operations["get_ota_status"] = true;
             operations["begin_ota"] = true;
             operations["finish_ota"] = true;
+            operations["commit_ota"] = true;
             operations["abort_ota"] = true;
             operations["factory_reset_controller"] = true;
             operations["change_owner_password"] = true;
@@ -1282,7 +1283,7 @@ namespace prakiva
             return makeInvokeActuatorResponse(requestId, request);
         }
 
-        if (operation == "get_ota_status" || operation == "begin_ota" || operation == "finish_ota" || operation == "abort_ota")
+        if (operation == "get_ota_status" || operation == "begin_ota" || operation == "finish_ota" || operation == "abort_ota" || operation == "commit_ota")
         {
             String authError;
             if (!requireOwnerSession(requestId, request, authError))
@@ -1299,6 +1300,7 @@ namespace prakiva
                 error = beginOta(token, request["manifest"].as<String>(), request["signature_hex"].as<String>());
             } else if (operation == "finish_ota") error = finishOta(token);
             else if (operation == "abort_ota") error = abortOta(token);
+            else if (operation == "commit_ota") error = commitOta(token);
             if (error) return makeErrorResponse(requestId, error, "OTA staging operation failed.");
             appendOtaStatus(response["data"].to<JsonObject>());
             String output;
