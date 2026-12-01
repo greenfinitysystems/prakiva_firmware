@@ -1,21 +1,28 @@
-
 #include "core/prakiva_device.h"
+#include "core/prakiva_firmware_identity.h"
+#include "core/prakiva_identity_generated.h"
 
-namespace prakiva
-{
-    namespace
-    {
-        constexpr DeviceInfo DEVICE_INFO = {
-            "Prakiva",
-            "0.1.0",
-            "ESP32-S3",
-            "fw-116c-test2"};
+namespace prakiva {
 
-    } // namespace
+namespace {
 
-    const DeviceInfo &getDeviceInfo()
-    {
-        return DEVICE_INFO;
-    }
+const FirmwareIdentity identity = PRAKIVA_IDENTITY_INITIALIZER;
 
-} // namespace prakiva
+const DeviceInfo DEVICE_INFO = {
+    "Prakiva",
+    identity.version,
+    identity.family,
+    identity.build
+};
+
+}
+
+const FirmwareIdentity &getFirmwareIdentity() {
+    return identity;
+}
+
+const DeviceInfo &getDeviceInfo() {
+    return DEVICE_INFO;
+}
+
+}

@@ -1,0 +1,6 @@
+{
+    "firmware_version": "0.1.0",
+    "firmware_build": "fw-116d",
+    "hardware_family": "ESP32-S3",
+    "release_sequence": 11606
+}

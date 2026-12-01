@@ -34,3 +34,22 @@ if not generated_header.exists() or generated_header.read_bytes() != header_text
 
 env.Prepend(CPPPATH=[str(generated_include)])
 print("[PRODUCT SPEC BUILD] Embedded %s (%u bytes)" % (spec_path.name, len(spec_text.encode("utf-8"))))
+
+# Generate the canonical firmware identity from release metadata and product spec.
+import json, re
+identity = json.loads((project_dir / "firmware_identity.json").read_text(encoding="utf-8"))
+spec = json.loads(spec_text)["specification"]
+fields = [(spec["product_id"],64), (spec["hardware_revision"],32),
+          (identity["hardware_family"],32), (identity["firmware_version"],32),
+          (identity["firmware_build"],64)]
+for value, limit in fields:
+    if not isinstance(value,str) or not re.fullmatch(r"[A-Za-z0-9_.+-]+",value) or len(value)>=limit:
+        raise RuntimeError("Invalid firmware identity field: %r" % value)
+sequence = identity["release_sequence"]
+if type(sequence) is not int or not 0 < sequence <= 0xffffffff:
+    raise RuntimeError("Invalid release sequence")
+identity_header = generated_include / "core" / "prakiva_identity_generated.h"
+identity_header.parent.mkdir(parents=True, exist_ok=True)
+identity_text = '#pragma once\n#define PRAKIVA_IDENTITY_INITIALIZER {"PRKV-ID-V1-2026", ' + ', '.join(json.dumps(v) for v,_ in fields) + ', ' + str(sequence) + 'u}\n'
+if not identity_header.exists() or identity_header.read_text() != identity_text:
+    identity_header.write_text(identity_text)

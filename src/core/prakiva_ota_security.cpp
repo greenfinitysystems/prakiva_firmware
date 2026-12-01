@@ -3,6 +3,8 @@
 #include "core/prakiva_device.h"
 #include "product/prakiva_product_specification.h"
 #include <ArduinoJson.h>
+#include "core/prakiva_firmware_identity.h"
+#include <cstring>
 #include <mbedtls/pk.h>
 #include <mbedtls/md.h>
 namespace prakiva {
@@ -40,8 +42,52 @@ const char *verifyOtaManifest(const String &manifest, const String &sig, size_t 
         if (!doc[field].is<const char*>() || !spec["specification"][field].is<const char*>() || doc[field].as<String>() != spec["specification"][field].as<String>()) return "OTA_INCOMPATIBLE_PRODUCT";
     }
     if (!doc["hardware_family"].is<const char*>() || doc["hardware_family"].as<String>() != getDeviceInfo().hardwareFamily) return "OTA_INCOMPATIBLE_PRODUCT";
-    if (doc["release_sequence"].as<uint32_t>() <= OTA_RELEASE_SEQUENCE) return "OTA_DOWNGRADE";
+    if (doc["release_sequence"].as<uint32_t>() <= getFirmwareIdentity().sequence) return "OTA_DOWNGRADE";
     size=doc["size_bytes"].as<uint32_t>(); sha=doc["sha256"].as<String>();
+    return nullptr;
+}
+// Scan the authenticated image bytes, including markers crossing read boundaries.
+const char *verifyStagedIdentity(const esp_partition_t *partition, size_t size, const String &manifest) {
+    JsonDocument doc;
+    if (deserializeJson(doc, manifest)) return "OTA_INVALID_MANIFEST";
+    uint8_t buffer[1024 + 15];
+    size_t carry=0, offset=0, matches=0;
+    FirmwareIdentity candidate{};
+    // Volatile bytes prevent a second complete marker being emitted in this image.
+    const volatile char *magic = getFirmwareIdentity().magic;
+    while (offset < size) {
+        size_t count = size-offset > 1024 ? 1024 : size-offset;
+        if (esp_partition_read(partition, offset, buffer+carry, count)!=ESP_OK) return "OTA_IDENTITY_READ_FAILURE";
+        size_t total=carry+count;
+        for (size_t i=0; i+16<=total; ++i) {
+            size_t j=0;
+            while (j<16 && buffer[i+j]==static_cast<uint8_t>(magic[j])) ++j;
+            if (j!=16) continue;
+            if (++matches!=1) return "OTA_IDENTITY_AMBIGUOUS";
+            size_t pos=offset-carry+i;
+            if (size-pos<sizeof(candidate)) return "OTA_IDENTITY_INVALID";
+            if (esp_partition_read(partition,pos,&candidate,sizeof(candidate))!=ESP_OK) return "OTA_IDENTITY_READ_FAILURE";
+        }
+        carry=total<15?total:15;
+        memmove(buffer,buffer+total-carry,carry);
+        offset+=count;
+        delay(1); // yield during flash scan
+    }
+    if (!matches) return "OTA_IDENTITY_MISSING";
+    const char *fields[]={candidate.product,candidate.revision,candidate.family,candidate.version,candidate.build};
+    const size_t limits[]={64,32,32,32,64};
+    const char *keys[]={"product_id","hardware_revision","hardware_family","firmware_version","firmware_build"};
+    for (size_t i=0;i<5;++i) {
+        const char *end=static_cast<const char*>(memchr(fields[i],0,limits[i]));
+        if (!end || end==fields[i]) return "OTA_IDENTITY_INVALID";
+        for (const char *q=fields[i];q<end;++q) {
+            char c=*q;
+            if (!((c>='A'&&c<='Z')||(c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='_'||c=='.'||c=='+'||c=='-')) return "OTA_IDENTITY_INVALID";
+        }
+        for (const char *q=end+1;q<fields[i]+limits[i];++q) if (*q) return "OTA_IDENTITY_INVALID";
+        if (!doc[keys[i]].is<const char*>() || strcmp(fields[i],doc[keys[i]].as<const char*>())) return "OTA_IDENTITY_MISMATCH";
+    }
+    if (candidate.sequence!=doc["release_sequence"].as<uint32_t>()) return "OTA_IDENTITY_MISMATCH";
     return nullptr;
 }
 }

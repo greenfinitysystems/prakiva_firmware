@@ -1,6 +1,7 @@
 #include "core/prakiva_ota.h"
 #include "core/prakiva_ota_security.h"
 #include "core/prakiva_device.h"
+#include "core/prakiva_firmware_identity.h"
 #include "product/prakiva_product_specification.h"
 #include <Arduino.h>
 #include <esp_ota_ops.h>
@@ -59,7 +60,7 @@ namespace prakiva
 #endif
         esp_ota_handle_t handle = 0;
         bool opened = false;
-        String owner, expectedHash;
+        String owner, expectedHash, verifiedManifest;
         size_t expected = 0, received = 0;
         uint32_t lastActivity = 0;
         mbedtls_md_context_t digest;
@@ -71,7 +72,7 @@ namespace prakiva
             if (digestOpen) mbedtls_md_free(&digest);
             digestOpen = false;
             stage = next; lastError = error;
-            owner = "";
+            owner = ""; verifiedManifest = "";
         }
         bool authorized(const String &token) {
             return isOwnerSessionValid(token) && token == owner;
@@ -175,7 +176,7 @@ namespace prakiva
             char c=sha[i]; if (!((c>='0' && c<='9') || (c>='a' && c<='f') || (c>='A' && c<='F'))) return "INVALID_REQUEST";
         }
         stagedPartition = nullptr; stagedOwner = "";
-        expected=size; received=0; expectedHash=sha; expectedHash.toLowerCase(); owner=token;
+        verifiedManifest=manifest; expected=size; received=0; expectedHash=sha; expectedHash.toLowerCase(); owner=token;
         mbedtls_md_init(&digest); digestOpen=true;
         if (mbedtls_md_setup(&digest, mbedtls_md_info_from_type(MBEDTLS_MD_SHA256), 0) || mbedtls_md_starts(&digest)) return fail("OTA_HASH_FAILURE");
         if (esp_ota_begin(next, size, &handle) != ESP_OK) return fail("OTA_BEGIN_FAILURE");
@@ -202,6 +203,8 @@ namespace prakiva
         if (expectedHash != hex) return fail("OTA_HASH_MISMATCH");
         esp_err_t result=esp_ota_end(handle); opened=false;
         if (result != ESP_OK) return fail("OTA_IMAGE_INVALID");
+        if (const char *error=verifyStagedIdentity(stagedPartition, expected, verifiedManifest)) return fail(error);
+        Serial.println("[OTA] Staged firmware identity verified");
         stagedOwner=token;
         cleanup(Stage::Staged, ""); return nullptr;
     }
@@ -239,7 +242,7 @@ namespace prakiva
         data["trial_watchdog_armed"] = trialDeadline != nullptr;
         data["trial_watchdog_timeout_ms"] = TRIAL_DEADLINE_MS;
         data["signed_manifest_required"] = true;
-        data["release_sequence"] = OTA_RELEASE_SEQUENCE;
+        data["release_sequence"] = getFirmwareIdentity().sequence;
         data["staging_enabled"] = available;
         data["transfer_state"] = stageName();
         data["expected_bytes"] = expected;
