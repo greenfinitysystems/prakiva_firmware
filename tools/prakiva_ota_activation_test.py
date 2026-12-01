@@ -44,12 +44,12 @@ def main():
         token = api('authenticate_owner', user_id=a.user, password=getpass.getpass('Owner password: '))['session_token']
         before = api('get_ota_status')
         print(json.dumps(before, indent=2))
-        if not before['staging_enabled'] or before['upgrade_enabled'] or before['transfer_state'] != 'IDLE':
-            raise RuntimeError('Expected staging-only firmware in IDLE state')
+        if not before['staging_enabled'] or before['transfer_state'] != 'IDLE':
+            raise RuntimeError('Expected staging-enabled firmware in IDLE state')
         if not 0 < len(image) <= before['max_image_bytes']:
             raise RuntimeError('Invalid image size')
-        if a.commit and not before.get('bench_activation_enabled'):
-            raise RuntimeError('Bench activation is not enabled')
+        if a.commit and not (before.get('upgrade_enabled') or before.get('bench_activation_enabled')):
+            raise RuntimeError('OTA activation is not enabled')
         chunk_size = min(16384, before['max_chunk_bytes'])
         print(f'Image: {len(image)} bytes; SHA-256: {digest}')
         if input('Stage image in inactive partition? [y/N] ').lower() != 'y':

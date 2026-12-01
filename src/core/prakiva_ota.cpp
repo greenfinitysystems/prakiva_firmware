@@ -53,16 +53,23 @@ namespace prakiva
             trialDeadline = nullptr;
         }
         const char *healthState = "NOT_PENDING";
-#if defined(PRAKIVA_OTA_BENCH_ACTIVATION) && PRAKIVA_OTA_BENCH_ACTIVATION && defined(CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE) && CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE
-        constexpr bool benchActivation = true;
+#if defined(PRAKIVA_OTA_ENABLED) && PRAKIVA_OTA_ENABLED && defined(CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE) && CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE
+        constexpr bool productionEnabled = true;
 #else
-        constexpr bool benchActivation = false;
+        constexpr bool productionEnabled = false;
 #endif
         esp_ota_handle_t handle = 0;
         bool opened = false;
         String owner, expectedHash, verifiedManifest;
         size_t expected = 0, received = 0;
         uint32_t lastActivity = 0;
+        constexpr uint32_t RECEIVE_TIMEOUT_MS = 60000;
+        constexpr uint32_t STAGED_TIMEOUT_MS = 300000;
+        bool otaAvailable() {
+            const auto *running = esp_ota_get_running_partition();
+            const auto *next = esp_ota_get_next_update_partition(nullptr);
+            return productionEnabled && running && next && running->address != next->address;
+        }
         mbedtls_md_context_t digest;
         bool digestOpen = false;
         const char *lastError = "";
@@ -73,6 +80,7 @@ namespace prakiva
             digestOpen = false;
             stage = next; lastError = error;
             owner = ""; verifiedManifest = "";
+            if (next != Stage::Staged) { stagedPartition = nullptr; stagedOwner = ""; }
         }
         bool authorized(const String &token) {
             return isOwnerSessionValid(token) && token == owner;
@@ -149,23 +157,34 @@ namespace prakiva
         else { healthState = "VALIDATION_FAILED"; Serial.printf("[OTA] Validation failed: %d\n", (int)result); }
     }
     const char *commitOta(const String &token) {
-        if (!isOwnerSessionValid(token) || token != stagedOwner) return "UNAUTHENTICATED";
-        if (!benchActivation) return "OTA_ACTIVATION_DISABLED";
+        pollOta();
+        if (!isOwnerSessionValid(token)) return "UNAUTHENTICATED";
+        if (!otaAvailable()) return "OTA_ACTIVATION_DISABLED";
         if (activationPending || trial || controllerRebootPending()) return "OTA_BUSY";
         if (stage != Stage::Staged || !stagedPartition) return "OTA_NOT_STAGED";
+        if (token != stagedOwner) return "UNAUTHENTICATED";
         if (esp_ota_set_boot_partition(stagedPartition) != ESP_OK) return "OTA_BOOT_PARTITION_FAILURE";
         activationPending = true;
         scheduleControllerReboot();
         return nullptr;
     }
     void pollOta() {
-        if (stage == Stage::Receiving && (!isOwnerSessionValid(owner) ||
-            uint32_t(millis() - lastActivity) >= 60000)) fail("OTA_EXPIRED");
+        if (activationPending || trial) return;
+        const bool receivingExpired = stage == Stage::Receiving &&
+            (!isOwnerSessionValid(owner) || uint32_t(millis() - lastActivity) >= RECEIVE_TIMEOUT_MS);
+        const bool stagedExpired = stage == Stage::Staged &&
+            (!isOwnerSessionValid(stagedOwner) || uint32_t(millis() - lastActivity) >= STAGED_TIMEOUT_MS);
+        if (receivingExpired || stagedExpired) {
+            cleanup(Stage::Idle, "OTA_EXPIRED");
+            expected = received = 0;
+            Serial.println("[OTA] Transaction expired");
+        }
     }
     const char *beginOta(const String &token, const String &manifest, const String &signature) {
         pollOta();
         if (!isOwnerSessionValid(token)) return "UNAUTHENTICATED";
-        if (stage == Stage::Receiving || activationPending || trial || controllerRebootPending()) return "OTA_BUSY";
+        if (!productionEnabled) return "OTA_DISABLED";
+        if (stage == Stage::Receiving || stage == Stage::Staged || activationPending || trial || controllerRebootPending()) return "OTA_BUSY";
         size_t size=0; String sha;
         if (const char *error=verifyOtaManifest(manifest, signature, size, sha)) return error;
         const auto *running = esp_ota_get_running_partition();
@@ -205,13 +224,15 @@ namespace prakiva
         if (result != ESP_OK) return fail("OTA_IMAGE_INVALID");
         if (const char *error=verifyStagedIdentity(stagedPartition, expected, verifiedManifest)) return fail(error);
         Serial.println("[OTA] Staged firmware identity verified");
-        stagedOwner=token;
+        stagedOwner=token; lastActivity=millis();
         cleanup(Stage::Staged, ""); return nullptr;
     }
     const char *abortOta(const String &token) {
         if (!isOwnerSessionValid(token)) return "UNAUTHENTICATED";
+        if (activationPending || trial) return "OTA_BUSY";
+        pollOta();
         if (stage == Stage::Receiving && !authorized(token)) return "UNAUTHENTICATED";
-        if (activationPending) return "OTA_BUSY";
+        if (stage == Stage::Staged && token != stagedOwner) return "UNAUTHENTICATED";
         stagedPartition=nullptr; stagedOwner="";
         cleanup(Stage::Idle, ""); expected=received=0; return nullptr;
     }
@@ -235,15 +256,17 @@ namespace prakiva
             data["hardware_revision"] = spec["specification"]["hardware_revision"].as<String>();
         }
         data["ota_partition_available"] = available;
-        data["upgrade_enabled"] = false;
-        data["bench_activation_enabled"] = benchActivation;
+        data["upgrade_enabled"] = productionEnabled && available;
+        data["bench_activation_enabled"] = false;
         data["activation_pending"] = activationPending;
         data["health_state"] = healthState;
         data["trial_watchdog_armed"] = trialDeadline != nullptr;
         data["trial_watchdog_timeout_ms"] = TRIAL_DEADLINE_MS;
         data["signed_manifest_required"] = true;
         data["release_sequence"] = getFirmwareIdentity().sequence;
-        data["staging_enabled"] = available;
+        data["staging_enabled"] = productionEnabled && available;
+        data["receive_timeout_ms"] = RECEIVE_TIMEOUT_MS;
+        data["staged_timeout_ms"] = STAGED_TIMEOUT_MS;
         data["transfer_state"] = stageName();
         data["expected_bytes"] = expected;
         data["received_bytes"] = received;
