@@ -49,7 +49,7 @@ namespace prakiva
     }
     bool scheduleControllerFactoryReset()
     {
-        if (factoryResetPending || otaActivationPending() || otaTrialPending())
+        if (controllerRebootPending() || otaInterlockPhase() != OtaInterlockPhase::Normal)
             return false;
         factoryResetPending = true;
         rebootRequestedAt = millis();

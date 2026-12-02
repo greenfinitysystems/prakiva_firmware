@@ -1172,6 +1172,34 @@ namespace prakiva
                 "The requested protocol version is not supported.");
         }
 
+        // Central OTA admission control. Keep autonomous execution independent.
+        // Recovery/claim and slave operations have their own credential models;
+        // reject them without invoking their handlers while interlocked.
+        const auto otaPhase = otaInterlockPhase();
+        if (otaPhase != OtaInterlockPhase::Normal)
+        {
+            const bool ownerAdministrative =
+                operation == "set_configuration" ||
+                operation == "set_sensor_calibration" || operation == "clear_sensor_calibration" ||
+                operation == "set_wifi_config" || operation == "change_owner_password" ||
+                operation == "set_system_timing" || operation == "set_network_monitor" ||
+                operation == "sync_time_phone" || operation == "sync_time_ntp" ||
+                operation == "set_schedule_offset" || operation == "acknowledge_alerts" ||
+                operation == "reboot_controller" || operation == "factory_reset_controller";
+            const bool recoveryAdministrative = operation == "claim_controller" || operation == "reset_controller";
+            const bool blockExternalActuation = otaPhase == OtaInterlockPhase::ActivationOrTrial;
+            const bool ownerActuation = blockExternalActuation &&
+                (operation == "set_capability" || operation == "invoke_actuator");
+            const bool slaveActuation = blockExternalActuation && operation == "set_slave_actuator";
+            if (ownerAdministrative || ownerActuation)
+            {
+                String authError;
+                if (!requireOwnerSession(requestId, request, authError)) return authError;
+            }
+            if (ownerAdministrative || recoveryAdministrative || ownerActuation || slaveActuation)
+                return makeErrorResponse(requestId, "OTA_BUSY", "Operation unavailable during an active OTA transaction or trial boot.");
+        }
+
         if (operation == "get_system_timing" || operation == "set_system_timing")
         {
             String authError;

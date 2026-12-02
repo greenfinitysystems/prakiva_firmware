@@ -107,6 +107,12 @@ namespace prakiva
 
     bool otaActivationPending() { return activationPending; }
     bool otaTrialPending() { return trial; }
+    OtaInterlockPhase otaInterlockPhase() {
+        pollOta();
+        if (activationPending || trial) return OtaInterlockPhase::ActivationOrTrial;
+        if (stage == Stage::Receiving || stage == Stage::Staged) return OtaInterlockPhase::Transfer;
+        return OtaInterlockPhase::Normal;
+    }
     void beginOtaHealth() {
         esp_ota_img_states_t state;
         const auto *running = esp_ota_get_running_partition();
@@ -259,6 +265,9 @@ namespace prakiva
         data["upgrade_enabled"] = productionEnabled && available;
         data["bench_activation_enabled"] = false;
         data["activation_pending"] = activationPending;
+        const auto phase = otaInterlockPhase();
+        data["administrative_operations_blocked"] = phase != OtaInterlockPhase::Normal;
+        data["external_actuator_operations_blocked"] = phase == OtaInterlockPhase::ActivationOrTrial;
         data["health_state"] = healthState;
         data["trial_watchdog_armed"] = trialDeadline != nullptr;
         data["trial_watchdog_timeout_ms"] = TRIAL_DEADLINE_MS;

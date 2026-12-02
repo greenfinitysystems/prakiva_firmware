@@ -10,6 +10,9 @@ namespace prakiva {
     void pollOtaHealth();
     bool otaActivationPending();
     bool otaTrialPending();
+    // Called from the serialized controller/API execution context.
+    enum class OtaInterlockPhase { Normal, Transfer, ActivationOrTrial };
+    OtaInterlockPhase otaInterlockPhase();
     const char *commitOta(const String &token);
     const char *beginOta(const String &token, const String &manifest, const String &signature);
     const char *writeOtaChunk(const String &token, size_t offset, const uint8_t *bytes, size_t size);
