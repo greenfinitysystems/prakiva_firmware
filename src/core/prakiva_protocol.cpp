@@ -5,6 +5,10 @@
 
 #include <ArduinoJson.h>
 #include <WiFi.h>
+#include <esp_system.h>
+#if __has_include(<esp_mac.h>)
+#include <esp_mac.h>
+#endif
 #include <freertos/FreeRTOS.h>
 
 #include "core/prakiva_config.h"
@@ -56,6 +60,16 @@ namespace prakiva
             return output;
         }
 
+        void appendStationMac(JsonObject target)
+        {
+            uint8_t mac[6] = {};
+            if (esp_read_mac(mac, ESP_MAC_WIFI_STA) != ESP_OK) return;
+            char text[18];
+            snprintf(text, sizeof(text), "%02X:%02X:%02X:%02X:%02X:%02X",
+                     mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+            target["mac_address"] = String(text);
+        }
+
         String makeDeviceInfoResponse(const String &requestId)
         {
             const DeviceInfo &device = getDeviceInfo();
@@ -71,6 +85,7 @@ namespace prakiva
             data["firmware_version"] = device.firmwareVersion;
             data["firmware_build"] = device.firmwareBuild;
             data["hardware_family"] = device.hardwareFamily;
+            appendStationMac(data);
 
             String output;
             serializeJson(response, output);
@@ -102,6 +117,7 @@ namespace prakiva
             controller["firmware_version"] = device.firmwareVersion;
             controller["firmware_build"] = device.firmwareBuild;
             controller["hardware_family"] = device.hardwareFamily;
+            appendStationMac(controller);
             controller["flash_mb"] = 16;
             controller["psram_mb"] = 8;
 

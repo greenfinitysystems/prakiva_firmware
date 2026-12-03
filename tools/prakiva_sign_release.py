@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import argparse, hashlib, json, subprocess, struct, re
+import argparse, hashlib, json, subprocess, struct, re, zipfile
 from pathlib import Path
 
 MAGIC = b'PRKV-ID-V1-2026\0'
@@ -52,6 +52,16 @@ def main():
         sigtemp.replace(s); temp.replace(m)
     finally:
         temp.unlink(missing_ok=True); sigtemp.unlink(missing_ok=True)
-    print(json.dumps(identity,indent=2)); print(m,s)
+    package = a.firmware.parent / f"prakiva-{identity['product_id']}-{identity['release_sequence']}.prkfw"
+    temp_package = package.with_suffix('.prkfw.tmp')
+    try:
+        with zipfile.ZipFile(temp_package, 'w', compression=zipfile.ZIP_STORED) as archive:
+            archive.writestr('firmware.bin', image)
+            archive.write(m, 'manifest.json')
+            archive.write(s, 'manifest.sig')
+        temp_package.replace(package)
+    finally:
+        temp_package.unlink(missing_ok=True)
+    print(json.dumps(identity,indent=2)); print(m,s,package)
 
 if __name__=='__main__': main()
