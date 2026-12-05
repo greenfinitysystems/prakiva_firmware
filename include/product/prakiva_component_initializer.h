@@ -4,6 +4,7 @@
 #include <ArduinoJson.h>
 
 #include "components/core/prakiva_component_registry.h"
+#include "product/prakiva_resource_registry.h"
 
 namespace prakiva
 {
@@ -38,6 +39,7 @@ struct ProductComponentInitializationResult
 ProductComponentInitializationResult initializeProductComponents(
     const String &runtimeManifestJson,
     ComponentRegistry &registry,
+    const ResourceRegistry &resources,
     const String &configurationJson = String());
 
 // Validate and apply virtual-sensor parameter values against the compiled

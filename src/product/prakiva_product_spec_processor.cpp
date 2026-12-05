@@ -2,6 +2,7 @@
 #include <cmath>
 
 #include "product/prakiva_product_spec_processor.h"
+#include "product/prakiva_user_resource_config.h"
 
 namespace prakiva
 {
@@ -145,6 +146,9 @@ ProductSpecResult processProductSpecification(
     JsonArrayConst mappings = source["mappings"].as<JsonArrayConst>();
     if (resources.isNull() || components.isNull() || capabilities.isNull() || mappings.isNull())
         return fail(ProductSpecError::MissingArray, productId);
+
+    if (!validateUserResourceCapabilities(source["user_resource_capabilities"], resources.size()))
+        return fail(ProductSpecError::InvalidEntry, productId);
 
     if (!validateUniqueIds(resources) || !validateUniqueIds(components) ||
         !validateUniqueIds(capabilities))
@@ -383,6 +387,8 @@ ProductSpecResult processProductSpecification(
     // Build all views before creating instances. The source document is never modified.
     JsonDocument capabilitiesView;
     capabilitiesView["product_id"] = productId;
+    if (!source["user_resource_capabilities"].isUnbound())
+        capabilitiesView["user_resource_capabilities"].set(source["user_resource_capabilities"]);
     capabilitiesView["capabilities"].set(source["capabilities"]);
     JsonArray virtualSensorsView = capabilitiesView["virtual_sensors"].to<JsonArray>();
     for (JsonVariantConst component : components)

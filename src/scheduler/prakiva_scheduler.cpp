@@ -1,3 +1,4 @@
+#include "core/prakiva_psram_allocator.h"
 #include "scheduler/prakiva_scheduler.h"
 
 #include <ArduinoJson.h>
@@ -136,7 +137,7 @@ bool Scheduler::reloadPolicies()
         return false;
     }
 
-    JsonDocument configurationDoc;
+    JsonDocument configurationDoc{prakiva::psramJsonAllocator()};
     DeserializationError parseError = deserializeJson(
         configurationDoc, configurationJson,
         DeserializationOption::NestingLimit(JSON_NESTING_LIMIT));
@@ -251,7 +252,7 @@ bool Scheduler::reloadPolicies()
                     Serial.printf("[THRESHOLD] %s.%s | REJECTED sensor resolution (%s)\n", capabilityId, channelId, sensorId.c_str());
                     reject("THRESHOLD_SENSOR_RESOLUTION"); continue;
                 }
-                JsonDocument policyDocument;
+                JsonDocument policyDocument{prakiva::psramJsonAllocator()};
                 policyDocument["sensorComponentId"] = sensor.componentId;
                 policyDocument["lowThreshold"] = inlineConfiguration["lowThreshold"];
                 policyDocument["highThreshold"] = inlineConfiguration["highThreshold"];
@@ -268,7 +269,7 @@ bool Scheduler::reloadPolicies()
                     control["inlineConfigurations"].as<JsonObjectConst>();
                 JsonObjectConst inlineConfiguration =
                     inlineConfigurations[channelId].as<JsonObjectConst>();
-                JsonDocument policyDocument;
+                JsonDocument policyDocument{prakiva::psramJsonAllocator()};
                 policyDocument["manualOn"] = inlineConfiguration["manualOn"] == true;
                 serializeJson(policyDocument, policyJson);
             }
@@ -293,7 +294,7 @@ bool Scheduler::reloadPolicies()
                     continue;
                 }
 
-                JsonDocument policyDocument;
+                JsonDocument policyDocument{prakiva::psramJsonAllocator()};
                 policyDocument["minimum"] = minimum;
                 policyDocument["maximum"] = maximum;
                 policyDocument["points"] = curve["points"];
@@ -349,7 +350,7 @@ void Scheduler::evaluateCalendarTriggers()
     for (size_t i = 0; i < _activePolicyCount; ++i) {
         const RuntimePolicy &policy = _policies[i];
         if (!policy.used || policy.policyType != CALENDAR_POLICY) continue;
-        JsonDocument doc;
+        JsonDocument doc{prakiva::psramJsonAllocator()};
         if (deserializeJson(doc, policy.policyDataJson)) continue;
         if (doc["enabled"] != true || doc["source"] != "schedule") continue;
         JsonObjectConst schedule = doc["schedule"].as<JsonObjectConst>();
@@ -434,7 +435,7 @@ void Scheduler::step()
         const String channelName = runtime.capabilityId + "." + runtime.channelId;
 
         const bool manualBinary = runtime.policyType == POLICY_MANUAL_BINARY;
-        JsonDocument policyDocument;
+        JsonDocument policyDocument{prakiva::psramJsonAllocator()};
         DeserializationError parseError = deserializeJson(
             policyDocument, runtime.policyDataJson,
             DeserializationOption::NestingLimit(JSON_NESTING_LIMIT));

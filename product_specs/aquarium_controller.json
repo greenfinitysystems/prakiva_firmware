@@ -948,6 +948,10 @@
       "endpoint": "get_set"
     }
   ],
+  "user_resource_capabilities": {
+    "max_instances": 8,
+    "supported_protocols": ["http-get", "http-post"]
+  },
   "configuration_schema": {
     "version": "1.0",
     "properties": []

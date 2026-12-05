@@ -1,4 +1,6 @@
+#include "core/prakiva_psram_allocator.h"
 #include "core/prakiva_boot_log.h"
+#include "core/prakiva_json.h"
 #include "product/prakiva_product_runtime.h"
 
 #include "components/drivers/prakiva_driver_registration.h"
@@ -6,6 +8,7 @@
 #include "product/prakiva_product_spec_processor.h"
 #include "product/prakiva_component_initializer.h"
 #include "core/prakiva_storage.h"
+#include "product/prakiva_user_resource_config.h"
 #include <ArduinoJson.h>
 
 namespace prakiva
@@ -13,6 +16,7 @@ namespace prakiva
 namespace
 {
 ComponentRegistry runtimeRegistry;
+ResourceRegistry runtimeResources;
 ProductProjectionSet runtimeProjections;
 bool runtimeStarted = false;
 bool runtimeReady = false;
@@ -97,6 +101,21 @@ bool beginProductRuntime()
         }
     }
 
+    // Register product resources before binding any consuming driver.
+    // The registry owns its declarations independently of the parsed manifest.
+    {
+        JsonDocument manifest{prakiva::psramJsonAllocator()};
+        if (deserializeJson(manifest, runtimeProjections.runtimeManifestJson) ||
+            !runtimeResources.initialize(manifest["resources"].as<JsonArrayConst>()))
+        {
+            Serial.println("[PRODUCT RUNTIME] ERROR: resource registry initialization failed");
+            bootLogFailure("resources", "Resource registry initialization failed");
+            return false;
+        }
+    }
+    Serial.printf("[PRODUCT RUNTIME] Registered %u product resources\n",
+                  static_cast<unsigned>(runtimeResources.instanceCount()));
+
     // Restore controller-owned virtual sensor parameters before component
     // initialization. Missing configuration means Product Specification defaults.
     String savedConfigurationJson;
@@ -114,9 +133,39 @@ bool beginProductRuntime()
         savedConfigurationJson = "{}";
     }
 
+    // User resources are boot-owned, like product resources. A rejected saved
+    // declaration set must not prevent existing hardware from initializing.
+    {
+        JsonDocument saved{prakiva::psramJsonAllocator()}, capabilities{prakiva::psramJsonAllocator()};
+        String resourceError;
+        if (savedConfigurationJson.isEmpty()) savedConfigurationJson = "{}";
+        const bool parsed = !deserializeJson(saved, savedConfigurationJson, DeserializationOption::NestingLimit(JSON_NESTING_LIMIT)) &&
+            saved.is<JsonObject>() &&
+            !deserializeJson(capabilities, runtimeProjections.capabilitiesJson);
+        if (!parsed || !validateUserResourceConfiguration(saved.as<JsonObjectConst>(),
+                capabilities["user_resource_capabilities"], runtimeResources,
+                runtimeRegistry, resourceError) ||
+            !runtimeResources.registerUserResources(saved["user_resources"].as<JsonObjectConst>()))
+        {
+            if (resourceError.isEmpty()) resourceError = "Unable to load user resource declarations";
+            bootLogWarning("user_resources", resourceError);
+            Serial.printf("[RESOURCE REGISTRY] WARNING: %s; user resources inactive\n", resourceError.c_str());
+        }
+    }
+    Serial.printf("[PRODUCT RUNTIME] Registered %u user resources\n",
+                  static_cast<unsigned>(runtimeResources.userCount()));
+    for (size_t i = runtimeResources.productCount(); i < runtimeResources.instanceCount(); ++i)
+    {
+        JsonObjectConst resource = runtimeResources.at(i);
+        Serial.printf("[RESOURCE REGISTRY] %s | %s | %s\n",
+                      resource["id"] | "", resource["direction"] | "", resource["protocol"] | "");
+    }
+    Serial.printf("[RESOURCE REGISTRY] Ready: total=%u\n",
+                  static_cast<unsigned>(runtimeResources.instanceCount()));
+
     const ProductComponentInitializationResult initialization =
         initializeProductComponents(runtimeProjections.runtimeManifestJson, runtimeRegistry,
-                                    savedConfigurationJson);
+                                    runtimeResources, savedConfigurationJson);
     componentsReady = initialization.success;
     if (!componentsReady)
     {
@@ -157,6 +206,11 @@ ComponentRegistry &productComponentRegistry()
     return runtimeRegistry;
 }
 
+const ResourceRegistry &productResourceRegistry()
+{
+    return runtimeResources;
+}
+
 const ProductProjectionSet &activeProductProjections()
 {
     return runtimeProjections;
@@ -195,7 +249,7 @@ static bool validateChannelActuationSelections(
         return false;
     }
 
-    JsonDocument capabilities;
+    JsonDocument capabilities{prakiva::psramJsonAllocator()};
     if (deserializeJson(capabilities, runtimeProjections.capabilitiesJson)) {
         errorMessage = "Invalid capability projection";
         return false;
@@ -207,7 +261,7 @@ static bool validateChannelActuationSelections(
         return false;
     }
 
-    JsonDocument manifestDoc;
+    JsonDocument manifestDoc{prakiva::psramJsonAllocator()};
     if (deserializeJson(manifestDoc, runtimeProjections.runtimeManifestJson)) {
         errorMessage = "Invalid runtime manifest";
         return false;
@@ -299,6 +353,15 @@ bool validateProductConfiguration(JsonObjectConst configuration, String &errorMe
     {
         errorMessage = "The product runtime is not ready.";
         if (errorCode) *errorCode = "PRODUCT_RUNTIME_NOT_READY";
+        return false;
+    }
+    JsonDocument resourceCapabilities{prakiva::psramJsonAllocator()};
+    if (deserializeJson(resourceCapabilities, runtimeProjections.capabilitiesJson) ||
+        !validateUserResourceConfiguration(configuration, resourceCapabilities["user_resource_capabilities"],
+            runtimeResources, runtimeRegistry, errorMessage))
+    {
+        if (errorMessage.isEmpty()) errorMessage = "Invalid resource capability projection.";
+        if (errorCode) *errorCode = "INVALID_USER_RESOURCE_CONFIGURATION";
         return false;
     }
     if (!validateChannelActuationSelections(configuration, errorMessage))

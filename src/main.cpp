@@ -1,5 +1,7 @@
 #include "core/prakiva_network_monitor.h"
 #include <Arduino.h>
+#include <esp_timer.h>
+#include "core/prakiva_system_diagnostics.h"
 #include "core/prakiva_reboot.h"
 
 #include "core/prakiva_config.h"
@@ -16,6 +18,7 @@
 #include "core/prakiva_boot_log.h"
 
 #include "product/prakiva_product_runtime.h"
+#include "product/prakiva_resource_manager.h"
 #include "components/core/prakiva_actuator_driver.h"
 #include "scheduler/prakiva_scheduler.h"
 
@@ -121,6 +124,7 @@ void setup()
 
     Serial.println();
     Serial.println("Prakiva controller");
+    prakiva::beginSystemDiagnostics();
     Serial.println("==================");
     prakiva::beginOtaHealth();
     prakiva::logOtaStatus();
@@ -215,6 +219,15 @@ void setup()
     else
         prakiva::bootLogInfo("data_acquisition", "Sensor acquisition initialized");
 
+    // Endpoint state is initialized after acquisition; IN workers operate independently.
+    const bool resourcesOk = prakiva::resourceManager.begin(prakiva::productResourceRegistry());
+    if (!resourcesOk) {
+        Serial.println("[RESOURCE MANAGER] Initialization FAILED; endpoints unavailable");
+        prakiva::bootLogWarning("resource_manager", "Endpoint runtime initialization failed");
+    } else {
+        prakiva::bootLogInfo("resource_manager", "Endpoint runtime initialized; IN execution enabled");
+    }
+
     const bool historyOk = prakiva::history.begin(prakiva::productComponentRegistry(), prakiva::activeProductProjections().runtimeManifestJson);
     if (!historyOk)
     {
@@ -270,15 +283,19 @@ static void updateActuators()
 
 void loop()
 {
+    const uint64_t loopStart = esp_timer_get_time();
     updateActuators();
     prakiva::data_acquisition.get();
     prakiva::history.record();
     prakiva::history.flush();
     prakiva::scheduler.step();
+    prakiva::recordControlDuration(esp_timer_get_time() - loopStart);
     prakiva::handleWifiApi();
     prakiva::updateNetworkMonitor();
     prakiva::processPendingControllerReboot();
     prakiva::updateIndicator();
     prakiva::pollOtaHealth();
     delay(2);
+    prakiva::recordLoopDuration(esp_timer_get_time() - loopStart);
+    prakiva::printSystemDiagnosticsPeriodically();
 }

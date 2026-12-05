@@ -1,3 +1,4 @@
+#include "core/prakiva_psram_allocator.h"
 #include "core/prakiva_wifi.h"
 #include <Arduino.h>
 #include <WiFi.h>
@@ -139,8 +140,13 @@ namespace prakiva
 
             String requestBody = server.arg("plain");
 
+            const bool largeRequest = requestBody.length() >= 8192;
+            if (largeRequest) prakiva::logApplyMemory("HTTP body received");
             String response = handleProtocolRequest(requestBody);
+            requestBody = String();
+            if (largeRequest) prakiva::logApplyMemory("protocol returned");
             server.send(200, "application/json", response);
+            if (largeRequest) prakiva::logApplyMemory("HTTP response sent");
         }
         // Bounded multipart chunks; commit only after the complete HTTP request.
         uint8_t otaBuffer[OTA_CHUNK_MAX];

@@ -5,6 +5,7 @@
 
 #include "components/core/prakiva_component_registry.h"
 #include "product/prakiva_product_spec_storage.h"
+#include "product/prakiva_resource_registry.h"
 #include "product/prakiva_capability_resolver.h"
 
 namespace prakiva
@@ -15,6 +16,7 @@ namespace prakiva
 bool beginProductRuntime();
 
 ComponentRegistry &productComponentRegistry();
+const ResourceRegistry &productResourceRegistry();
 const ProductProjectionSet &activeProductProjections();
 bool productRuntimeReady();
 bool productComponentsReady();

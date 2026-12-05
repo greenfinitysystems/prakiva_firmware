@@ -1,3 +1,4 @@
+#include "core/prakiva_psram_allocator.h"
 #include <ArduinoJson.h>
 #include <cmath>
 
@@ -68,7 +69,7 @@ bool dependenciesReady(const ComponentNode &node, const ComponentNode *nodes, si
 bool configureRemoteActuators(const String &manifestJson, ComponentRegistry &registry,
     JsonObjectConst configuration, bool apply, String &errorMessage)
 {
-    JsonDocument manifest;
+    JsonDocument manifest{prakiva::psramJsonAllocator()};
     if (deserializeJson(manifest, manifestJson)) { errorMessage = "Invalid runtime manifest"; return false; }
     JsonArrayConst components = manifest["components"].as<JsonArrayConst>();
     JsonVariantConst configValue = configuration["remote_actuators"];
@@ -212,7 +213,7 @@ bool configureRemoteActuators(const String &manifestJson, ComponentRegistry &reg
                 errorMessage = "Invalid remote actuator sensor mapping"; return false;
             }
         }
-        JsonDocument requestDoc;
+        JsonDocument requestDoc{prakiva::psramJsonAllocator()};
         // A newly declared remote actuator may have no persisted request yet.
         // Treat it as an empty request object, not JSON null.
         if (!request.isNull())
@@ -239,7 +240,7 @@ bool configureVirtualSensors(
     bool apply,
     String &errorMessage)
 {
-    JsonDocument manifest;
+    JsonDocument manifest{prakiva::psramJsonAllocator()};
     if (runtimeManifestJson.length() == 0 || deserializeJson(manifest, runtimeManifestJson))
     {
         errorMessage = "The product runtime manifest is invalid.";
@@ -382,7 +383,7 @@ bool configureVirtualSensors(
             return false;
         }
 
-        JsonDocument effectiveDocument;
+        JsonDocument effectiveDocument{prakiva::psramJsonAllocator()};
         JsonObject effective = effectiveDocument.to<JsonObject>();
 
         if (!supplied.isNull())
@@ -484,9 +485,10 @@ bool applyVirtualSensorConfiguration(
 ProductComponentInitializationResult initializeProductComponents(
     const String &runtimeManifestJson,
     ComponentRegistry &registry,
+    const ResourceRegistry &resources,
     const String &configurationJson)
 {
-    JsonDocument manifest;
+    JsonDocument manifest{prakiva::psramJsonAllocator()};
     if (runtimeManifestJson.length() == 0 || deserializeJson(manifest, runtimeManifestJson))
         return failure(ProductComponentInitializationError::InvalidRuntimeManifest);
 
@@ -538,9 +540,6 @@ ProductComponentInitializationResult initializeProductComponents(
 
     // Resolve physical output resources exclusively from the product manifest.
     // DummyActuatorDriver deliberately does not claim its reserved GPIO.
-    JsonArrayConst resources = manifest["resources"].as<JsonArrayConst>();
-    if (resources.isNull())
-        return failure(ProductComponentInitializationError::InvalidRuntimeManifest);
     bool claimedPins[49] = {};
     for (JsonVariantConst declaration : components)
     {
@@ -554,18 +553,11 @@ ProductComponentInitializationResult initializeProductComponents(
         const char *resourceId = refs["output"] | "";
         if (!resourceId[0] || String(declaration["component_type"] | "") != "physical_actuator")
             return failure(ProductComponentInitializationError::InvalidComponentDeclaration, id);
-        int pin = -1;
-        for (JsonVariantConst resource : resources)
-        {
-            if (String(resource["id"] | "") != resourceId)
-                continue;
-            if (String(resource["type"] | "") != "gpio" ||
-                String(resource["direction"] | "") != "output" ||
-                !resource["gpio"].is<int>())
-                return failure(ProductComponentInitializationError::InvalidComponentDeclaration, id);
-            pin = resource["gpio"].as<int>();
-            break;
-        }
+        const JsonObjectConst resource = resources.find(resourceId);
+        if (resource.isNull() || String(resource["type"] | "") != "gpio" ||
+            String(resource["direction"] | "") != "output" || !resource["gpio"].is<int>())
+            return failure(ProductComponentInitializationError::InvalidComponentDeclaration, id);
+        const int pin = resource["gpio"].as<int>();
         // ESP32-S3 pin range alone does not imply electrical suitability.
         // Only GPIOs declared as safe physical outputs in this product are permitted.
         // These are generic S3 output exclusions, not an aquarium GPIO map.
@@ -602,16 +594,11 @@ ProductComponentInitializationResult initializeProductComponents(
         if (String(declaration["component_type"] | "") != "physical_sensor")
             return failure(ProductComponentInitializationError::InvalidComponentDeclaration, id);
         const char *resourceId = declaration["resources"]["data"] | "";
-        int pin = -1;
-        for (JsonVariantConst resource : resources)
-        {
-            if (String(resource["id"] | "") != resourceId) continue;
-            if (String(resource["type"] | "") != "gpio" ||
-                String(resource["direction"] | "") != "input" || !resource["gpio"].is<int>())
-                return failure(ProductComponentInitializationError::InvalidComponentDeclaration, id);
-            pin = resource["gpio"].as<int>();
-            break;
-        }
+        const JsonObjectConst resource = resources.find(resourceId);
+        if (resource.isNull() || String(resource["type"] | "") != "gpio" ||
+            String(resource["direction"] | "") != "input" || !resource["gpio"].is<int>())
+            return failure(ProductComponentInitializationError::InvalidComponentDeclaration, id);
+        const int pin = resource["gpio"].as<int>();
         if (pin < 0 || pin > 48 || (dhtPin >= 0 && dhtPin != pin) || claimedPins[pin] ||
             pin == 0 || pin == 3 || pin == 19 || pin == 20 ||
             (pin >= 26 && pin <= 37) || pin == 45 || pin == 46)
@@ -631,16 +618,11 @@ ProductComponentInitializationResult initializeProductComponents(
         if (String(declaration["component_type"] | "") != "physical_sensor")
             return failure(ProductComponentInitializationError::InvalidComponentDeclaration, id);
         const char *resourceId = declaration["resources"]["data"] | "";
-        int pin = -1;
-        for (JsonVariantConst resource : resources)
-        {
-            if (String(resource["id"] | "") != resourceId) continue;
-            if (String(resource["type"] | "") != "gpio" ||
-                String(resource["direction"] | "") != "input" || !resource["gpio"].is<int>())
-                return failure(ProductComponentInitializationError::InvalidComponentDeclaration, id);
-            pin = resource["gpio"].as<int>();
-            break;
-        }
+        const JsonObjectConst resource = resources.find(resourceId);
+        if (resource.isNull() || String(resource["type"] | "") != "gpio" ||
+            String(resource["direction"] | "") != "input" || !resource["gpio"].is<int>())
+            return failure(ProductComponentInitializationError::InvalidComponentDeclaration, id);
+        const int pin = resource["gpio"].as<int>();
         if (pin < 0 || pin > 48 || pin == dhtPin || claimedPins[pin] ||
             pin == 0 || pin == 3 || pin == 19 || pin == 20 ||
             (pin >= 26 && pin <= 37) || pin == 45 || pin == 46)
@@ -712,7 +694,7 @@ ProductComponentInitializationResult initializeProductComponents(
 
     // Apply the controller-owned parameter values (or Product Specification
     // defaults) after inputs are bound and before any virtual sensor begins.
-    JsonDocument configurationDocument;
+    JsonDocument configurationDocument{prakiva::psramJsonAllocator()};
     if (configurationJson.length() > 0)
     {
         const DeserializationError configurationParseError = deserializeJson(

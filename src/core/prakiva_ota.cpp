@@ -1,3 +1,4 @@
+#include <atomic>
 #include "core/prakiva_ota.h"
 #include "core/prakiva_ota_security.h"
 #include "core/prakiva_device.h"
@@ -25,8 +26,9 @@ namespace prakiva
         Stage stage = Stage::Idle;
         const esp_partition_t *stagedPartition = nullptr;
         String stagedOwner;
-        bool activationPending = false;
-        bool trial = false, startupHealthy = false;
+        std::atomic<bool> activationPending{false};
+        std::atomic<bool> trial{false};
+        bool startupHealthy = false;
         uint32_t healthStart = 0;
         constexpr uint32_t TRIAL_DEADLINE_MS = 120000;
         esp_timer_handle_t trialDeadline = nullptr;
@@ -264,7 +266,7 @@ namespace prakiva
         data["ota_partition_available"] = available;
         data["upgrade_enabled"] = productionEnabled && available;
         data["bench_activation_enabled"] = false;
-        data["activation_pending"] = activationPending;
+        data["activation_pending"] = activationPending.load();
         const auto phase = otaInterlockPhase();
         data["administrative_operations_blocked"] = phase != OtaInterlockPhase::Normal;
         data["external_actuator_operations_blocked"] = phase == OtaInterlockPhase::ActivationOrTrial;

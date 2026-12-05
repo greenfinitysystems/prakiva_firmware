@@ -1,3 +1,4 @@
+#include "core/prakiva_psram_allocator.h"
 #include <ArduinoJson.h>
 
 #include "product/prakiva_capability_resolver.h"
@@ -14,8 +15,8 @@ bool CapabilityResolver::initialize(
     _mappedCount = 0;
     _ready = false;
 
-    JsonDocument capabilitiesDoc;
-    JsonDocument manifestDoc;
+    JsonDocument capabilitiesDoc{prakiva::psramJsonAllocator()};
+    JsonDocument manifestDoc{prakiva::psramJsonAllocator()};
 
     if (deserializeJson(capabilitiesDoc, capabilitiesJson) ||
         deserializeJson(manifestDoc, runtimeManifestJson))

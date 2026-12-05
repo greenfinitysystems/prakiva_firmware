@@ -1,3 +1,4 @@
+#include "core/prakiva_psram_allocator.h"
 #include "components/core/prakiva_remote_http_transport.h"
 #include "core/prakiva_data_acquisition.h"
 #include <memory>
@@ -59,10 +60,10 @@ RemoteHttpResult executeRemoteHttpRequest(
         return result;
     HTTPClient http;
     http.setTimeout(2000);
-                    JsonDocument config;
+                    JsonDocument config{prakiva::psramJsonAllocator()};
                     deserializeJson(config, requestConfig);
                     JsonObjectConst requestSettings = config.as<JsonObjectConst>();
-                    JsonDocument request;
+                    JsonDocument request{prakiva::psramJsonAllocator()};
                     JsonObject payload = request.to<JsonObject>();
                     JsonObjectConst extra = requestSettings["additional_json"].as<JsonObjectConst>();
                     for (JsonPairConst field : extra)

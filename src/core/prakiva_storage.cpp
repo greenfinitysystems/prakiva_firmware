@@ -1,3 +1,4 @@
+#include "core/prakiva_psram_allocator.h"
 #include "core/prakiva_storage.h"
 
 #include "core/prakiva_json.h"
@@ -68,7 +69,7 @@ namespace prakiva
         bool activeValid = false;
         if (LittleFS.exists(CONFIG_PATH))
         {
-            JsonDocument active;
+            JsonDocument active{prakiva::psramJsonAllocator()};
             activeValid = readJsonFile(CONFIG_PATH, active) && isValidConfigurationRecord(active);
         }
         if (!activeValid && LittleFS.exists(BACKUP_PATH))
@@ -174,7 +175,7 @@ namespace prakiva
         // released before the commit phase.
         bool temporaryValid = false;
         {
-            JsonDocument verification;
+            JsonDocument verification{prakiva::psramJsonAllocator()};
             temporaryValid =
                 readJsonFile(TEMP_PATH, verification) &&
                 isValidConfigurationRecord(verification) &&
@@ -254,7 +255,7 @@ namespace prakiva
         // Parse the stored record once, then serialize only the configuration
         // value. Avoid copying the deeply nested editor document into another
         // JsonDocument; that copy adds recursive traversal and stack usage.
-        JsonDocument record;
+        JsonDocument record{prakiva::psramJsonAllocator()};
         if (!readJsonFile(CONFIG_PATH, record))
         {
             errorCode = "CONFIGURATION_READ_FAILED";
