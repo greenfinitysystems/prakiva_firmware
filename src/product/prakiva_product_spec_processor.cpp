@@ -187,23 +187,6 @@ ProductSpecResult processProductSpecification(
             if (!valueType[0])
                 return fail(ProductSpecError::InvalidEntry, productId);
 
-            // Actuation methods are declared per channel. This is discovery-only:
-            // the current runtime dispatch remains unchanged in this migration step.
-            if (String(kind) == "actuator")
-            {
-                JsonArrayConst methods = channel["supportedActuationMethods"].as<JsonArrayConst>();
-                if (methods.isNull() || methods.size() == 0)
-                    return fail(ProductSpecError::InvalidEntry, productId);
-                for (JsonVariantConst method : methods)
-                {
-                    if (!method.is<const char *>())
-                        return fail(ProductSpecError::InvalidEntry, productId);
-                    const String name = method.as<String>();
-                    if (name != "local" && name != "http-get" && name != "http-post")
-                        return fail(ProductSpecError::InvalidEntry, productId);
-                }
-            }
-
             const bool needsRange = String(kind) == "sensor" ||
                                     (String(kind) == "actuator" && String(valueType) == "analog");
             if (needsRange)
@@ -400,9 +383,8 @@ ProductSpecResult processProductSpecification(
         JsonObject virtualSensor = virtualSensorsView.add<JsonObject>();
         virtualSensor["component_id"] = componentId;
         virtualSensor["driver"] = component["driver"] | "";
-        virtualSensor["parameters"].set(component["parameters"]);
-        if (component["supported_protocols"].is<JsonArrayConst>())
-            virtualSensor["supported_protocols"].set(component["supported_protocols"]);
+        if (!component["parameters"].isUnbound()) virtualSensor["parameters"].set(component["parameters"]);
+        if (!component["resource_binding"].isUnbound()) virtualSensor["resource_binding"].set(component["resource_binding"]);
 
         // Associate the component with its public sensor capability so the app
         // can offer its parameter editor from the corresponding sensor view.
@@ -423,7 +405,7 @@ ProductSpecResult processProductSpecification(
         JsonObject item = remoteActuatorsView.add<JsonObject>();
         item["component_id"] = componentId;
         item["driver"] = component["driver"] | "";
-        item["parameters"].set(component["parameters"]);
+        item["resource_binding"].set(component["resource_binding"]);
         for (JsonVariantConst mapping : mappings) {
             if (String(mapping["component_id"] | "") != componentId) continue;
             item["capability_id"] = mapping["capability_id"] | "";

@@ -46,8 +46,7 @@ ProductComponentInitializationResult initializeProductComponents(
 // Product Specification schema. Validation never mutates a driver.
 bool validateRemoteActuatorConfiguration(const String &runtimeManifestJson,
     ComponentRegistry &registry, JsonObjectConst configuration, String &errorMessage);
-bool applyRemoteActuatorConfiguration(const String &runtimeManifestJson,
-    ComponentRegistry &registry, JsonObjectConst configuration, String &errorMessage);
+
 
 bool validateVirtualSensorConfiguration(
     const String &runtimeManifestJson,
@@ -59,6 +58,6 @@ bool applyVirtualSensorConfiguration(
     const String &runtimeManifestJson,
     ComponentRegistry &registry,
     JsonObjectConst configuration,
-    String &errorMessage);
+    String &errorMessage, bool bindRemote = true);
 
 } // namespace prakiva

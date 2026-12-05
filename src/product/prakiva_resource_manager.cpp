@@ -3,6 +3,7 @@
 #include "core/prakiva_cycle_settings.h"
 #include "core/prakiva_time.h"
 #include "core/prakiva_ota.h"
+#include "core/prakiva_alerts.h"
 #include "components/core/prakiva_remote_http_transport.h"
 #include <WiFi.h>
 #include <cmath>
@@ -51,6 +52,7 @@ void ResourceManager::taskEntry(void *context) {
 // One outstanding command per resource; never silently replace or retry it.
 const char *ResourceManager::submitCommand(const char *id, JsonVariantConst value, uint32_t &sequence) {
     if (!_ready) return "RESOURCE_NOT_READY";
+    if (otaActivationPending() || otaTrialPending()) return "OTA_BUSY";
     for (size_t i = 0; i < _count; ++i) {
         Entry &e = _entries[i];
         if (strcmp(e.id, id)) continue;
@@ -73,7 +75,20 @@ const char *ResourceManager::submitCommand(const char *id, JsonVariantConst valu
     return "RESOURCE_NOT_FOUND";
 }
 
+// Alert ownership follows the transport, not the number of bound components.
+static void reportTransition(const char *id, bool input, bool ok, const char *state,
+                             uint8_t &failures, bool &fault) {
+    if (!strcmp(state,"DEPENDENCY_UNAVAILABLE") || !strcmp(state,"OTA_BUSY")) { failures=0; return; }
+    if (ok) {
+        if (fault) queueAlert(input ? "HTTP_SENSOR_RECOVERED" : "HTTP_ACTUATOR_RECOVERED", id, "Resource communication recovered");
+        fault=false; failures=0;
+    } else if (!fault && ++failures>=3) {
+        fault=true;
+        queueAlert(input ? "HTTP_SENSOR_FAILED" : "HTTP_ACTUATOR_FAILED", id, "Three consecutive resource requests failed");
+    }
+}
 void ResourceManager::runOut(Entry &e) {
+    uint8_t failures=0; bool fault=false;
     const String protocol = e.declaration["protocol"].as<String>();
     const String url = e.declaration["endpoint_uri"].as<String>();
     const char *field = e.declaration["command_field"] | "";
@@ -120,11 +135,13 @@ void ResourceManager::runOut(Entry &e) {
         if (ok) { e.succeeded = true; e.lastSuccess = millis(); }
         e.busy = false;
         xSemaphoreGive(e.mutex);
+        reportTransition(e.id,false,ok,state,failures,fault);
         Serial.printf("[RESOURCE OUT] %s | %s | HTTP=%d\n", e.id, state, result.httpCode);
     }
 }
 
 void ResourceManager::run(Entry &e) {
+    uint8_t failures=0; bool fault=false;
     const String protocol = e.declaration["protocol"].as<String>();
     const String url = e.declaration["endpoint_uri"].as<String>();
     String request;
@@ -182,10 +199,12 @@ void ResourceManager::run(Entry &e) {
         if (e.lastDuration > e.maxDuration) e.maxDuration = e.lastDuration;
         if (valid) {
             e.values = std::move(next);
+            if (!getCurrentUnixTime(e.sampleTime)) e.sampleTime = 0;
             e.lastSuccess = millis();
             e.succeeded = true;
         } else e.values.clear();
         xSemaphoreGive(e.mutex);
+        reportTransition(e.id,true,valid,state,failures,fault);
         if (changed) Serial.printf("[RESOURCE IN] %s | %s | HTTP=%d\n", e.id, state, result.httpCode);
         // Same completion-to-next-attempt timing semantics as legacy remote sensors.
         vTaskDelay(pdMS_TO_TICKS(remoteSensorIntervalSeconds() * 1000UL));
@@ -200,6 +219,32 @@ bool ResourceManager::outBusy() const {
         const bool busy = e.busy;
         xSemaphoreGive(e.mutex);
         if (busy) return true;
+    }
+    return false;
+}
+
+bool ResourceManager::readNumeric(const char *id, const char *field, double &value, uint32_t &timestamp) const {
+    if (!_ready || !id || !field) return false;
+    for (size_t i=0;i<_count;++i) {
+        const Entry &e=_entries[i];
+        if (strcmp(e.id,id) || e.direction!=Direction::In || !e.mutex) continue;
+        if (xSemaphoreTake(e.mutex,pdMS_TO_TICKS(20))!=pdTRUE) return false;
+        JsonVariantConst v=e.values[field];
+        bool ok=e.valid && (v.is<double>() || v.is<bool>());
+        if (ok) { value=v.is<bool>() ? (v.as<bool>() ? 1.0 : 0.0) : v.as<double>(); timestamp=e.sampleTime; }
+        xSemaphoreGive(e.mutex); return ok;
+    }
+    return false;
+}
+bool ResourceManager::commandCompleted(const char *id, uint32_t sequence, bool &success) const {
+    if (!_ready || !id) return false;
+    for (size_t i=0;i<_count;++i) {
+        const Entry &e=_entries[i];
+        if (strcmp(e.id,id) || e.direction!=Direction::Out || !e.mutex) continue;
+        if (xSemaphoreTake(e.mutex,pdMS_TO_TICKS(20))!=pdTRUE) return false;
+        bool done=e.sequence!=sequence || !e.busy;
+        success=e.sequence==sequence && !strcmp(e.commandStatus,"SUCCEEDED");
+        xSemaphoreGive(e.mutex); return done;
     }
     return false;
 }

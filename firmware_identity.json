@@ -1,6 +1,6 @@
 {
     "firmware_version": "0.1.0",
-    "firmware_build": "fw-200k",
+    "firmware_build": "fw-201a",
     "hardware_family": "ESP32-S3",
-    "release_sequence": 11631
+    "release_sequence": 11632
 }

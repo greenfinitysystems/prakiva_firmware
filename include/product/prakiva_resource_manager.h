@@ -17,6 +17,8 @@ public:
     bool appendStatus(const char *id, JsonObject target) const;
     // Copies a coherent result; never performs network I/O.
     const char *submitCommand(const char *id, JsonVariantConst value, uint32_t &sequence);
+    bool readNumeric(const char *id, const char *field, double &value, uint32_t &timestamp) const;
+    bool commandCompleted(const char *id, uint32_t sequence, bool &success) const;
     bool copyValues(const char *id, JsonDocument &target) const;
 private:
     enum class Direction : uint8_t { In, Out };
@@ -27,7 +29,7 @@ private:
         SemaphoreHandle_t mutex = nullptr;
         TaskHandle_t task = nullptr;
         bool busy = false, attempted = false, succeeded = false, valid = false;
-        uint32_t lastAttempt = 0, lastSuccess = 0;
+        uint32_t lastAttempt = 0, lastSuccess = 0, sampleTime = 0;
         int httpCode = -1;
         const char *state = "NOT_STARTED";
         JsonDocument values{prakiva::psramJsonAllocator()};

@@ -66,169 +66,43 @@ bool dependenciesReady(const ComponentNode &node, const ComponentNode *nodes, si
     return true;
 }
 
+// Bindings are validated against the candidate declarations, not the previous boot's registry.
+bool validateBinding(JsonObjectConst configuration, JsonObjectConst entry, bool input) {
+    if (entry.size() != (input ? 2u : 1u) || !entry["resource_id"].is<const char *>()) return false;
+    const char *id=entry["resource_id"].as<const char *>();
+    JsonObjectConst resource=configuration["user_resources"][id].as<JsonObjectConst>();
+    if (!*id || resource.isNull() || String(resource["direction"] | "") != (input ? "in" : "out")) return false;
+    if (!input) return resource["command_field"].is<const char *>() && String(resource["command_field"].as<const char *>()).length()>0;
+    if (!entry["return_field"].is<const char *>()) return false;
+    String type=resource["returns"][entry["return_field"].as<const char *>()] | "";
+    return type=="float" || type=="int" || type=="bool";
+}
 bool configureRemoteActuators(const String &manifestJson, ComponentRegistry &registry,
-    JsonObjectConst configuration, bool apply, String &errorMessage)
-{
+    JsonObjectConst configuration, bool apply, String &errorMessage) {
     JsonDocument manifest{prakiva::psramJsonAllocator()};
-    if (deserializeJson(manifest, manifestJson)) { errorMessage = "Invalid runtime manifest"; return false; }
-    JsonArrayConst components = manifest["components"].as<JsonArrayConst>();
-    JsonVariantConst configValue = configuration["remote_actuators"];
-    JsonObjectConst entries = configValue.as<JsonObjectConst>();
-    if (!configValue.isUnbound() && !configValue.isNull() && entries.isNull()) {
-        errorMessage = "remote_actuators must be an object"; return false;
+    if (deserializeJson(manifest,manifestJson)) return false;
+    JsonVariantConst raw=configuration["remote_actuators"];
+    if (!raw.isUnbound() && !raw.is<JsonObjectConst>()) { errorMessage="Invalid remote_actuators"; return false; }
+    JsonObjectConst entries=raw.as<JsonObjectConst>();
+    for (JsonPairConst pair:entries) {
+        bool found=false;
+        for (JsonVariantConst c:manifest["components"].as<JsonArrayConst>())
+            if (String(c["id"] | "")==pair.key().c_str() && String(c["driver"] | "")=="RemoteHttpActuatorDriver") found=true;
+        if (!found || !validateBinding(configuration,pair.value().as<JsonObjectConst>(),false)) {
+            errorMessage=String("Invalid OUT binding: ")+pair.key().c_str(); return false;
+        }
+        // One component owns each numeric OUT resource; completion is sequence-specific.
+        for (JsonPairConst other:entries) if (String(other.key().c_str())!=pair.key().c_str() &&
+            String(other.value()["resource_id"] | "")==String(pair.value()["resource_id"] | "")) {
+            errorMessage="OUT resource bound more than once"; return false;
+        }
     }
-    for (JsonPairConst entry : entries) {
-        bool found = false;
-        for (JsonVariantConst c : components)
-            if (String(c["id"] | "") == entry.key().c_str() &&
-                String(c["component_type"] | "") == "remote_actuator") found = true;
-        if (!found) { errorMessage = String("Unknown remote actuator: ") + entry.key().c_str(); return false; }
-        if (!entry.value().is<JsonObjectConst>()) { errorMessage = "Remote actuator entry must be an object"; return false; }
-    }
-    for (JsonVariantConst c : components) {
-        if (String(c["component_type"] | "") != "remote_actuator") continue;
-        const char *id = c["id"] | "";
-        const String driverType = c["driver"] | "";
-        // Placeholder remote actuator slots use the existing dummy driver.
-        // They have no network configuration until the product specification
-        // explicitly switches them to RemoteHttpActuatorDriver.
-        if (driverType == "DummyActuatorDriver") {
-            if (!entries[id].isUnbound()) {
-                errorMessage = String("Dummy remote actuator cannot have HTTP configuration: ") + id;
-                return false;
-            }
-            continue;
-        }
-        if (driverType != "RemoteHttpActuatorDriver") {
-            errorMessage = String("Unsupported remote actuator driver: ") + id; return false;
-        }
-        JsonObjectConst entry = entries[id].as<JsonObjectConst>();
-        for (JsonPairConst field : entry) {
-            String key = field.key().c_str();
-            if (key != "parameters" && key != "request" && key != "command_field") {
-                errorMessage = String("Unknown remote actuator setting: ") + key; return false;
-            }
-        }
-        // Resolve the delivery choice from the mapped capability/channel.
-        // Every channel mapped to a shared driver must agree on the method.
-        String protocol;
-        bool mapped = false;
-        JsonArrayConst channelMappings = manifest["mappings"].as<JsonArrayConst>();
-        for (JsonVariantConst mapping : channelMappings) {
-            if (String(mapping["component_id"] | "") != id) continue;
-            const char *capabilityId = mapping["capability_id"] | "";
-            const char *channelId = mapping["channel_id"] | "";
-            if (!capabilityId[0] || !channelId[0]) continue;
-            mapped = true;
-            JsonVariantConst choice =
-                configuration["actuator_channels"][capabilityId][channelId]["selected_actuation_method"];
-            if (!choice.is<const char *>()) continue;
-            const String candidate = choice.as<String>();
-            if (!protocol.isEmpty() && protocol != candidate) {
-                errorMessage = String("Conflicting actuation methods for ") + id;
-                return false;
-            }
-            protocol = candidate;
-        }
-        if (!mapped) {
-            errorMessage = String("Remote actuator has no capability mapping: ") + id;
-            return false;
-        }
-        // Channel declarations are validated by validateActuatorChannelSelections.
-        // This driver only implements HTTP GET and POST.
-        if (!protocol.isEmpty() && protocol != "http-get" && protocol != "http-post") {
-            errorMessage = String("Unsupported HTTP method for ") + id;
-            return false;
-        }
-        JsonVariantConst parametersValue = entry["parameters"];
-        JsonObjectConst parameters = parametersValue.as<JsonObjectConst>();
-        if (!parametersValue.isUnbound() && !parametersValue.isNull() && parameters.isNull()) {
-            errorMessage = String("Invalid parameters for ") + id; return false;
-        }
-        for (JsonPairConst parameter : parameters)
-            if (String(parameter.key().c_str()) != "endpoint_uri") {
-                errorMessage = String("Unknown remote actuator parameter for ") + id; return false;
-            }
-        String endpoint = parameters["endpoint_uri"] | "";
-        if (!parameters["endpoint_uri"].isUnbound() && !parameters["endpoint_uri"].is<const char *>()) {
-            errorMessage = String("Invalid endpoint for ") + id; return false;
-        }
-        if (!endpoint.isEmpty() && (!endpoint.startsWith("http://") || endpoint.length() > 256)) {
-            errorMessage = String("Invalid HTTP endpoint for ") + id; return false;
-        }
-        String field = entry["command_field"] | "command";
-        if (!entry["command_field"].isUnbound() && !entry["command_field"].is<const char *>()) {
-            errorMessage = String("Invalid command field for ") + id; return false;
-        }
-        if (field.isEmpty() || field.length() > 80 || field == "controller_time") {
-            errorMessage = String("Invalid command field for ") + id; return false;
-        }
-        JsonVariantConst requestValue = entry["request"];
-        JsonObjectConst request = requestValue.as<JsonObjectConst>();
-        if (!requestValue.isUnbound() && !requestValue.isNull() && request.isNull()) {
-            errorMessage = String("Invalid request for ") + id; return false;
-        }
-        for (JsonPairConst item : request) {
-            String key = item.key().c_str();
-            if (key != "include_controller_time" && key != "additional_json" && key != "sensor_mappings") {
-                errorMessage = String("Unknown request field for ") + id; return false;
-            }
-        }
-        if (!request["include_controller_time"].isUnbound() && !request["include_controller_time"].is<bool>()) {
-            errorMessage = String("Invalid time option for ") + id; return false;
-        }
-        JsonVariantConst extraValue = request["additional_json"];
-        JsonObjectConst extra = extraValue.as<JsonObjectConst>();
-        if (!extraValue.isUnbound() && !extra.isNull()) {
-            // valid object
-        } else if (!extraValue.isUnbound() && extra.isNull()) {
-            errorMessage = String("Invalid additional JSON for ") + id; return false;
-        }
-        for (JsonPairConst item : extra) {
-            String key = item.key().c_str();
-            if (key.isEmpty() || key == field || key == "controller_time" ||
-                item.value().is<JsonObjectConst>() || item.value().is<JsonArrayConst>() || item.value().isNull()) {
-                errorMessage = String("Invalid static JSON member for ") + id; return false;
-            }
-        }
-        JsonVariantConst mappingsValue = request["sensor_mappings"];
-        JsonArrayConst mappings = mappingsValue.as<JsonArrayConst>();
-        if (!mappingsValue.isUnbound() && mappings.isNull()) {
-            errorMessage = String("Invalid sensor mappings for ") + id; return false;
-        }
-        if (mappings.size() > 12) { errorMessage = "Too many sensor mappings"; return false; }
-        for (JsonVariantConst mapping : mappings) {
-            JsonObjectConst m = mapping.as<JsonObjectConst>();
-            if (m.isNull() || !m["component_id"].is<const char *>() || !m["field"].is<const char *>()) {
-                errorMessage = "Invalid remote actuator sensor mapping"; return false;
-            }
-            String sensor = m["component_id"].as<String>();
-            String name = m["field"].as<String>();
-            IComponent *source = registry.find(sensor.c_str());
-            const bool included = m["include"].isUnbound() || m["include"].as<bool>();
-            if (sensor.isEmpty() || sensor.length() > 80 || name.length() > 80 ||
-                (included && (name.isEmpty() || name == field || name == "controller_time" || !extra[name].isUnbound())) ||
-                !source || !source->asSensorDriver() ||
-                (!m["include"].isUnbound() && !m["include"].is<bool>())) {
-                errorMessage = "Invalid remote actuator sensor mapping"; return false;
-            }
-        }
-        JsonDocument requestDoc{prakiva::psramJsonAllocator()};
-        // A newly declared remote actuator may have no persisted request yet.
-        // Treat it as an empty request object, not JSON null.
-        if (!request.isNull())
-            requestDoc.set(request);
-        else
-            requestDoc.to<JsonObject>();
-        if (measureJson(requestDoc) > 2048) { errorMessage = "Remote actuator request too large"; return false; }
-        if (apply) {
-            IComponent *component = registry.find(id);
-            auto *driver = component ? static_cast<RemoteHttpActuatorDriver *>(component->asActuatorDriver()) : nullptr;
-            String requestJson; serializeJson(requestDoc, requestJson);
-            if (!driver || !driver->configure(protocol, endpoint, requestJson, field, &registry)) {
-                errorMessage = String("Failed to configure remote actuator: ") + id; return false;
-            }
-        }
+    if (apply) for (JsonVariantConst c:manifest["components"].as<JsonArrayConst>()) {
+        if (String(c["driver"] | "")!="RemoteHttpActuatorDriver") continue;
+        const char *id=c["id"] | "";
+        auto *component=registry.find(id);
+        if (!component || !component->asActuatorDriver()) return false;
+        static_cast<RemoteHttpActuatorDriver *>(component->asActuatorDriver())->bindResource(String(entries[id]["resource_id"] | ""));
     }
     return true;
 }
@@ -238,7 +112,7 @@ bool configureVirtualSensors(
     ComponentRegistry &registry,
     JsonObjectConst configuration,
     bool apply,
-    String &errorMessage)
+    String &errorMessage, bool bindRemote = true)
 {
     JsonDocument manifest{prakiva::psramJsonAllocator()};
     if (runtimeManifestJson.length() == 0 || deserializeJson(manifest, runtimeManifestJson))
@@ -295,77 +169,21 @@ bool configureVirtualSensors(
             return false;
         }
 
-        // Only protocol-advertising virtual sensors accept a selected_protocol.
-        // Empty/missing means Not Configured. The supported list is immutable
-        // product metadata; selection belongs to persisted user configuration.
-        JsonVariantConst selectedValue = configuredSensors[componentId]["selected_protocol"];
-        String selectedProtocol;
-        if (!selectedValue.isUnbound() && !selectedValue.isNull())
-        {
-            if (!selectedValue.is<const char *>())
-            {
-                errorMessage = String("selected_protocol must be a string for ") + componentId;
-                return false;
+        if (String(declaration["driver"] | "")=="DormantVirtualSensorDriver") {
+            JsonVariantConst raw=configuredSensors[componentId];
+            JsonObjectConst entry=raw.as<JsonObjectConst>();
+            if (!raw.isUnbound() && !validateBinding(configuration,entry,true)) {
+                errorMessage=String("Invalid IN binding: ")+componentId; return false;
             }
-            selectedProtocol = selectedValue.as<String>();
-        }
-        JsonArrayConst supportedProtocols = declaration["supported_protocols"].as<JsonArrayConst>();
-        if (selectedProtocol.length() > 0)
-        {
-            bool supported = false;
-            for (JsonVariantConst option : supportedProtocols)
-                if (selectedProtocol == option.as<String>()) { supported = true; break; }
-            if (!supported)
-            {
-                errorMessage = String("Unsupported protocol '") + selectedProtocol + "' for " + componentId;
-                return false;
+            if (apply && bindRemote) {
+                auto *slot=static_cast<DormantVirtualSensorDriver *>(driver);
+                slot->setMeasurementUnit(String(declaration["unit"] | "n/a"));
+                slot->bindResource(String(entry["resource_id"] | ""),String(entry["return_field"] | ""));
             }
+            continue;
         }
-        // Stage 2: protocol selection is accepted only by the provisioned
-        // dormant driver. Actual HTTP transport is not activated yet.
-        if (String(declaration["driver"] | "") == "DormantVirtualSensorDriver")
-        {
-            auto *slot = static_cast<DormantVirtualSensorDriver *>(driver);
-            if (apply && !slot->setSelectedProtocol(selectedProtocol))
-            {
-                errorMessage = String("Could not set protocol for ") + componentId;
-                return false;
-            }
-        }
-        else if (selectedProtocol.length() > 0)
-        {
-            errorMessage = String("Protocol selection is not implemented for ") + componentId;
-            return false;
-        }
-
-        // Request construction is separate from product-declared driver parameters.
-        // Only the provisioned HTTP slots support this Stage 3B configuration.
-        JsonVariantConst requestValue = configuredSensors[componentId]["request"];
-        if (!requestValue.isUnbound() && !requestValue.isNull() &&
-            String(declaration["driver"] | "") != "DormantVirtualSensorDriver")
-        {
-            errorMessage = String("Request configuration is unsupported for ") + componentId;
-            return false;
-        }
-        if (String(declaration["driver"] | "") == "DormantVirtualSensorDriver")
-        {
-            auto *slot = static_cast<DormantVirtualSensorDriver *>(driver);
-            JsonObjectConst request = requestValue.as<JsonObjectConst>();
-            if ((!requestValue.isUnbound() && !requestValue.isNull() && request.isNull()) ||
-                !slot->validateRequest(request))
-            {
-                errorMessage = String("Invalid request configuration for ") + componentId;
-                return false;
-            }
-            if (apply)
-            {
-                slot->bindRegistry(&registry);
-                if (!slot->applyRequest(request))
-                {
-                    errorMessage = String("Could not apply request configuration for ") + componentId;
-                    return false;
-                }
-            }
+        for (JsonPairConst field:configuredSensors[componentId].as<JsonObjectConst>()) {
+            if (String(field.key().c_str())!="parameters") { errorMessage="Unknown virtual sensor setting"; return false; }
         }
 
         // Unit is fixed product metadata, independent of app-editable numeric parameters.
@@ -460,10 +278,6 @@ bool validateRemoteActuatorConfiguration(const String &manifest, ComponentRegist
     JsonObjectConst configuration, String &errorMessage)
 { return configureRemoteActuators(manifest, registry, configuration, false, errorMessage); }
 
-bool applyRemoteActuatorConfiguration(const String &manifest, ComponentRegistry &registry,
-    JsonObjectConst configuration, String &errorMessage)
-{ return configureRemoteActuators(manifest, registry, configuration, true, errorMessage); }
-
 bool validateVirtualSensorConfiguration(
     const String &runtimeManifestJson,
     ComponentRegistry &registry,
@@ -477,9 +291,9 @@ bool applyVirtualSensorConfiguration(
     const String &runtimeManifestJson,
     ComponentRegistry &registry,
     JsonObjectConst configuration,
-    String &errorMessage)
+    String &errorMessage, bool bindRemote)
 {
-    return configureVirtualSensors(runtimeManifestJson, registry, configuration, true, errorMessage);
+    return configureVirtualSensors(runtimeManifestJson, registry, configuration, true, errorMessage, bindRemote);
 }
 
 ProductComponentInitializationResult initializeProductComponents(

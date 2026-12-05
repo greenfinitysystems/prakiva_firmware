@@ -320,76 +320,42 @@
       "driver": "DormantVirtualSensorDriver",
       "component_type": "virtual_sensor",
       "unit": "n/a",
-      "supported_protocols": [
-        "http-get",
-        "http-post"
-      ],
       "inputs": {},
-      "parameters": {
-        "endpoint_uri": {
-          "type": "string",
-          "default": "",
-          "label": "Endpoint URL"
-        }
-      }
+      "resource_binding": "in"
     },
     {
       "id": "custom_remote_sensor_2_driver",
       "driver": "DormantVirtualSensorDriver",
       "component_type": "virtual_sensor",
       "unit": "n/a",
-      "supported_protocols": [
-        "http-get",
-        "http-post"
-      ],
       "inputs": {},
-      "parameters": {
-        "endpoint_uri": {
-          "type": "string",
-          "default": "",
-          "label": "Endpoint URL"
-        }
-      }
+      "resource_binding": "in"
     },
     {
       "id": "custom_remote_sensor_3_driver",
       "driver": "DormantVirtualSensorDriver",
       "component_type": "virtual_sensor",
       "unit": "n/a",
-      "supported_protocols": [
-        "http-get",
-        "http-post"
-      ],
       "inputs": {},
-      "parameters": {
-        "endpoint_uri": {
-          "type": "string",
-          "default": "",
-          "label": "Endpoint URL"
-        }
-      }
+      "resource_binding": "in"
     },
     {
       "id": "custom_remote_actuator_1_driver",
       "driver": "RemoteHttpActuatorDriver",
       "component_type": "remote_actuator",
-      "parameters": {
-        "endpoint_uri": {
-          "type": "string",
-          "default": "",
-          "label": "Endpoint URL"
-        }
-      }
+      "resource_binding": "out"
     },
     {
       "id": "custom_remote_actuator_2_driver",
-      "driver": "DummyActuatorDriver",
-      "component_type": "remote_actuator"
+      "driver": "RemoteHttpActuatorDriver",
+      "component_type": "remote_actuator",
+      "resource_binding": "out"
     },
     {
       "id": "custom_remote_actuator_3_driver",
-      "driver": "DummyActuatorDriver",
-      "component_type": "remote_actuator"
+      "driver": "RemoteHttpActuatorDriver",
+      "component_type": "remote_actuator",
+      "resource_binding": "out"
     }
   ],
   "capabilities": [
@@ -397,7 +363,6 @@
       "id": "lighting",
       "name": "Lighting Fixture",
       "kind": "actuator",
-      "icon": "bulb-outline",
       "channels": [
         {
           "id": "white",
@@ -408,9 +373,6 @@
           "max": 100,
           "supportedPolicies": [
             "analog_curve"
-          ],
-          "supportedActuationMethods": [
-            "local"
           ]
         },
         {
@@ -422,9 +384,6 @@
           "max": 100,
           "supportedPolicies": [
             "analog_curve"
-          ],
-          "supportedActuationMethods": [
-            "local"
           ]
         },
         {
@@ -436,9 +395,6 @@
           "max": 100,
           "supportedPolicies": [
             "analog_curve"
-          ],
-          "supportedActuationMethods": [
-            "local"
           ]
         },
         {
@@ -450,9 +406,6 @@
           "max": 100,
           "supportedPolicies": [
             "analog_curve"
-          ],
-          "supportedActuationMethods": [
-            "local"
           ]
         }
       ]
@@ -461,7 +414,6 @@
       "id": "fan",
       "name": "Cooling Fan",
       "kind": "actuator",
-      "icon": "cog-outline",
       "channels": [
         {
           "id": "output",
@@ -472,9 +424,6 @@
             "binary_curve",
             "threshold_rules",
             "periodic_pulse"
-          ],
-          "supportedActuationMethods": [
-            "local"
           ]
         }
       ]
@@ -483,7 +432,6 @@
       "id": "co2",
       "name": "CO\u2082 Solenoid",
       "kind": "actuator",
-      "icon": "leaf-outline",
       "channels": [
         {
           "id": "output",
@@ -495,9 +443,6 @@
             "threshold_rules",
             "periodic_pulse",
             "slave"
-          ],
-          "supportedActuationMethods": [
-            "local"
           ]
         }
       ]
@@ -506,7 +451,6 @@
       "id": "heater",
       "name": "Heater",
       "kind": "actuator",
-      "icon": "thermometer-outline",
       "channels": [
         {
           "id": "output",
@@ -518,9 +462,6 @@
             "threshold_rules",
             "periodic_pulse",
             "slave"
-          ],
-          "supportedActuationMethods": [
-            "local"
           ]
         }
       ]
@@ -529,7 +470,6 @@
       "id": "chiller",
       "name": "Chiller",
       "kind": "actuator",
-      "icon": "snow-outline",
       "channels": [
         {
           "id": "output",
@@ -541,9 +481,6 @@
             "threshold_rules",
             "periodic_pulse",
             "slave"
-          ],
-          "supportedActuationMethods": [
-            "local"
           ]
         }
       ]
@@ -552,7 +489,6 @@
       "id": "filter_group",
       "name": "Filter / UVC / Skimmer",
       "kind": "actuator",
-      "icon": "water-outline",
       "channels": [
         {
           "id": "output",
@@ -563,9 +499,6 @@
             "binary_curve",
             "threshold_rules",
             "periodic_pulse"
-          ],
-          "supportedActuationMethods": [
-            "local"
           ]
         },
         {
@@ -575,9 +508,6 @@
           "supportedPolicies": [
             "manual_binary",
             "binary_curve"
-          ],
-          "supportedActuationMethods": [
-            "local"
           ]
         }
       ]
@@ -586,7 +516,6 @@
       "id": "water_temperature",
       "name": "Water Temperature",
       "kind": "sensor",
-      "icon": "thermometer-outline",
       "channels": [
         {
           "id": "value",
@@ -603,7 +532,6 @@
       "id": "ph",
       "name": "pH",
       "kind": "sensor",
-      "icon": "flask-outline",
       "channels": [
         {
           "id": "value",
@@ -620,7 +548,6 @@
       "id": "ambient_temperature",
       "name": "Ambient Temperature",
       "kind": "sensor",
-      "icon": "thermometer-outline",
       "channels": [
         {
           "id": "value",
@@ -637,7 +564,6 @@
       "id": "ambient_humidity",
       "name": "Ambient Humidity",
       "kind": "sensor",
-      "icon": "water-outline",
       "channels": [
         {
           "id": "value",
@@ -654,7 +580,6 @@
       "id": "water_distance",
       "name": "Water Level",
       "kind": "sensor",
-      "icon": "water-outline",
       "channels": [
         {
           "id": "value",
@@ -671,7 +596,6 @@
       "id": "virtual_operation_test",
       "name": "Virtual Operation Test",
       "kind": "actuator",
-      "icon": "flask-outline",
       "channels": [
         {
           "id": "run",
@@ -679,9 +603,6 @@
           "valueType": "trigger",
           "supportedPolicies": [
             "trigger"
-          ],
-          "supportedActuationMethods": [
-            "local"
           ]
         }
       ]
@@ -690,7 +611,6 @@
       "id": "custom_remote_sensor_1",
       "name": "Custom Remote Sensor 1",
       "kind": "sensor",
-      "icon": "cloud-outline",
       "channels": [
         {
           "id": "value",
@@ -707,7 +627,6 @@
       "id": "custom_remote_sensor_2",
       "name": "Custom Remote Sensor 2",
       "kind": "sensor",
-      "icon": "cloud-outline",
       "channels": [
         {
           "id": "value",
@@ -724,7 +643,6 @@
       "id": "custom_remote_sensor_3",
       "name": "Custom Remote Sensor 3",
       "kind": "sensor",
-      "icon": "cloud-outline",
       "channels": [
         {
           "id": "value",
@@ -741,7 +659,6 @@
       "id": "custom_remote_actuator_1",
       "name": "Custom Remote Actuator 1",
       "kind": "actuator",
-      "icon": "cloud-upload-outline",
       "channels": [
         {
           "id": "output",
@@ -755,10 +672,6 @@
             "binary_curve",
             "manual_binary",
             "threshold_rules"
-          ],
-          "supportedActuationMethods": [
-            "http-get",
-            "http-post"
           ]
         }
       ]
@@ -767,7 +680,6 @@
       "id": "custom_remote_actuator_2",
       "name": "Custom Remote Actuator 2",
       "kind": "actuator",
-      "icon": "cloud-upload-outline",
       "channels": [
         {
           "id": "output",
@@ -781,9 +693,6 @@
             "binary_curve",
             "manual_binary",
             "threshold_rules"
-          ],
-          "supportedActuationMethods": [
-            "local"
           ]
         }
       ]
@@ -792,7 +701,6 @@
       "id": "custom_remote_actuator_3",
       "name": "Custom Remote Actuator 3",
       "kind": "actuator",
-      "icon": "cloud-upload-outline",
       "channels": [
         {
           "id": "output",
@@ -806,9 +714,6 @@
             "binary_curve",
             "manual_binary",
             "threshold_rules"
-          ],
-          "supportedActuationMethods": [
-            "local"
           ]
         }
       ]
@@ -950,7 +855,10 @@
   ],
   "user_resource_capabilities": {
     "max_instances": 8,
-    "supported_protocols": ["http-get", "http-post"]
+    "supported_protocols": [
+      "http-get",
+      "http-post"
+    ]
   },
   "configuration_schema": {
     "version": "1.0",
