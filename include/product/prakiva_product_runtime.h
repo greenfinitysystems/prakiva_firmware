@@ -4,7 +4,7 @@
 #include <ArduinoJson.h>
 
 #include "components/core/prakiva_component_registry.h"
-#include "product/prakiva_product_spec_storage.h"
+#include "product/prakiva_product_projections.h"
 #include "product/prakiva_resource_registry.h"
 #include "product/prakiva_capability_resolver.h"
 
@@ -23,9 +23,11 @@ bool productComponentsReady();
 CapabilityResolver &productCapabilityResolver();
 bool productCapabilityResolverReady();
 
-// Controller-owned virtual sensor parameters are validated against the
-// compiled Product Specification and applied to the active driver instances.
+// Validate proposed declarations before persistence; apply live settings or
+// mark boot-owned topology pending without scheduling a reboot.
 bool validateProductConfiguration(JsonObjectConst configuration, String &errorMessage, String *errorCode = nullptr);
+bool configurationRequiresReboot(JsonObjectConst configuration);
+bool pendingConfigurationReboot();
 bool applyProductConfiguration(JsonObjectConst configuration, String &errorMessage);
 
 } // namespace prakiva

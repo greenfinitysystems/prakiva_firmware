@@ -17,7 +17,7 @@ enum class ProductComponentInitializationError : uint8_t
     ComponentNotFound,
     InvalidComponentDeclaration,
     SensorInterfaceMismatch,
-    VirtualSensorInterfaceMismatch,
+    ReservedLegacySensorInterfaceCode,
     VirtualActuatorInterfaceMismatch,
     InputBindingFailed,
     ActuatorBindingFailed,
@@ -34,7 +34,7 @@ struct ProductComponentInitializationResult
     size_t initializedCount = 0;
 };
 
-// Binds declared virtual-sensor inputs and initializes all components in a
+// Binds declared actuator inputs and initializes all components in a
 // stable dependency order. Independent components retain specification order.
 ProductComponentInitializationResult initializeProductComponents(
     const String &runtimeManifestJson,
@@ -42,22 +42,9 @@ ProductComponentInitializationResult initializeProductComponents(
     const ResourceRegistry &resources,
     const String &configurationJson = String());
 
-// Validate and apply virtual-sensor parameter values against the compiled
-// Product Specification schema. Validation never mutates a driver.
+// Validate remote actuator bindings against the product manifest.
 bool validateRemoteActuatorConfiguration(const String &runtimeManifestJson,
     ComponentRegistry &registry, JsonObjectConst configuration, String &errorMessage);
 
-
-bool validateVirtualSensorConfiguration(
-    const String &runtimeManifestJson,
-    ComponentRegistry &registry,
-    JsonObjectConst configuration,
-    String &errorMessage);
-
-bool applyVirtualSensorConfiguration(
-    const String &runtimeManifestJson,
-    ComponentRegistry &registry,
-    JsonObjectConst configuration,
-    String &errorMessage, bool bindRemote = true);
 
 } // namespace prakiva

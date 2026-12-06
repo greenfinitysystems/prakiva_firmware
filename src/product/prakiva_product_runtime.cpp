@@ -1,9 +1,12 @@
 #include "core/prakiva_psram_allocator.h"
+#include "scripting/prakiva_functions.h"
+#include "product/prakiva_user_components.h"
 #include "core/prakiva_boot_log.h"
 #include "core/prakiva_json.h"
 #include "product/prakiva_product_runtime.h"
 
 #include "components/drivers/prakiva_driver_registration.h"
+#include "components/drivers/prakiva_remote_http_actuator_driver.h"
 #include "product/prakiva_product_specification.h"
 #include "product/prakiva_product_spec_processor.h"
 #include "product/prakiva_component_initializer.h"
@@ -23,6 +26,8 @@ bool runtimeReady = false;
 bool componentsReady = false;
 CapabilityResolver runtimeCapabilityResolver;
 bool capabilityResolverReady = false;
+JsonDocument bootTopology{psramJsonAllocator()};
+bool rebootPending=false;
 
 } // namespace
 
@@ -43,63 +48,39 @@ bool beginProductRuntime()
     Serial.printf("[PRODUCT RUNTIME] Registered %u driver factories\n",
                   static_cast<unsigned>(runtimeRegistry.factoryCount()));
 
-    // Processing validates the immutable source, creates the component instances,
-    // and builds projections in RAM. It is deliberately done on every boot:
-    // persisted projections are cache artefacts, never the authority for runtime
-    // component construction.
-    ProductProjectionSet generated;
-    const ProductSpecResult processed = processProductSpecification(
-        PRAKIVA_AQUARIUM_PRODUCT_SPEC,
-        runtimeRegistry,
-        generated.capabilitiesJson,
-        generated.runtimeManifestJson,
-        generated.configurationSchemaJson,
-        generated.metadataJson);
-
-    if (!processed.success)
-    {
-        Serial.printf("[PRODUCT RUNTIME] ERROR: specification processing failed (code=%u)\n",
-                      static_cast<unsigned>(processed.error));
-        return false;
-    }
-
-    const uint32_t checksum =
-        calculateProductSpecificationChecksum(PRAKIVA_AQUARIUM_PRODUCT_SPEC);
-    if (checksum == 0)
-    {
-        Serial.println("[PRODUCT RUNTIME] ERROR: invalid specification checksum");
-        return false;
-    }
-
-    ProductProjectionState projectionState;
-    if (isStorageReady() &&
-        loadPersistedProductProjections(checksum, runtimeProjections, projectionState))
-    {
-        Serial.printf("[PRODUCT RUNTIME] Loaded persisted projections: generation=%lu checksum=%08lx\n",
-                      static_cast<unsigned long>(projectionState.generation),
-                      static_cast<unsigned long>(projectionState.specificationChecksum));
-    }
-    else
-    {
-        runtimeProjections = generated;
-        if (!isStorageReady())
-        {
-            Serial.println("[PRODUCT RUNTIME] WARNING: LittleFS unavailable; using generated in-memory projections");
+    // Topology is boot-owned. Compose only declared user components; empty legacy
+    // slots never enter the registry. Existing IDs survive configuration migration.
+    String savedConfigurationJson, configurationErrorCode, configurationErrorMessage;
+    uint32_t savedConfigurationTimestamp=0;
+    if(!isStorageReady() || !loadConfigurationJson(savedConfigurationJson,savedConfigurationTimestamp,configurationErrorCode,configurationErrorMessage)) {
+        if(configurationErrorCode!="CONFIGURATION_NOT_FOUND" && !configurationErrorCode.isEmpty()) {
+            bootLogWarning("saved_configuration",configurationErrorMessage);
+            Serial.printf("[PRODUCT RUNTIME] Saved configuration unavailable: %s | %s\n",configurationErrorCode.c_str(),configurationErrorMessage.c_str());
         }
-        else if (persistProductProjections(checksum, generated, projectionState))
-        {
-            runtimeProjections = generated;
-            Serial.printf("[PRODUCT RUNTIME] Generated and committed projections: generation=%lu checksum=%08lx\n",
-                          static_cast<unsigned long>(projectionState.generation),
-                          static_cast<unsigned long>(projectionState.specificationChecksum));
-        }
-        else
-        {
-            // Persistence is a cache optimisation. A valid compiled-in spec and
-            // generated in-memory views are sufficient to run this boot.
-            Serial.println("[PRODUCT RUNTIME] WARNING: projection persistence failed; using generated in-memory projections");
-        }
+        savedConfigurationJson="{}";
     }
+    JsonDocument savedTopology{psramJsonAllocator()}, composed{psramJsonAllocator()};String compositionError;
+    const DeserializationError topologyParse=parseConfigurationJson(savedTopology,savedConfigurationJson);
+    if(topologyParse || !savedTopology.is<JsonObject>()) {
+        compositionError=topologyParse?topologyParse.c_str():"Configuration must be an object";
+        Serial.printf("[PRODUCT RUNTIME] ERROR: saved configuration parse failed: %s (bytes=%u, nesting_limit=%u)\n",compositionError.c_str(),static_cast<unsigned>(savedConfigurationJson.length()),JSON_NESTING_LIMIT);
+        bootLogFailure("user_components",compositionError);return false;
+    }
+    if(!prepareUserComponentSpecification(savedTopology.as<JsonObjectConst>(),composed,compositionError)) {
+        Serial.printf("[PRODUCT RUNTIME] ERROR: user component composition failed: %s\n",compositionError.c_str());
+        bootLogFailure("user_components",compositionError);return false;
+    }
+    String composedJson;serializeJson(composed,composedJson);
+    const ProductSpecResult processed=processProductSpecification(composedJson.c_str(),runtimeRegistry,
+        runtimeProjections.capabilitiesJson,runtimeProjections.runtimeManifestJson);
+    if(!processed.success){
+        Serial.printf("[PRODUCT RUNTIME] ERROR: specification processing failed (code=%u, components_created=%u)\n",static_cast<unsigned>(processed.error),static_cast<unsigned>(processed.componentsCreated));
+        bootLogFailure("components","Component specification processing failed");return false;
+    }
+    for(const char *key:{"user_sensors","user_actuators","remote_actuators","user_resources"})bootTopology[key].set(savedTopology[key]);
+    // Dynamic projections are generated from committed declarations every boot.
+    // Never reload a static projection cache over this composition.
+    savedTopology.clear();composed.clear();composedJson="";
 
     // Register product resources before binding any consuming driver.
     // The registry owns its declarations independently of the parsed manifest.
@@ -115,23 +96,6 @@ bool beginProductRuntime()
     }
     Serial.printf("[PRODUCT RUNTIME] Registered %u product resources\n",
                   static_cast<unsigned>(runtimeResources.instanceCount()));
-
-    // Restore controller-owned virtual sensor parameters before component
-    // initialization. Missing configuration means Product Specification defaults.
-    String savedConfigurationJson;
-    uint32_t savedConfigurationTimestamp = 0;
-    String configurationErrorCode, configurationErrorMessage;
-    if (isStorageReady() &&
-        !loadConfigurationJson(savedConfigurationJson, savedConfigurationTimestamp,
-                               configurationErrorCode, configurationErrorMessage))
-    {
-        if (configurationErrorCode != "CONFIGURATION_NOT_FOUND")
-            bootLogWarning("saved_configuration", String("Unable to load saved configuration: ") + configurationErrorCode);
-        if (configurationErrorCode != "CONFIGURATION_NOT_FOUND")
-            Serial.printf("[PRODUCT RUNTIME] WARNING: saved configuration unavailable (%s); using defaults\\n",
-                          configurationErrorCode.c_str());
-        savedConfigurationJson = "{}";
-    }
 
     // User resources are boot-owned, like product resources. A rejected saved
     // declaration set must not prevent existing hardware from initializing.
@@ -244,36 +208,42 @@ bool validateProductConfiguration(JsonObjectConst configuration, String &errorMe
         if (errorCode) *errorCode = "PRODUCT_RUNTIME_NOT_READY";
         return false;
     }
-    JsonDocument resourceCapabilities{prakiva::psramJsonAllocator()};
-    if (deserializeJson(resourceCapabilities, runtimeProjections.capabilitiesJson) ||
-        !validateUserResourceConfiguration(configuration, resourceCapabilities["user_resource_capabilities"],
-            runtimeResources, runtimeRegistry, errorMessage))
-    {
-        if (errorMessage.isEmpty()) errorMessage = "Invalid resource capability projection.";
-        if (errorCode) *errorCode = "INVALID_USER_RESOURCE_CONFIGURATION";
+    JsonDocument candidate{psramJsonAllocator()};
+    if(!prepareUserComponentSpecification(configuration,candidate,errorMessage)) {
+        if(errorCode)*errorCode="INVALID_USER_COMPONENT_CONFIGURATION";
         return false;
     }
+    if (!validateUserResourceConfiguration(configuration,candidate["user_resource_capabilities"],
+            runtimeResources,runtimeRegistry,errorMessage,candidate["components"])) {
+        if(errorCode)*errorCode="INVALID_USER_RESOURCE_CONFIGURATION";
+        return false;
+    }
+    JsonDocument candidateManifest{psramJsonAllocator()};
+    candidateManifest["components"].set(candidate["components"]);
+    String candidateManifestJson;serializeJson(candidateManifest,candidateManifestJson);
     if (!configuration["actuator_channels"].isUnbound())
     {
         errorMessage = "Obsolete actuator_channels setting";
         if (errorCode) *errorCode = "INVALID_ACTUATOR_CONFIGURATION";
         return false;
     }
-    if (!validateRemoteActuatorConfiguration(runtimeProjections.runtimeManifestJson,
+    if (!validateRemoteActuatorConfiguration(candidateManifestJson,
             runtimeRegistry, configuration, errorMessage))
     {
         if (errorCode) *errorCode = "INVALID_ACTUATOR_CONFIGURATION";
         return false;
     }
-    if (!validateVirtualSensorConfiguration(runtimeProjections.runtimeManifestJson,
-            runtimeRegistry, configuration, errorMessage))
-    {
-        if (errorCode) *errorCode = "INVALID_VIRTUAL_SENSOR_CONFIGURATION";
+    if (!validateFunctionConfiguration(configuration,errorMessage)) {
+        if(errorCode) *errorCode="INVALID_FUNCTION_CONFIGURATION";
         return false;
     }
     return true;
 }
 
+bool configurationRequiresReboot(JsonObjectConst configuration) {
+    return userTopologyChanged(configuration,bootTopology.as<JsonObjectConst>());
+}
+bool pendingConfigurationReboot(){return rebootPending;}
 bool applyProductConfiguration(JsonObjectConst configuration, String &errorMessage)
 {
     if (!runtimeReady || !componentsReady)
@@ -281,8 +251,18 @@ bool applyProductConfiguration(JsonObjectConst configuration, String &errorMessa
         errorMessage = "The product runtime is not ready.";
         return false;
     }
-    return applyVirtualSensorConfiguration(runtimeProjections.runtimeManifestJson,
-            runtimeRegistry, configuration, errorMessage, false);
+    // A removed or rebound OUT destination must not keep accepting old policy
+    // commands while its old worker remains resident until reboot.
+    for(size_t i=0;i<runtimeRegistry.instanceCount();++i) {
+        const char *id=runtimeRegistry.componentIdAt(i);
+        if(bootTopology["user_actuators"][id].isUnbound())continue;
+        auto *component=runtimeRegistry.find(id);auto *driver=component?component->asActuatorDriver():nullptr;
+        if(driver)static_cast<RemoteHttpActuatorDriver *>(driver)->retire(userActuatorRetiring(id,configuration,bootTopology.as<JsonObjectConst>()));
+    }
+    rebootPending=configurationRequiresReboot(configuration);
+    if(rebootPending)return true; // Keep a coherent active image until the explicit reboot.
+    if(!applyFunctionConfiguration(configuration,errorMessage)) return false;
+    return true;
 }
 
 } // namespace prakiva

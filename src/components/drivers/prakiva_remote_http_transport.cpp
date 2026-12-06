@@ -52,7 +52,7 @@ namespace prakiva {
     }
 RemoteHttpResult executeRemoteHttpRequest(
     const String &protocol, const String &url, const String &requestConfig,
-    ComponentRegistry * /*registry*/, bool timeValid, uint32_t unixTime,
+    bool timeValid, uint32_t unixTime,
     const char *commandField, const double *commandValue)
 {
     RemoteHttpResult result;

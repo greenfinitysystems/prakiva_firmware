@@ -1,5 +1,6 @@
 #include "core/prakiva_psram_allocator.h"
 #include "scheduler/prakiva_scheduler.h"
+#include "scheduler/prakiva_actuator_target.h"
 
 #include <ArduinoJson.h>
 #include <math.h>
@@ -108,10 +109,7 @@ bool Scheduler::reloadPolicies()
         IActuatorDriver *driver = resolved.component ? resolved.component->asActuatorDriver() : nullptr;
         if (resolved.isOperational() && driver && old.policyType != CALENDAR_POLICY && old.policyType != POLICY_SLAVE)
         {
-            NumericValue off;
-            off.numericValue = "0";
-            off.valueType = ValueType::UInt32;
-            dispatchActuatorCommand(resolved, off);
+            driver->setSafeState();
         }
     }
 
@@ -213,8 +211,8 @@ bool Scheduler::reloadPolicies()
                 continue;
             }
 
-            double minimum = (binary || manualBinary || calendar || threshold) ? 0.0 : resolution.minimum;
-            double maximum = (binary || manualBinary || threshold) ? 1.0 : resolution.maximum;
+            double minimum = resolution.hasMinimum ? resolution.minimum : 0.0;
+            double maximum = resolution.hasMaximum ? resolution.maximum : 1.0;
             if (analog && (!resolution.hasMinimum || !resolution.hasMaximum || maximum <= minimum))
             {
                 reject("INVALID_ANALOG_RANGE");
@@ -497,23 +495,15 @@ void Scheduler::step()
         }
         runtime.hasEvaluationStatus = true;
         runtime.lastEvaluationValid = true;
-        const double normalized = result.outcome < 0.0f ? 0.0 :
-            (result.outcome > 1.0f ? 1.0 : static_cast<double>(result.outcome));
-        const double engineeringValue = runtime.minimum +
-            normalized * (runtime.maximum - runtime.minimum);
-
-        // Quantize to the actual driver command. Every channel is resolved from
-        // product capability mappings; no GPIO number is present in the scheduler.
-        const bool binary = runtime.policyType == POLICY_BINARY_CURVE || manualBinary ||
-            runtime.policyType == POLICY_THRESHOLD_RULES;
-        const uint32_t target = binary ? (normalized >= 0.5 ? 1u : 0u)
-            : static_cast<uint32_t>(engineeringValue * 1000.0 + 0.5);
+        const bool binary = resolved.declaredValueType == "binary";
+        double target=0;
+        if(!actuatorTarget(result.outcome,runtime.minimum,runtime.maximum,binary,target))continue;
         if (runtime.hasLastTarget && runtime.lastTarget == target)
             continue;
 
         NumericValue command;
         command.numericValue = binary ? (target ? "1" : "0")
-            : String(static_cast<double>(target) / 1000.0, 3);
+            : String(target, 3);
         command.valueType = binary ? ValueType::UInt32 : ValueType::Float32;
         const bool applied = dispatchActuatorCommand(resolved, command);
         if (applied)

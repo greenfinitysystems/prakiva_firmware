@@ -7,5 +7,5 @@ namespace prakiva {
 // Declaration-only contract; no endpoint is invoked by validation.
 bool validateUserResourceCapabilities(JsonVariantConst capabilities, size_t productCount);
 bool validateUserResourceConfiguration(JsonObjectConst configuration, JsonVariantConst capabilities,
-    const ResourceRegistry &resources, const ComponentRegistry &components, String &error);
+    const ResourceRegistry &resources, const ComponentRegistry &components, String &error, JsonArrayConst proposedComponents = JsonArrayConst());
 }

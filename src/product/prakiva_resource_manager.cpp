@@ -119,7 +119,7 @@ void ResourceManager::runOut(Entry &e) {
         else if (WiFi.status() == WL_CONNECTED) {
             uint32_t now = 0;
             const bool timeValid = getCurrentUnixTime(now);
-            result = executeRemoteHttpRequest(protocol, url, request, nullptr, timeValid, now, field, *field ? &command : nullptr);
+            result = executeRemoteHttpRequest(protocol, url, request, timeValid, now, field, *field ? &command : nullptr);
             state = result.dependencyUnavailable ? "DEPENDENCY_UNAVAILABLE" : "HTTP_ERROR";
             if (result.httpCode == 200) state = "AVAILABLE";
         }
@@ -161,7 +161,7 @@ void ResourceManager::run(Entry &e) {
         if (WiFi.status() == WL_CONNECTED) {
             uint32_t now = 0;
             const bool timeValid = getCurrentUnixTime(now);
-            result = executeRemoteHttpRequest(protocol, url, request, nullptr, timeValid, now);
+            result = executeRemoteHttpRequest(protocol, url, request, timeValid, now);
             state = result.dependencyUnavailable ? "DEPENDENCY_UNAVAILABLE" : "HTTP_ERROR";
             if (result.httpCode == 200) {
                 state = "INVALID_RESPONSE";
@@ -249,13 +249,14 @@ bool ResourceManager::commandCompleted(const char *id, uint32_t sequence, bool &
     return false;
 }
 
-bool ResourceManager::copyValues(const char *id, JsonDocument &target) const {
+bool ResourceManager::copyValues(const char *id, JsonDocument &target, uint32_t *timestamp) const {
     if (!_ready || !id) return false;
     for (size_t i = 0; i < _count; ++i) {
         const Entry &e = _entries[i];
         if (strcmp(e.id, id) || !e.mutex) continue;
         if (xSemaphoreTake(e.mutex, 0) != pdTRUE) return false;
         const bool ok = e.valid && target.set(e.values.as<JsonVariantConst>());
+        if(ok && timestamp) *timestamp=e.sampleTime;
         xSemaphoreGive(e.mutex);
         return ok;
     }

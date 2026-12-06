@@ -1,4 +1,5 @@
 #include "core/prakiva_calibration_service.h"
+#include "product/prakiva_product_runtime.h"
 #include <LittleFS.h>
 #include <math.h>
 #include <stdlib.h>
@@ -62,8 +63,11 @@ bool CalibrationService::begin() {
         Serial.println("[CALIBRATION] Invalid stored document; calibration disabled");ready_=false;count_=0;return false;
     }
     JsonArrayConst sensors=doc["sensors"].as<JsonArrayConst>();
-    if(sensors.size()>MAX_SENSORS) {ready_=false;return false;}
+    bool removed=false;
     for(JsonObjectConst item:sensors) {
+        const char *id=item["component_id"]|"";auto *component=productComponentRegistry().find(id);
+        if(!component||!component->asSensorDriver()){removed=true;continue;}
+        if(count_>=MAX_SENSORS){ready_=false;return false;}
         Entry &entry=entries_[count_];
         entry.componentId=item["component_id"].as<String>();
         entry.minimum=item["minimum"].as<double>();
@@ -78,6 +82,7 @@ bool CalibrationService::begin() {
         if(!entry.curve.prepare(entry.minimum,entry.maximum,entry.points,entry.count)) {ready_=false;count_=0;return false;}
         ++count_;
     }
+    if(removed){String error;if(!persist(entries_,count_,error)){Serial.println("[CALIBRATION] Retired sensor cleanup failed: "+error);ready_=false;return false;}}
     Serial.printf("[CALIBRATION] Loaded %u sensor calibration records\n",static_cast<unsigned>(count_));
     return true;
 }

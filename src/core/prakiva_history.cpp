@@ -1,4 +1,5 @@
 #include "core/prakiva_history.h"
+#include "core/prakiva_history_columns.h"
 #include "core/prakiva_data_acquisition.h"
 #include "core/prakiva_time.h"
 #include "core/prakiva_storage.h"
@@ -46,13 +47,25 @@ bool ensureHistoryFile() {
     if(!f) return false;
     String header=f.readStringUntil('\n'); f.close(); header.trim();
     if(header==expectedHeader) return true;
-    // A changed product sensor topology starts a new compatible history dataset.
-    LittleFS.remove(BACKUP_PATH); LittleFS.remove(TEMP_PATH);
-    if(!LittleFS.rename(HISTORY_PATH,BACKUP_PATH)) return false;
-    File fresh=LittleFS.open(HISTORY_PATH,"w");
-    if(!fresh) { LittleFS.rename(BACKUP_PATH,HISTORY_PATH); return false; }
-    fresh.println(expectedHeader); fresh.close();
-    Serial.println("[HISTORY] Sensor schema changed; started a new history dataset");
+    // Preserve retained sensor series by ID; added sensors get historical gaps.
+    // Deleted sensor columns are removed only when the new topology boots.
+    if(csvField(header,0)!="timestamp")return false;
+    File source=LittleFS.open(HISTORY_PATH,"r");if(!source)return false;
+    source.readStringUntil('\n');LittleFS.remove(TEMP_PATH);
+    File temp=LittleFS.open(TEMP_PATH,"w");if(!temp){source.close();return false;}
+    bool ok=temp.println(expectedHeader)>0;
+    while(source.available()) {
+        String line=source.readStringUntil('\n');line.trim();std::string remapped;
+        if(!remapHistoryRow(header.c_str(),expectedHeader.c_str(),line.c_str(),remapped))continue;
+        if(!temp.println(remapped.c_str()))ok=false;
+    }
+    source.close();temp.flush();temp.close();
+    if(!ok){LittleFS.remove(TEMP_PATH);return false;}
+    LittleFS.remove(BACKUP_PATH);
+    if(!LittleFS.rename(HISTORY_PATH,BACKUP_PATH)){LittleFS.remove(TEMP_PATH);return false;}
+    if(!LittleFS.rename(TEMP_PATH,HISTORY_PATH)){LittleFS.rename(BACKUP_PATH,HISTORY_PATH);return false;}
+    LittleFS.remove(BACKUP_PATH);
+    Serial.println("[HISTORY] Sensor topology changed; retained columns preserved by component ID");
     return true;
 }
 

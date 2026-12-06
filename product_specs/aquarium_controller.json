@@ -203,7 +203,7 @@
     {
       "id": "water_temperature_sensor_driver",
       "driver": "Ds18b20SensorDriver",
-      "component_type": "physical_sensor",
+      "component_type": "sensor",
       "unit": "\u00b0C",
       "resources": {
         "data": "water_temperature_gpio"
@@ -212,48 +212,19 @@
     {
       "id": "ph_sensor_driver",
       "driver": "DummySensorDriver",
-      "component_type": "virtual_sensor",
-      "inputs": {},
-      "parameters": {
-        "random": {
-          "type": "number",
-          "label": "Random (1=on)",
-          "default": 1,
-          "minimum": 0,
-          "maximum": 1,
-          "step": 1
-        },
-        "value": {
-          "type": "number",
-          "label": "Constant value",
-          "default": 7,
-          "minimum": 0,
-          "maximum": 14,
-          "step": 0.1
-        },
-        "min": {
-          "type": "number",
-          "label": "Random minimum",
-          "default": 6,
-          "minimum": 0,
-          "maximum": 14,
-          "step": 0.1
-        },
-        "max": {
-          "type": "number",
-          "label": "Random maximum",
-          "default": 8.5,
-          "minimum": 0,
-          "maximum": 14,
-          "step": 0.1
-        }
-      },
-      "unit": "pH"
+      "component_type": "sensor",
+      "unit": "pH",
+      "simulation": {
+        "random": 1,
+        "value": 7,
+        "min": 6,
+        "max": 8.5
+      }
     },
     {
       "id": "ambient_temperature_sensor_driver",
       "driver": "Dht11TemperatureDriver",
-      "component_type": "physical_sensor",
+      "component_type": "sensor",
       "unit": "\u00b0C",
       "resources": {
         "data": "ambient_dht11_gpio"
@@ -262,7 +233,7 @@
     {
       "id": "ambient_humidity_sensor_driver",
       "driver": "Dht11HumidityDriver",
-      "component_type": "physical_sensor",
+      "component_type": "sensor",
       "unit": "%",
       "resources": {
         "data": "ambient_dht11_gpio"
@@ -271,91 +242,20 @@
     {
       "id": "water_distance_sensor_driver",
       "driver": "DummySensorDriver",
-      "component_type": "virtual_sensor",
-      "inputs": {},
-      "parameters": {
-        "random": {
-          "type": "number",
-          "label": "Random (1=on)",
-          "default": 1,
-          "minimum": 0,
-          "maximum": 1,
-          "step": 1
-        },
-        "value": {
-          "type": "number",
-          "label": "Constant value",
-          "default": 20,
-          "minimum": 0,
-          "maximum": 200,
-          "step": 0.1
-        },
-        "min": {
-          "type": "number",
-          "label": "Random minimum",
-          "default": 5,
-          "minimum": 0,
-          "maximum": 200,
-          "step": 0.1
-        },
-        "max": {
-          "type": "number",
-          "label": "Random maximum",
-          "default": 40,
-          "minimum": 0,
-          "maximum": 200,
-          "step": 0.1
-        }
-      },
-      "unit": "cm"
+      "component_type": "sensor",
+      "unit": "cm",
+      "simulation": {
+        "random": 1,
+        "value": 20,
+        "min": 5,
+        "max": 40
+      }
     },
     {
       "id": "virtual_operation_test_driver",
       "driver": "DummyVirtualActuator",
       "component_type": "virtual_actuator",
       "actuators": {}
-    },
-    {
-      "id": "custom_remote_sensor_1_driver",
-      "driver": "DormantVirtualSensorDriver",
-      "component_type": "virtual_sensor",
-      "unit": "n/a",
-      "inputs": {},
-      "resource_binding": "in"
-    },
-    {
-      "id": "custom_remote_sensor_2_driver",
-      "driver": "DormantVirtualSensorDriver",
-      "component_type": "virtual_sensor",
-      "unit": "n/a",
-      "inputs": {},
-      "resource_binding": "in"
-    },
-    {
-      "id": "custom_remote_sensor_3_driver",
-      "driver": "DormantVirtualSensorDriver",
-      "component_type": "virtual_sensor",
-      "unit": "n/a",
-      "inputs": {},
-      "resource_binding": "in"
-    },
-    {
-      "id": "custom_remote_actuator_1_driver",
-      "driver": "RemoteHttpActuatorDriver",
-      "component_type": "remote_actuator",
-      "resource_binding": "out"
-    },
-    {
-      "id": "custom_remote_actuator_2_driver",
-      "driver": "RemoteHttpActuatorDriver",
-      "component_type": "remote_actuator",
-      "resource_binding": "out"
-    },
-    {
-      "id": "custom_remote_actuator_3_driver",
-      "driver": "RemoteHttpActuatorDriver",
-      "component_type": "remote_actuator",
-      "resource_binding": "out"
     }
   ],
   "capabilities": [
@@ -606,117 +506,6 @@
           ]
         }
       ]
-    },
-    {
-      "id": "custom_remote_sensor_1",
-      "name": "Custom Remote Sensor 1",
-      "kind": "sensor",
-      "channels": [
-        {
-          "id": "value",
-          "label": "Custom Remote Sensor 1",
-          "valueType": "analog",
-          "unit": "n/a",
-          "min": 0,
-          "max": 100,
-          "supportedPolicies": []
-        }
-      ]
-    },
-    {
-      "id": "custom_remote_sensor_2",
-      "name": "Custom Remote Sensor 2",
-      "kind": "sensor",
-      "channels": [
-        {
-          "id": "value",
-          "label": "Custom Remote Sensor 2",
-          "valueType": "analog",
-          "unit": "n/a",
-          "min": 0,
-          "max": 100,
-          "supportedPolicies": []
-        }
-      ]
-    },
-    {
-      "id": "custom_remote_sensor_3",
-      "name": "Custom Remote Sensor 3",
-      "kind": "sensor",
-      "channels": [
-        {
-          "id": "value",
-          "label": "Custom Remote Sensor 3",
-          "valueType": "analog",
-          "unit": "n/a",
-          "min": 0,
-          "max": 100,
-          "supportedPolicies": []
-        }
-      ]
-    },
-    {
-      "id": "custom_remote_actuator_1",
-      "name": "Custom Remote Actuator 1",
-      "kind": "actuator",
-      "channels": [
-        {
-          "id": "output",
-          "label": "Remote Output",
-          "valueType": "analog",
-          "unit": "%",
-          "min": 0,
-          "max": 100,
-          "supportedPolicies": [
-            "analog_curve",
-            "binary_curve",
-            "manual_binary",
-            "threshold_rules"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "custom_remote_actuator_2",
-      "name": "Custom Remote Actuator 2",
-      "kind": "actuator",
-      "channels": [
-        {
-          "id": "output",
-          "label": "Remote Output",
-          "valueType": "analog",
-          "unit": "%",
-          "min": 0,
-          "max": 100,
-          "supportedPolicies": [
-            "analog_curve",
-            "binary_curve",
-            "manual_binary",
-            "threshold_rules"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "custom_remote_actuator_3",
-      "name": "Custom Remote Actuator 3",
-      "kind": "actuator",
-      "channels": [
-        {
-          "id": "output",
-          "label": "Remote Output",
-          "valueType": "analog",
-          "unit": "%",
-          "min": 0,
-          "max": 100,
-          "supportedPolicies": [
-            "analog_curve",
-            "binary_curve",
-            "manual_binary",
-            "threshold_rules"
-          ]
-        }
-      ]
     }
   ],
   "mappings": [
@@ -815,42 +604,6 @@
       "channel_id": "run",
       "component_id": "virtual_operation_test_driver",
       "endpoint": "get_set"
-    },
-    {
-      "capability_id": "custom_remote_sensor_1",
-      "channel_id": "value",
-      "component_id": "custom_remote_sensor_1_driver",
-      "endpoint": "get"
-    },
-    {
-      "capability_id": "custom_remote_sensor_2",
-      "channel_id": "value",
-      "component_id": "custom_remote_sensor_2_driver",
-      "endpoint": "get"
-    },
-    {
-      "capability_id": "custom_remote_sensor_3",
-      "channel_id": "value",
-      "component_id": "custom_remote_sensor_3_driver",
-      "endpoint": "get"
-    },
-    {
-      "capability_id": "custom_remote_actuator_1",
-      "channel_id": "output",
-      "component_id": "custom_remote_actuator_1_driver",
-      "endpoint": "get_set"
-    },
-    {
-      "capability_id": "custom_remote_actuator_2",
-      "channel_id": "output",
-      "component_id": "custom_remote_actuator_2_driver",
-      "endpoint": "get_set"
-    },
-    {
-      "capability_id": "custom_remote_actuator_3",
-      "channel_id": "output",
-      "component_id": "custom_remote_actuator_3_driver",
-      "endpoint": "get_set"
     }
   ],
   "user_resource_capabilities": {
@@ -868,5 +621,259 @@
     "enabled": true,
     "aggregation_window_seconds": 300,
     "retention_points": 288
+  },
+  "legacy_user_components": {
+    "components": [
+      {
+        "id": "custom_remote_sensor_1_driver",
+        "driver": "ResourceSensorDriver",
+        "component_type": "sensor",
+        "unit": "n/a"
+      },
+      {
+        "id": "custom_remote_sensor_2_driver",
+        "driver": "ResourceSensorDriver",
+        "component_type": "sensor",
+        "unit": "n/a"
+      },
+      {
+        "id": "custom_remote_sensor_3_driver",
+        "driver": "ResourceSensorDriver",
+        "component_type": "sensor",
+        "unit": "n/a"
+      },
+      {
+        "id": "custom_remote_actuator_1_driver",
+        "driver": "RemoteHttpActuatorDriver",
+        "component_type": "remote_actuator",
+        "resource_binding": "out"
+      },
+      {
+        "id": "custom_remote_actuator_2_driver",
+        "driver": "RemoteHttpActuatorDriver",
+        "component_type": "remote_actuator",
+        "resource_binding": "out"
+      },
+      {
+        "id": "custom_remote_actuator_3_driver",
+        "driver": "RemoteHttpActuatorDriver",
+        "component_type": "remote_actuator",
+        "resource_binding": "out"
+      }
+    ],
+    "capabilities": [
+      {
+        "id": "custom_remote_sensor_1",
+        "name": "Custom Remote Sensor 1",
+        "kind": "sensor",
+        "channels": [
+          {
+            "id": "value",
+            "label": "Custom Remote Sensor 1",
+            "valueType": "analog",
+            "unit": "n/a",
+            "min": 0,
+            "max": 100,
+            "supportedPolicies": []
+          }
+        ]
+      },
+      {
+        "id": "custom_remote_sensor_2",
+        "name": "Custom Remote Sensor 2",
+        "kind": "sensor",
+        "channels": [
+          {
+            "id": "value",
+            "label": "Custom Remote Sensor 2",
+            "valueType": "analog",
+            "unit": "n/a",
+            "min": 0,
+            "max": 100,
+            "supportedPolicies": []
+          }
+        ]
+      },
+      {
+        "id": "custom_remote_sensor_3",
+        "name": "Custom Remote Sensor 3",
+        "kind": "sensor",
+        "channels": [
+          {
+            "id": "value",
+            "label": "Custom Remote Sensor 3",
+            "valueType": "analog",
+            "unit": "n/a",
+            "min": 0,
+            "max": 100,
+            "supportedPolicies": []
+          }
+        ]
+      },
+      {
+        "id": "custom_remote_actuator_1",
+        "name": "Custom Remote Actuator 1",
+        "kind": "actuator",
+        "channels": [
+          {
+            "id": "output",
+            "label": "Remote Output",
+            "valueType": "analog",
+            "unit": "%",
+            "min": 0,
+            "max": 100,
+            "supportedPolicies": [
+              "analog_curve",
+              "binary_curve",
+              "manual_binary",
+              "threshold_rules"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "custom_remote_actuator_2",
+        "name": "Custom Remote Actuator 2",
+        "kind": "actuator",
+        "channels": [
+          {
+            "id": "output",
+            "label": "Remote Output",
+            "valueType": "analog",
+            "unit": "%",
+            "min": 0,
+            "max": 100,
+            "supportedPolicies": [
+              "analog_curve",
+              "binary_curve",
+              "manual_binary",
+              "threshold_rules"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "custom_remote_actuator_3",
+        "name": "Custom Remote Actuator 3",
+        "kind": "actuator",
+        "channels": [
+          {
+            "id": "output",
+            "label": "Remote Output",
+            "valueType": "analog",
+            "unit": "%",
+            "min": 0,
+            "max": 100,
+            "supportedPolicies": [
+              "analog_curve",
+              "binary_curve",
+              "manual_binary",
+              "threshold_rules"
+            ]
+          }
+        ]
+      }
+    ],
+    "mappings": [
+      {
+        "capability_id": "custom_remote_sensor_1",
+        "channel_id": "value",
+        "component_id": "custom_remote_sensor_1_driver",
+        "endpoint": "get"
+      },
+      {
+        "capability_id": "custom_remote_sensor_2",
+        "channel_id": "value",
+        "component_id": "custom_remote_sensor_2_driver",
+        "endpoint": "get"
+      },
+      {
+        "capability_id": "custom_remote_sensor_3",
+        "channel_id": "value",
+        "component_id": "custom_remote_sensor_3_driver",
+        "endpoint": "get"
+      },
+      {
+        "capability_id": "custom_remote_actuator_1",
+        "channel_id": "output",
+        "component_id": "custom_remote_actuator_1_driver",
+        "endpoint": "get_set"
+      },
+      {
+        "capability_id": "custom_remote_actuator_2",
+        "channel_id": "output",
+        "component_id": "custom_remote_actuator_2_driver",
+        "endpoint": "get_set"
+      },
+      {
+        "capability_id": "custom_remote_actuator_3",
+        "channel_id": "output",
+        "component_id": "custom_remote_actuator_3_driver",
+        "endpoint": "get_set"
+      }
+    ]
+  },
+  "user_component_capabilities": {
+    "max_sensors": 8,
+    "max_actuators": 8,
+    "activation": "reboot",
+    "actuator_value_types": [
+      "binary",
+      "analog"
+    ],
+    "legacy_sensors": {
+      "custom_remote_sensor_1_driver": {
+        "capability_id": "custom_remote_sensor_1",
+        "name": "Custom Remote Sensor 1",
+        "unit": "n/a",
+        "min": 0,
+        "max": 100
+      },
+      "custom_remote_sensor_2_driver": {
+        "capability_id": "custom_remote_sensor_2",
+        "name": "Custom Remote Sensor 2",
+        "unit": "n/a",
+        "min": 0,
+        "max": 100
+      },
+      "custom_remote_sensor_3_driver": {
+        "capability_id": "custom_remote_sensor_3",
+        "name": "Custom Remote Sensor 3",
+        "unit": "n/a",
+        "min": 0,
+        "max": 100
+      }
+    },
+    "legacy_actuators": {
+      "custom_remote_actuator_1_driver": {
+        "capability_id": "custom_remote_actuator_1",
+        "name": "Custom Remote Actuator 1",
+        "unit": "%",
+        "min": 0,
+        "max": 100,
+        "value_type": "analog",
+        "safe_value": 0
+      },
+      "custom_remote_actuator_2_driver": {
+        "capability_id": "custom_remote_actuator_2",
+        "name": "Custom Remote Actuator 2",
+        "unit": "%",
+        "min": 0,
+        "max": 100,
+        "value_type": "analog",
+        "safe_value": 0
+      },
+      "custom_remote_actuator_3_driver": {
+        "capability_id": "custom_remote_actuator_3",
+        "name": "Custom Remote Actuator 3",
+        "unit": "%",
+        "min": 0,
+        "max": 100,
+        "value_type": "analog",
+        "safe_value": 0
+      }
+    },
+    "numeric_min": -1000000000.0,
+    "numeric_max": 1000000000.0
   }
 }

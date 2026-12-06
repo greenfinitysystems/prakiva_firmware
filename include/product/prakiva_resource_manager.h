@@ -19,7 +19,7 @@ public:
     const char *submitCommand(const char *id, JsonVariantConst value, uint32_t &sequence);
     bool readNumeric(const char *id, const char *field, double &value, uint32_t &timestamp) const;
     bool commandCompleted(const char *id, uint32_t sequence, bool &success) const;
-    bool copyValues(const char *id, JsonDocument &target) const;
+    bool copyValues(const char *id, JsonDocument &target, uint32_t *timestamp = nullptr) const;
 private:
     enum class Direction : uint8_t { In, Out };
     struct Entry {

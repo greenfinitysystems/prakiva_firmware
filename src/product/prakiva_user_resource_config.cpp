@@ -30,7 +30,11 @@ bool validateUserResourceCapabilities(JsonVariantConst c, size_t productCount) {
     return true;
 }
 bool validateUserResourceConfiguration(JsonObjectConst config, JsonVariantConst caps,
-    const ResourceRegistry &resources, const ComponentRegistry &components, String &error) {
+    const ResourceRegistry &resources, const ComponentRegistry &components, String &error, JsonArrayConst proposedComponents) {
+    auto declared=[&](const char *id,bool sensor)->bool {
+        if(!proposedComponents.isNull()) {for(JsonObjectConst c:proposedComponents)if(String(c["id"]|"")==id && (!sensor||String(c["component_type"]|"")=="sensor"))return true;return false;}
+        auto *c=components.find(id);return c&&(!sensor||c->asSensorDriver());
+    };
     JsonVariantConst value=config["user_resources"];
     if (value.isUnbound()) return true;
     if (!value.is<JsonObjectConst>()) { error="user_resources must be an object."; return false; }
@@ -38,7 +42,7 @@ bool validateUserResourceConfiguration(JsonObjectConst config, JsonVariantConst 
     if (!validateUserResourceCapabilities(caps,resources.productCount()) || entries.size() > (caps["max_instances"] | 0U)) { error="User resource capacity exceeded or unsupported."; return false; }
     for (JsonPairConst pair: entries) {
         String id=pair.key().c_str();
-        if (!identifier(id) || resources.isProductResource(id.c_str()) || components.find(id.c_str())) return fail(error,id,"invalid or conflicting identifier");
+        if (!identifier(id) || resources.isProductResource(id.c_str()) || declared(id.c_str(),false)) return fail(error,id,"invalid or conflicting identifier");
         JsonObjectConst r=pair.value().as<JsonObjectConst>();
         if (r.isNull()) return fail(error,id,"expected object");
         for (JsonPairConst field:r) {
@@ -86,8 +90,7 @@ bool validateUserResourceConfiguration(JsonObjectConst config, JsonVariantConst 
         for(JsonVariantConst m:arr) {
             if(!m.is<JsonObjectConst>() || !m["component_id"].is<const char *>() || !m["field"].is<const char *>() || (!m["include"].isUnbound() && !m["include"].is<bool>())) return fail(error,id,"invalid sensor mapping");
             String sensor=m["component_id"].as<String>(), field=m["field"].as<String>();
-            IComponent *component=components.find(sensor.c_str());
-            if(!component || !component->asSensorDriver() || field.length()>80) return fail(error,id,"unknown sensor or invalid field");
+            if(!declared(sensor.c_str(),true) || field.length()>80) return fail(error,id,"unknown sensor or invalid field");
             if(!(m["include"] | true)) continue;
             if(!field.length() || field=="controller_time" || field==command || !extra[field.c_str()].isUnbound() || !fields[field.c_str()].isUnbound()) return fail(error,id,"duplicate or reserved argument field");
             fields[field.c_str()]=true;

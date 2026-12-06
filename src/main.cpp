@@ -1,4 +1,5 @@
 #include "core/prakiva_network_monitor.h"
+#include "scripting/prakiva_functions.h"
 #include <Arduino.h>
 #include <esp_timer.h>
 #include "core/prakiva_system_diagnostics.h"
@@ -228,6 +229,8 @@ void setup()
         prakiva::bootLogInfo("resource_manager", "Endpoint runtime initialized; IN execution enabled");
     }
 
+    String functionError;
+    if(!prakiva::beginFunctions(functionError)) prakiva::bootLogWarning("functions",functionError);
     const bool historyOk = prakiva::history.begin(prakiva::productComponentRegistry(), prakiva::activeProductProjections().runtimeManifestJson);
     if (!historyOk)
     {

@@ -22,7 +22,7 @@ enum class ProductSpecError : uint8_t
     UnknownCapability,
     UnknownComponent,
     UnknownComponentDependency,
-    InvalidVirtualSensorDeclaration,
+    InvalidComponentDependency,
     InvalidHistoryPolicy,
     InvalidMapping,
     RegistryCapacityExceeded,
@@ -39,14 +39,11 @@ struct ProductSpecResult
 };
 
 // Parses and validates the canonical manufacturer specification, creates its
-// component instances, and produces stakeholder-specific JSON projections.
-// Projection documents are returned as JSON strings for the caller to persist.
+// component instances, and produces the active discovery/runtime JSON views.
 ProductSpecResult processProductSpecification(
     const char *specificationJson,
     ComponentRegistry &registry,
     String &capabilitiesJson,
-    String &runtimeManifestJson,
-    String &configurationSchemaJson,
-    String &metadataJson);
+    String &runtimeManifestJson);
 
 } // namespace prakiva

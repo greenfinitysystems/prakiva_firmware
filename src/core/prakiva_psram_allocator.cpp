@@ -1,6 +1,8 @@
 #include "core/prakiva_psram_allocator.h"
 #include <Arduino.h>
 #include <esp_heap_caps.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
 namespace prakiva {
 namespace {
 constexpr uint32_t CAPS = MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT;
@@ -15,6 +17,6 @@ public:
 ArduinoJson::Allocator* psramJsonAllocator() { static PsramAllocator allocator; return &allocator; }
 void logApplyMemory(const char* stage) {
  constexpr uint32_t caps = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
- Serial.printf("[APPLY MEMORY] %s internal_free=%u internal_min=%u internal_largest=%u psram_free=%u\n", stage, (unsigned)heap_caps_get_free_size(caps), (unsigned)heap_caps_get_minimum_free_size(caps), (unsigned)heap_caps_get_largest_free_block(caps), (unsigned)heap_caps_get_free_size(CAPS));
+ Serial.printf("[APPLY MEMORY] %s uptime_ms=%lu stack_min_free_bytes=%u internal_free=%u internal_min=%u internal_largest=%u psram_free=%u\n", stage, (unsigned long)millis(), (unsigned)uxTaskGetStackHighWaterMark(nullptr), (unsigned)heap_caps_get_free_size(caps), (unsigned)heap_caps_get_minimum_free_size(caps), (unsigned)heap_caps_get_largest_free_block(caps), (unsigned)heap_caps_get_free_size(CAPS));
 }
 }

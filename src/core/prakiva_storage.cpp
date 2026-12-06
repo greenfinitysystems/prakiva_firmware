@@ -1,3 +1,5 @@
+#include "product/prakiva_user_components.h"
+#include "scripting/prakiva_sensor_source_migration.h"
 #include "core/prakiva_psram_allocator.h"
 #include "core/prakiva_storage.h"
 
@@ -277,6 +279,9 @@ namespace prakiva
             return false;
         }
 
+        if(!migrateSensorSources(record["configuration"].as<JsonObject>(),errorMessage) || !migrateUserComponents(record["configuration"].as<JsonObject>(),errorMessage)) {
+            errorCode="SENSOR_SOURCE_MIGRATION_FAILED";return false;
+        }
         const size_t jsonSize = measureJson(storedConfiguration);
         if (jsonSize == 0)
         {

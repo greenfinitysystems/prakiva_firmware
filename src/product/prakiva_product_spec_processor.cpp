@@ -1,3 +1,4 @@
+#include "core/prakiva_psram_allocator.h"
 #include <ArduinoJson.h>
 #include <cmath>
 
@@ -42,61 +43,6 @@ bool hasResource(JsonArrayConst resources, const char *id)
     return hasId(resources, id);
 }
 
-uint32_t specificationChecksum(const char *data)
-{
-    uint32_t hash = 2166136261u;
-    if (!data)
-        return hash;
-    while (*data)
-    {
-        hash ^= static_cast<uint8_t>(*data++);
-        hash *= 16777619u;
-    }
-    return hash;
-}
-
-bool validateVirtualSensorParameterSchema(JsonObjectConst parameters)
-{
-    for (JsonPairConst parameter : parameters)
-    {
-        const char *id = parameter.key().c_str();
-        JsonObjectConst definition = parameter.value().as<JsonObjectConst>();
-        if (!id || !id[0] || definition.isNull() ||
-            !definition["label"].is<const char *>())
-            return false;
-
-        const String type = definition["type"] | "number";
-        if (type == "string")
-        {
-            if (!definition["default"].is<const char *>() ||
-                !definition["minimum"].isUnbound() ||
-                !definition["maximum"].isUnbound() ||
-                !definition["step"].isUnbound())
-                return false;
-            continue;
-        }
-        if (type != "number" || !definition["default"].is<float>())
-            return false;
-        const double defaultValue = definition["default"].as<double>();
-        if (!std::isfinite(defaultValue)) return false;
-        const bool hasMinimum = !definition["minimum"].isUnbound();
-        const bool hasMaximum = !definition["maximum"].isUnbound();
-        if ((hasMinimum && (!definition["minimum"].is<float>() ||
-                            !std::isfinite(definition["minimum"].as<double>()))) ||
-            (hasMaximum && (!definition["maximum"].is<float>() ||
-                            !std::isfinite(definition["maximum"].as<double>())))) return false;
-        if (hasMinimum && hasMaximum &&
-            definition["minimum"].as<double>() > definition["maximum"].as<double>()) return false;
-        if ((hasMinimum && defaultValue < definition["minimum"].as<double>()) ||
-            (hasMaximum && defaultValue > definition["maximum"].as<double>())) return false;
-        if (!definition["step"].isUnbound() &&
-            (!definition["step"].is<float>() ||
-             !std::isfinite(definition["step"].as<double>()) ||
-             definition["step"].as<double>() <= 0.0)) return false;
-    }
-    return true;
-}
-
 bool validateUniqueIds(JsonArrayConst entries)
 {
     for (size_t i = 0; i < entries.size(); ++i)
@@ -119,19 +65,15 @@ ProductSpecResult processProductSpecification(
     const char *specificationJson,
     ComponentRegistry &registry,
     String &capabilitiesJson,
-    String &runtimeManifestJson,
-    String &configurationSchemaJson,
-    String &metadataJson)
+    String &runtimeManifestJson)
 {
     capabilitiesJson = "";
     runtimeManifestJson = "";
-    configurationSchemaJson = "";
-    metadataJson = "";
 
     if (!specificationJson || !specificationJson[0])
         return fail(ProductSpecError::InvalidJson);
 
-    JsonDocument source;
+    JsonDocument source{psramJsonAllocator()};
     if (deserializeJson(source, specificationJson) || !source.is<JsonObject>())
         return fail(ProductSpecError::InvalidJson);
 
@@ -240,53 +182,34 @@ ProductSpecResult processProductSpecification(
         }
     }
 
-    // Virtual sensors and actuators declare private component dependencies.
+    // Virtual actuators declare private component dependencies.
     // Binding and dependency-ordered initialization are performed by runtime.
     for (JsonVariantConst component : components)
     {
         const char *componentId = component["id"] | "";
         const char *componentType = component["component_type"] | "";
-        const bool hasInputs = !component["inputs"].isNull();
-        const bool inputsAreObject = component["inputs"].is<JsonObjectConst>();
 
         if (componentType[0] &&
-            String(componentType) != "physical_sensor" &&
-            String(componentType) != "virtual_sensor" &&
+            String(componentType) != "sensor" &&
             String(componentType) != "virtual_actuator" &&
             String(componentType) != "physical_actuator" &&
             String(componentType) != "remote_actuator" &&
             String(componentType) != "actuator" &&
             String(componentType) != "service")
-            return fail(ProductSpecError::InvalidVirtualSensorDeclaration, productId);
+            return fail(ProductSpecError::InvalidComponentDependency, productId);
 
-        // A virtual sensor may declare a fixed output unit; never treat it as a numeric parameter.
-        if (String(componentType) == "virtual_sensor" &&
-            !component["unit"].isUnbound() &&
-            !component["unit"].is<const char *>())
-            return fail(ProductSpecError::InvalidVirtualSensorDeclaration, productId);
-
-        const bool hasParameters = !component["parameters"].isNull();
-        if (String(componentType) == "virtual_sensor" || String(componentType) == "virtual_actuator")
-        {
-            JsonObjectConst parameters = component["parameters"].as<JsonObjectConst>();
-            if (hasParameters &&
-                (!component["parameters"].is<JsonObjectConst>() ||
-                 !validateVirtualSensorParameterSchema(parameters)))
-                return fail(ProductSpecError::InvalidVirtualSensorDeclaration, productId);
-
+        if(String(componentType)=="virtual_actuator") {
             JsonObjectConst inputs = component["inputs"].as<JsonObjectConst>();
             JsonObjectConst actuatorDependencies = component["actuators"].as<JsonObjectConst>();
-            if (String(componentType) == "virtual_sensor" && (!hasInputs || !inputsAreObject))
-                return fail(ProductSpecError::InvalidVirtualSensorDeclaration, productId);
             if (String(componentType) == "virtual_actuator" && !component["actuators"].is<JsonObjectConst>())
-                return fail(ProductSpecError::InvalidVirtualSensorDeclaration, productId);
+                return fail(ProductSpecError::InvalidComponentDependency, productId);
 
             for (JsonPairConst input : inputs)
             {
                 const char *inputId = input.key().c_str();
                 const char *sourceComponentId = input.value().as<const char *>();
                 if (!inputId || !inputId[0] || !sourceComponentId || !sourceComponentId[0])
-                    return fail(ProductSpecError::InvalidVirtualSensorDeclaration, productId);
+                    return fail(ProductSpecError::InvalidComponentDependency, productId);
                 if (String(sourceComponentId) == componentId ||
                     !hasComponent(components, sourceComponentId))
                     return fail(ProductSpecError::UnknownComponentDependency, productId);
@@ -297,13 +220,12 @@ ProductSpecResult processProductSpecification(
                     if (String(candidate["id"] | "") == sourceComponentId)
                     {
                         const String sourceType = candidate["component_type"] | "";
-                        sourceIsSensor = sourceType == "physical_sensor" ||
-                                         sourceType == "virtual_sensor";
+                        sourceIsSensor = sourceType == "sensor";
                         break;
                     }
                 }
                 if (!sourceIsSensor)
-                    return fail(ProductSpecError::InvalidVirtualSensorDeclaration, productId);
+                    return fail(ProductSpecError::InvalidComponentDependency, productId);
             }
             for (JsonPairConst dependency : actuatorDependencies)
             {
@@ -319,24 +241,11 @@ ProductSpecResult processProductSpecification(
                         sourceIsActuator = sourceType == "physical_actuator" || sourceType == "virtual_actuator" || sourceType == "actuator";
                         break;
                     }
-                if (!sourceIsActuator) return fail(ProductSpecError::InvalidVirtualSensorDeclaration, productId);
+                if (!sourceIsActuator) return fail(ProductSpecError::InvalidComponentDependency, productId);
             }
         }
-        else if (String(componentType) == "remote_actuator")
-        {
-            // Remote actuators declare transport parameters but no local
-            // sensor inputs or actuator dependencies in the product specification.
-            if (hasInputs || !component["actuators"].isNull() ||
-                (hasParameters &&
-                 (!component["parameters"].is<JsonObjectConst>() ||
-                  !validateVirtualSensorParameterSchema(
-                      component["parameters"].as<JsonObjectConst>()))))
-                return fail(ProductSpecError::InvalidVirtualSensorDeclaration, productId);
-        }
-        else if (hasInputs || hasParameters || !component["actuators"].isNull())
-        {
-            return fail(ProductSpecError::InvalidVirtualSensorDeclaration, productId);
-        }
+        else if(!component["inputs"].isNull() || !component["actuators"].isNull() || !component["parameters"].isNull())
+            return fail(ProductSpecError::InvalidEntry,productId);
     }
 
     // Validate every capability/channel mapping before creating component instances.
@@ -368,33 +277,25 @@ ProductSpecResult processProductSpecification(
     }
 
     // Build all views before creating instances. The source document is never modified.
-    JsonDocument capabilitiesView;
+    JsonDocument capabilitiesView{psramJsonAllocator()};
     capabilitiesView["product_id"] = productId;
     if (!source["user_resource_capabilities"].isUnbound())
         capabilitiesView["user_resource_capabilities"].set(source["user_resource_capabilities"]);
     capabilitiesView["capabilities"].set(source["capabilities"]);
-    JsonArray virtualSensorsView = capabilitiesView["virtual_sensors"].to<JsonArray>();
-    for (JsonVariantConst component : components)
-    {
-        if (String(component["component_type"] | "") != "virtual_sensor")
-            continue;
-
-        const char *componentId = component["id"] | "";
-        JsonObject virtualSensor = virtualSensorsView.add<JsonObject>();
-        virtualSensor["component_id"] = componentId;
-        virtualSensor["driver"] = component["driver"] | "";
-        if (!component["parameters"].isUnbound()) virtualSensor["parameters"].set(component["parameters"]);
-        if (!component["resource_binding"].isUnbound()) virtualSensor["resource_binding"].set(component["resource_binding"]);
-
-        // Associate the component with its public sensor capability so the app
-        // can offer its parameter editor from the corresponding sensor view.
-        for (JsonVariantConst mapping : mappings)
-        {
-            if (String(mapping["component_id"] | "") != componentId)
-                continue;
-            virtualSensor["capability_id"] = mapping["capability_id"] | "";
-            virtualSensor["channel_id"] = mapping["channel_id"] | "";
-            break;
+    capabilitiesView["user_component_capabilities"].set(source["user_component_capabilities"]);
+    JsonArray sensorSourcesView=capabilitiesView["sensor_sources"].to<JsonArray>();
+    for(JsonVariantConst component:components) {
+        if(String(component["component_type"] | "")!="sensor")continue;
+        const char *id=component["id"] | "";
+        JsonObject item=sensorSourcesView.add<JsonObject>();
+        item["component_id"]=id;item["driver"]=component["driver"];item["user_defined"]=component["user_defined"]|false;
+        item["resource_binding"]="in";
+        if(String(component["driver"] | "")!="ResourceSensorDriver") {
+            item["default_source"]["resource_id"]=String("local:")+id;
+            item["default_source"]["return_field"]="value";
+        }
+        for(JsonVariantConst mapping:mappings)if(String(mapping["component_id"] | "")==id) {
+            item["capability_id"]=mapping["capability_id"];item["channel_id"]=mapping["channel_id"];break;
         }
     }
 
@@ -405,6 +306,7 @@ ProductSpecResult processProductSpecification(
         JsonObject item = remoteActuatorsView.add<JsonObject>();
         item["component_id"] = componentId;
         item["driver"] = component["driver"] | "";
+        item["user_defined"] = component["user_defined"] | false;
         item["resource_binding"].set(component["resource_binding"]);
         for (JsonVariantConst mapping : mappings) {
             if (String(mapping["component_id"] | "") != componentId) continue;
@@ -414,31 +316,15 @@ ProductSpecResult processProductSpecification(
         }
     }
 
-    JsonDocument runtimeView;
+    JsonDocument runtimeView{psramJsonAllocator()};
     runtimeView["product_id"] = productId;
     runtimeView["resources"].set(source["resources"]);
     runtimeView["components"].set(source["components"]);
     runtimeView["mappings"].set(source["mappings"]);
     if (source["history_policy"].is<JsonObject>()) runtimeView["history_policy"].set(source["history_policy"]);
 
-    JsonDocument configurationView;
-    configurationView["product_id"] = productId;
-    if (source["configuration_schema"].is<JsonObject>())
-        configurationView["configuration_schema"].set(source["configuration_schema"]);
-    else
-        configurationView["configuration_schema"].to<JsonObject>();
-
-    JsonDocument metadataView;
-    metadataView["schema_version"] = spec["schema_version"] | "1.0";
-    metadataView["product_id"] = productId;
-    metadataView["product_name"] = spec["product_name"] | "";
-    metadataView["hardware_revision"] = spec["hardware_revision"] | "";
-    metadataView["specification_checksum"] = specificationChecksum(specificationJson);
-
     if (serializeJson(capabilitiesView, capabilitiesJson) == 0 ||
-        serializeJson(runtimeView, runtimeManifestJson) == 0 ||
-        serializeJson(configurationView, configurationSchemaJson) == 0 ||
-        serializeJson(metadataView, metadataJson) == 0)
+        serializeJson(runtimeView, runtimeManifestJson) == 0)
         return fail(ProductSpecError::ProjectionFailed, productId);
 
     ProductSpecResult result;

@@ -4,13 +4,12 @@
 
 #include "product/prakiva_component_initializer.h"
 #include "core/prakiva_json.h"
-#include "components/core/prakiva_virtual_sensor_driver.h"
 #include "components/core/prakiva_virtual_actuator_driver.h"
 #include "components/drivers/prakiva_pwm_actuator_driver.h"
 #include "components/drivers/prakiva_binary_actuator_driver.h"
 #include "components/drivers/prakiva_dht11_sensor_driver.h"
 #include "components/drivers/prakiva_ds18b20_sensor_driver.h"
-#include "components/drivers/prakiva_dormant_virtual_sensor_driver.h"
+#include "components/drivers/prakiva_dummy_sensor_driver.h"
 #include "components/drivers/prakiva_remote_http_actuator_driver.h"
 
 namespace prakiva
@@ -68,6 +67,11 @@ bool dependenciesReady(const ComponentNode &node, const ComponentNode *nodes, si
 
 // Bindings are validated against the candidate declarations, not the previous boot's registry.
 bool validateBinding(JsonObjectConst configuration, JsonObjectConst entry, bool input) {
+    if(input && entry["function_id"].is<const char *>()) {
+        if(entry.size()!=2 || !entry["return_field"].is<const char *>()) return false;
+        String type=configuration["functions"][entry["function_id"].as<const char *>()]["returns"][entry["return_field"].as<const char *>()] | "";
+        return type=="float" || type=="int" || type=="bool";
+    }
     if (entry.size() != (input ? 2u : 1u) || !entry["resource_id"].is<const char *>()) return false;
     const char *id=entry["resource_id"].as<const char *>();
     JsonObjectConst resource=configuration["user_resources"][id].as<JsonObjectConst>();
@@ -102,198 +106,16 @@ bool configureRemoteActuators(const String &manifestJson, ComponentRegistry &reg
         const char *id=c["id"] | "";
         auto *component=registry.find(id);
         if (!component || !component->asActuatorDriver()) return false;
-        static_cast<RemoteHttpActuatorDriver *>(component->asActuatorDriver())->bindResource(String(entries[id]["resource_id"] | ""));
+        auto *driver=static_cast<RemoteHttpActuatorDriver *>(component->asActuatorDriver());
+        driver->configure(c["min"]|0.,c["max"]|100.,String(c["value_type"]|"")=="binary",c["safe_value"]|0.);
+        driver->bindResource(String(entries[id]["resource_id"] | ""));
     }
     return true;
 }
 
-bool configureVirtualSensors(
-    const String &runtimeManifestJson,
-    ComponentRegistry &registry,
-    JsonObjectConst configuration,
-    bool apply,
-    String &errorMessage, bool bindRemote = true)
-{
-    JsonDocument manifest{prakiva::psramJsonAllocator()};
-    if (runtimeManifestJson.length() == 0 || deserializeJson(manifest, runtimeManifestJson))
-    {
-        errorMessage = "The product runtime manifest is invalid.";
-        return false;
-    }
-
-    JsonArrayConst components = manifest["components"].as<JsonArrayConst>();
-    JsonObjectConst configuredSensors = configuration["virtual_sensors"].as<JsonObjectConst>();
-    if (!configuration["virtual_sensors"].isUnbound() &&
-        !configuration["virtual_sensors"].isNull() &&
-        configuredSensors.isNull())
-    {
-        errorMessage = "virtual_sensors must be a JSON object.";
-        return false;
-    }
-
-    // Reject stale or misspelled component IDs instead of silently ignoring
-    // parameter values that can no longer be applied to this product.
-    if (!configuredSensors.isNull())
-    {
-        for (JsonPairConst configured : configuredSensors)
-        {
-            bool declared = false;
-            for (JsonVariantConst component : components)
-            {
-                if (String(component["id"] | "") == configured.key().c_str() &&
-                    String(component["component_type"] | "") == "virtual_sensor")
-                {
-                    declared = true;
-                    break;
-                }
-            }
-            if (!declared)
-            {
-                errorMessage = String("Unknown virtual sensor component: ") + configured.key().c_str();
-                return false;
-            }
-        }
-    }
-
-    for (JsonVariantConst declaration : components)
-    {
-        if (String(declaration["component_type"] | "") != "virtual_sensor")
-            continue;
-
-        const char *componentId = declaration["id"] | "";
-        IComponent *component = registry.find(componentId);
-        IVirtualSensorDriver *driver = component ? component->asVirtualSensorDriver() : nullptr;
-        if (!driver)
-        {
-            errorMessage = String("Virtual sensor driver is unavailable: ") + componentId;
-            return false;
-        }
-
-        if (String(declaration["driver"] | "")=="DormantVirtualSensorDriver") {
-            JsonVariantConst raw=configuredSensors[componentId];
-            JsonObjectConst entry=raw.as<JsonObjectConst>();
-            if (!raw.isUnbound() && !validateBinding(configuration,entry,true)) {
-                errorMessage=String("Invalid IN binding: ")+componentId; return false;
-            }
-            if (apply && bindRemote) {
-                auto *slot=static_cast<DormantVirtualSensorDriver *>(driver);
-                slot->setMeasurementUnit(String(declaration["unit"] | "n/a"));
-                slot->bindResource(String(entry["resource_id"] | ""),String(entry["return_field"] | ""));
-            }
-            continue;
-        }
-        for (JsonPairConst field:configuredSensors[componentId].as<JsonObjectConst>()) {
-            if (String(field.key().c_str())!="parameters") { errorMessage="Unknown virtual sensor setting"; return false; }
-        }
-
-        // Unit is fixed product metadata, independent of app-editable numeric parameters.
-        // Configure it only on application; validation must not mutate driver state.
-        if (apply)
-            driver->setMeasurementUnit(String(declaration["unit"] | "n/a"));
-
-        JsonObjectConst schema = declaration["parameters"].as<JsonObjectConst>();
-        JsonObjectConst supplied = configuredSensors[componentId]["parameters"].as<JsonObjectConst>();
-        if (!configuredSensors[componentId].isUnbound() &&
-            !configuredSensors[componentId].isNull() &&
-            supplied.isNull())
-        {
-            errorMessage = String("Parameters for virtual sensor ") + componentId + " must be an object.";
-            return false;
-        }
-
-        JsonDocument effectiveDocument{prakiva::psramJsonAllocator()};
-        JsonObject effective = effectiveDocument.to<JsonObject>();
-
-        if (!supplied.isNull())
-        {
-            for (JsonPairConst value : supplied)
-            {
-                if (schema.isNull() || schema[value.key().c_str()].isUnbound())
-                {
-                    errorMessage = String("Unknown parameter '") + value.key().c_str() +
-                                   "' for virtual sensor " + componentId + ".";
-                    return false;
-                }
-            }
-        }
-
-        for (JsonPairConst parameter : schema)
-        {
-            const char *parameterId = parameter.key().c_str();
-            JsonObjectConst definition = parameter.value().as<JsonObjectConst>();
-            const String type = definition["type"] | "number";
-            const bool hasSupplied = !supplied.isNull() && !supplied[parameterId].isUnbound();
-            JsonVariantConst value = hasSupplied ? supplied[parameterId] : definition["default"];
-            if (type == "string")
-            {
-                if (!value.is<const char *>())
-                {
-                    errorMessage = String("Parameter '") + parameterId + "' for " + componentId + " must be a string.";
-                    return false;
-                }
-            }
-            else if (type == "number")
-            {
-                if (!value.is<float>())
-                {
-                    errorMessage = String("Parameter '") + parameterId + "' for " + componentId + " must be numeric.";
-                    return false;
-                }
-                const double numeric = value.as<double>();
-                if (!std::isfinite(numeric) ||
-                    (!definition["minimum"].isUnbound() && numeric < definition["minimum"].as<double>()) ||
-                    (!definition["maximum"].isUnbound() && numeric > definition["maximum"].as<double>()))
-                {
-                    errorMessage = String("Parameter '") + parameterId + "' for " + componentId + " is outside its declared range.";
-                    return false;
-                }
-            }
-            else
-            {
-                errorMessage = String("Unsupported parameter schema for ") + componentId + "." + parameterId;
-                return false;
-            }
-            effective[parameterId].set(value);
-        }
-
-        const JsonObjectConst effectiveConst = effective;
-        if (!driver->validateParameters(effectiveConst))
-        {
-            errorMessage = String("The virtual sensor rejected parameters for ") + componentId + ".";
-            return false;
-        }
-        if (apply && !driver->applyParameters(effectiveConst))
-        {
-            errorMessage = String("The virtual sensor could not apply parameters for ") + componentId + ".";
-            return false;
-        }
-    }
-
-    errorMessage = "";
-    return true;
-}
 } // namespace
-
-bool validateRemoteActuatorConfiguration(const String &manifest, ComponentRegistry &registry,
-    JsonObjectConst configuration, String &errorMessage)
-{ return configureRemoteActuators(manifest, registry, configuration, false, errorMessage); }
-
-bool validateVirtualSensorConfiguration(
-    const String &runtimeManifestJson,
-    ComponentRegistry &registry,
-    JsonObjectConst configuration,
-    String &errorMessage)
-{
-    return configureVirtualSensors(runtimeManifestJson, registry, configuration, false, errorMessage);
-}
-
-bool applyVirtualSensorConfiguration(
-    const String &runtimeManifestJson,
-    ComponentRegistry &registry,
-    JsonObjectConst configuration,
-    String &errorMessage, bool bindRemote)
-{
-    return configureVirtualSensors(runtimeManifestJson, registry, configuration, true, errorMessage, bindRemote);
+bool validateRemoteActuatorConfiguration(const String &manifest,ComponentRegistry &registry,JsonObjectConst configuration,String &error) {
+    return configureRemoteActuators(manifest,registry,configuration,false,error);
 }
 
 ProductComponentInitializationResult initializeProductComponents(
@@ -334,17 +156,15 @@ ProductComponentInitializationResult initializeProductComponents(
         nodes[index].inputs = declaration["inputs"].as<JsonObjectConst>();
         nodes[index].actuators = declaration["actuators"].as<JsonObjectConst>();
 
-        if (nodes[index].type == "physical_sensor" && !component->asSensorDriver())
+        if (nodes[index].type == "sensor" && !component->asSensorDriver())
             return failure(ProductComponentInitializationError::SensorInterfaceMismatch, id);
         if ((nodes[index].type == "physical_actuator" || nodes[index].type == "remote_actuator") && !component->asActuatorDriver())
             return failure(ProductComponentInitializationError::VirtualActuatorInterfaceMismatch, id);
 
-        if (nodes[index].type == "virtual_sensor" && !component->asVirtualSensorDriver())
-            return failure(ProductComponentInitializationError::VirtualSensorInterfaceMismatch, id);
         if (nodes[index].type == "virtual_actuator" && !component->asVirtualActuatorDriver())
             return failure(ProductComponentInitializationError::VirtualActuatorInterfaceMismatch, id);
 
-        if (nodes[index].type != "virtual_sensor" && nodes[index].type != "virtual_actuator" && !nodes[index].inputs.isNull())
+        if (nodes[index].type != "virtual_actuator" && !nodes[index].inputs.isNull())
             return failure(ProductComponentInitializationError::InvalidComponentDeclaration, id);
         if (nodes[index].type != "virtual_actuator" && !nodes[index].actuators.isNull())
             return failure(ProductComponentInitializationError::InvalidComponentDeclaration, id);
@@ -405,7 +225,7 @@ ProductComponentInitializationResult initializeProductComponents(
         const String type = declaration["driver"] | "";
         if (type != "Dht11TemperatureDriver" && type != "Dht11HumidityDriver") continue;
         const char *id = declaration["id"] | "";
-        if (String(declaration["component_type"] | "") != "physical_sensor")
+        if (String(declaration["component_type"] | "") != "sensor")
             return failure(ProductComponentInitializationError::InvalidComponentDeclaration, id);
         const char *resourceId = declaration["resources"]["data"] | "";
         const JsonObjectConst resource = resources.find(resourceId);
@@ -429,7 +249,7 @@ ProductComponentInitializationResult initializeProductComponents(
     {
         if (String(declaration["driver"] | "") != "Ds18b20SensorDriver") continue;
         const char *id = declaration["id"] | "";
-        if (String(declaration["component_type"] | "") != "physical_sensor")
+        if (String(declaration["component_type"] | "") != "sensor")
             return failure(ProductComponentInitializationError::InvalidComponentDeclaration, id);
         const char *resourceId = declaration["resources"]["data"] | "";
         const JsonObjectConst resource = resources.find(resourceId);
@@ -447,28 +267,13 @@ ProductComponentInitializationResult initializeProductComponents(
         Serial.printf("[PRODUCT RUNTIME] Bound %s to DS18B20 GPIO%d\n", id, pin);
     }
 
-    // Bind all inputs before any component is initialized. This allows a
-    // virtual sensor to hold references to upstream drivers before begin().
-    for (size_t i = 0; i < count; ++i)
-    {
-        if (nodes[i].type != "virtual_sensor")
-            continue;
-
-        IVirtualSensorDriver *virtualDriver = nodes[i].component->asVirtualSensorDriver();
-        if (nodes[i].inputs.isNull())
-            continue;
-
-        for (JsonPairConst input : nodes[i].inputs)
-        {
-            const char *inputId = input.key().c_str();
-            const char *sourceId = input.value().as<const char *>();
-            const int sourceIndex = findNode(nodes, count, sourceId);
-            if (sourceIndex < 0 || !nodes[sourceIndex].component->asSensorDriver())
-                return failure(ProductComponentInitializationError::SensorInterfaceMismatch, nodes[i].id);
-
-            if (!virtualDriver->bindInput(inputId, nodes[sourceIndex].component->asSensorDriver()))
-                return failure(ProductComponentInitializationError::InputBindingFailed, nodes[i].id);
-        }
+    // Simulators are developer-owned local resources, not parameterised virtual sensors.
+    for(JsonVariantConst declaration:components) {
+        if(String(declaration["driver"] | "")!="DummySensorDriver")continue;
+        auto *driver=static_cast<DummySensorDriver *>(registry.find(declaration["id"] | ""));
+        JsonObjectConst simulation=declaration["simulation"];
+        driver->setMeasurementUnit(String(declaration["unit"] | "n/a"));
+        driver->configureSimulation(simulation["value"] | 0.0,simulation["min"] | 0.0,simulation["max"] | 1.0,(simulation["random"] | 0)==1);
     }
 
     // Virtual actuators may also consume sensor dependencies (for example a
@@ -530,10 +335,6 @@ ProductComponentInitializationResult initializeProductComponents(
     if (!configureRemoteActuators(runtimeManifestJson, registry,
             configurationDocument.as<JsonObjectConst>(), true, parameterError))
         return failure(ProductComponentInitializationError::InvalidComponentDeclaration, parameterError);
-    if (!applyVirtualSensorConfiguration(
-            runtimeManifestJson, registry, configurationDocument.as<JsonObjectConst>(), parameterError))
-        return failure(ProductComponentInitializationError::InvalidComponentDeclaration, parameterError);
-
     // Stable Kahn-style ordering: scan in specification order and select the
     // first component whose dependencies have already been processed.
     bool processed[MAX_COMPONENT_INSTANCES] = {};

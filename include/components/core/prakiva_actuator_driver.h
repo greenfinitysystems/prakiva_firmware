@@ -26,6 +26,7 @@ namespace prakiva
             value.valueType = ValueType::UInt32;
             return set(value);
         }
+        virtual bool setSafeState() { return setState(false); }
         virtual ~IActuatorDriver() = default;
     };
 

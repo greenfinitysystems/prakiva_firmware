@@ -2,6 +2,7 @@
 #include "components/core/prakiva_sensor_driver.h"
 #include "core/prakiva_time.h"
 #include "core/prakiva_calibration_service.h"
+#include "scripting/prakiva_functions.h"
 #include <time.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
@@ -101,6 +102,7 @@ void updateDataAcquisition() {
             stagingSnapshot.sensors[i].reading.status = MeasurementStatus::Error;
         }
     }
+    updateFunctions(stagingSnapshot);
     // Only the acquisition owner writes stagingSnapshot. Readers see a complete cycle.
     SnapshotLock lock;
     if (lock) currentSnapshot = stagingSnapshot;

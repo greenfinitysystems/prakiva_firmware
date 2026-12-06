@@ -1,4 +1,7 @@
+#include "product/prakiva_user_components.h"
+#include "scripting/prakiva_sensor_source_migration.h"
 #include "core/prakiva_psram_allocator.h"
+#include "scripting/prakiva_functions.h"
 #include "core/prakiva_cycle_settings.h"
 #include "core/prakiva_network_monitor.h"
 #include "core/prakiva_reboot.h"
@@ -136,6 +139,8 @@ namespace prakiva
             JsonObject operations = data["operations"].to<JsonObject>();
             operations["get_capabilities"] = true;
             operations["get_system_diagnostics"] = true;
+            operations["get_functions"] = true;
+            operations["prepare_configuration"] = true;
             operations["get_resources"] = true;
             operations["get_resource"] = true;
             operations["invoke_resource"] = true;
@@ -170,10 +175,12 @@ namespace prakiva
             operations["sync_time_ntp"] = true;
 
             data["capabilities"].set(capabilityProjection["capabilities"]);
+            data["user_component_capabilities"].set(capabilityProjection["user_component_capabilities"]);
+            appendFunctionCapabilities(data["function_capabilities"].to<JsonObject>());
             if (capabilityProjection["user_resource_capabilities"].is<JsonObjectConst>())
                 data["user_resource_capabilities"].set(capabilityProjection["user_resource_capabilities"]);
-            if (capabilityProjection["virtual_sensors"].is<JsonArray>())
-                data["virtual_sensors"].set(capabilityProjection["virtual_sensors"]);
+            if (capabilityProjection["sensor_sources"].is<JsonArray>())
+                data["sensor_sources"].set(capabilityProjection["sensor_sources"]);
             if (capabilityProjection["remote_actuators"].is<JsonArray>())
                 data["remote_actuators"].set(capabilityProjection["remote_actuators"]);
 
@@ -629,7 +636,7 @@ namespace prakiva
             return output;
         }
 
-        String makeSetConfigurationResponse(const String &requestId, const JsonDocument &request)
+        String makeSetConfigurationResponse(const String &requestId, JsonDocument &request)
         {
             JsonVariantConst tokenValue = request["session_token"];
             if (!tokenValue.is<const char *>())
@@ -641,6 +648,13 @@ namespace prakiva
             if (!configuration.is<JsonObjectConst>())
                 return makeErrorResponse(requestId, "INVALID_REQUEST", "configuration must be a JSON object.");
 
+            // The request owns this tree. Upgrade its configuration in place: a deep
+            // JsonDocument::set() recursively copies the entire nested editor document
+            // and can exhaust the HTTP/loop task stack before an acknowledgement.
+            logApplyMemory("before migration");
+            String migrationError;
+            if(!migrateSensorSources(request["configuration"].as<JsonObject>(),migrationError) || !migrateUserComponents(request["configuration"].as<JsonObject>(),migrationError) || request.overflowed())
+                return makeErrorResponse(requestId,"SENSOR_SOURCE_MIGRATION_FAILED",migrationError.c_str());
             logApplyMemory("before validation");
             String validationMessage;
             String validationErrorCode;
@@ -659,16 +673,16 @@ namespace prakiva
                 return makeErrorResponse(requestId, errorCode.c_str(), errorMessage.c_str());
 
             logApplyMemory("after persistence");
-            // Validation ran before persistence; after the durable commit, activate
-            // the same values in the live virtual sensor instances.
+            // Validation ran before persistence; activate sensor sources/functions
+            // without scheduling a reboot or invalidating the owner session.
             if (!applyProductConfiguration(configuration.as<JsonObjectConst>(), validationMessage))
-                return makeErrorResponse(requestId, "VIRTUAL_SENSOR_APPLY_FAILED",
+                return makeErrorResponse(requestId, "SENSOR_SOURCE_APPLY_FAILED",
                                          validationMessage.c_str());
 
             logApplyMemory("after live application");
             // Reload active scheduler policies from the committed configuration.
             // Actuator commands are dispatched through the resolved drivers.
-            if (scheduler.ready() && !scheduler.reloadPolicies())
+            if (!pendingConfigurationReboot() && scheduler.ready() && !scheduler.reloadPolicies())
                 return makeErrorResponse(requestId, "SCHEDULER_RELOAD_FAILED",
                                          "Configuration was saved, but the scheduler could not reload its policy definitions.");
 
@@ -679,6 +693,7 @@ namespace prakiva
             response["status"] = "ok";
             JsonObject data = response["data"].to<JsonObject>();
             data["saved"] = true;
+            data["reboot_required"] = pendingConfigurationReboot();
             data["storage"] = "littlefs";
             data["path"] = "/configuration.json";
             data["configuration_timestamp"] = configurationTimestamp;
@@ -725,6 +740,7 @@ namespace prakiva
             JsonObject data = response["data"].to<JsonObject>();
             data["storage"] = "littlefs";
             data["configuration_exists"] = true;
+            data["reboot_required"] = pendingConfigurationReboot();
             data["configuration_timestamp"] = configurationTimestamp;
 
             String output;
@@ -1397,6 +1413,38 @@ namespace prakiva
             String output; serializeJson(response, output); return output;
         }
 
+        if (operation == "prepare_configuration") {
+            String authError;
+            if(!requireOwnerSession(requestId,request,authError))return authError;
+            if(!request["configuration"].is<JsonObjectConst>())return makeErrorResponse(requestId,"INVALID_REQUEST","configuration must be an object");
+            JsonObject candidate=request["configuration"].as<JsonObject>();
+            String error,code;
+            if(!migrateSensorSources(candidate,error) || !migrateUserComponents(candidate,error) || request.overflowed() ||
+               !validateProductConfiguration(candidate,error,&code))
+                return makeErrorResponse(requestId,code.isEmpty()?"INVALID_CONFIGURATION":code.c_str(),error.c_str());
+            JsonDocument response{prakiva::psramJsonAllocator()};
+            response["request_id"]=requestId;response["protocol_version"]=PROTOCOL_VERSION;response["status"]="ok";
+            response["data"].to<JsonObject>();
+            if(response.overflowed())return makeErrorResponse(requestId,"INTERNAL_ERROR","Configuration preparation allocation failed");
+            String output;
+            if(!output.reserve(measureJson(response)+measureJson(candidate)+32))
+                return makeErrorResponse(requestId,"INTERNAL_ERROR","Prepared configuration response allocation failed");
+            serializeJson(response,output);
+            output.remove(output.length()-2);
+            output+=",\"configuration\":";
+            serializeJson(candidate,output);
+            output+="}}";
+            return output;
+        }
+        if (operation == "get_functions") {
+            String authError;
+            if (!requireOwnerSession(requestId,request,authError)) return authError;
+            JsonDocument response{prakiva::psramJsonAllocator()};
+            response["request_id"]=requestId;response["protocol_version"]=PROTOCOL_VERSION;response["status"]="ok";
+            appendFunctionStatus(response["data"].to<JsonObject>());
+            if(response.overflowed()) return makeErrorResponse(requestId,"INTERNAL_ERROR","Function status allocation failed");
+            String output;serializeJson(response,output);return output;
+        }
         if (operation == "get_system_diagnostics") {
             String authError;
             if (!requireOwnerSession(requestId, request, authError)) return authError;

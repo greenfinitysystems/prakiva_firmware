@@ -11,7 +11,7 @@ namespace prakiva
 
     // Fixed capacities keep registry memory use predictable on embedded targets.
     constexpr size_t MAX_REGISTERED_COMPONENT_FACTORIES = 16;
-    constexpr size_t MAX_COMPONENT_INSTANCES = 24;
+    constexpr size_t MAX_COMPONENT_INSTANCES = 32;
 
     using ComponentFactory = IComponent *(*)();
 

@@ -9,3 +9,9 @@ Thumbs.db
 # Temporary files
 *.tmp
 *.log
+# Python test/tool bytecode
+__pycache__/
+*.py[cod]
+
+# Local scripting experiments (including their toolchains and build output)
+/experiments/

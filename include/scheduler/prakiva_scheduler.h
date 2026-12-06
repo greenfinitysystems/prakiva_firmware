@@ -34,7 +34,7 @@ private:
         bool hasEvaluationStatus = false;
         bool used = false;
         bool hasLastTarget = false;
-        uint32_t lastTarget = 0;
+        double lastTarget = 0;
     };
 
     static constexpr size_t MAX_ACTIVE_POLICIES = 64;
