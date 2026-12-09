@@ -1,6 +1,7 @@
 #pragma once
 #include <stdint.h>
 #include <stddef.h>
+#include "core/prakiva_network_profile.h"
 
 namespace prakiva {
 enum class LoopStage : uint8_t {
@@ -18,6 +19,7 @@ struct LoopIteration {
     uint64_t sample=0,startUs=0,durationUs=0;
     uint64_t stages[LOOP_STAGE_COUNT]={};
     size_t slowest=LOOP_STAGE_COUNT;
+    NetworkTiming network;
 };
 // Fixed RAM, no allocation/logging/flash writes in the timed path.
 class LoopProfile {
@@ -26,7 +28,8 @@ public:
     static constexpr uint64_t SLOW_THRESHOLD_US=100000;
     LoopIteration maximum,lastSlow;
     uint64_t slowCount=0;
-    void begin(uint64_t now) {start=boundary=now;for(auto &value:current)value=0;}
+    NetworkProfile network;
+    void begin(uint64_t now) {start=boundary=now;for(auto &value:current)value=0;network.reset();}
     void mark(LoopStage stage,uint64_t now) {
         const size_t index=static_cast<size_t>(stage);
         if(index<LOOP_STAGE_COUNT)current[index]+=now>=boundary?now-boundary:0;
@@ -38,6 +41,7 @@ public:
         if(!peak&&!slow)return;
         if(slow)++slowCount;
         LoopIteration record;record.sample=sample;record.startUs=start;record.durationUs=duration;
+        record.network=network.current;
         for(size_t i=0;i<LOOP_STAGE_COUNT;++i){record.stages[i]=current[i];if(current[i]&&(record.slowest==LOOP_STAGE_COUNT||current[i]>current[record.slowest]))record.slowest=i;}
         if(peak)maximum=record;
         if(slow)lastSlow=record;

@@ -14,6 +14,8 @@
 #include "core/prakiva_indicator.h"
 #include "core/prakiva_ota.h"
 #include "core/prakiva_config.h"
+#include "core/prakiva_system_diagnostics.h"
+#include <esp_timer.h>
 
 namespace prakiva
 {
@@ -35,6 +37,10 @@ namespace prakiva
 
         const IPAddress AP_IP(192, 168, 10, 1), AP_GATEWAY(192, 168, 10, 1), AP_SUBNET(255, 255, 255, 0);
         WebServer server(HTTP_PORT);
+        void timedSend(WebServer &http,int code,const char *contentType,const String &body) {
+            ScopedNetworkTiming timing(NetworkPhase::ResponseSend);
+            http.send(code,contentType,body);
+        }
 
         // Bound incoming JSON while it is streamed. Do not let WebServer allocate
         // an arbitrary Content-Length before the endpoint can reject it.
@@ -48,11 +54,12 @@ namespace prakiva
                 rejected=code;
                 if(code==429)http.sendHeader("Retry-After",String((retry+999)/1000));
                 JsonDocument error{psramJsonAllocator()};error["error"]=reason;
-                String json;serializeJson(error,json);http.setContentLength(json.length());http.send(code,"application/json",json);
+                String json;serializeJson(error,json);http.setContentLength(json.length());timedSend(http,code,"application/json",json);
             }
         public:
             bool canHandle(WebServer &http,HTTPMethod,const String &uri)override {
                 if(resourceManager.incomingDeclaration(uri.c_str()).isNull())return false;
+                identifyHttpHandler(HttpHandlerKind::IncomingEndpoint);
                 body="";rawBody=false;admitted=false;rejected=0;retry=0;
                 http.client().setTimeout(200);
                 const int code=resourceManager.admitIncoming(uri.c_str(),retry);
@@ -84,6 +91,7 @@ namespace prakiva
                 } else if(chunk.status==RAW_ABORTED)body="";
             }
             bool handle(WebServer &http,HTTPMethod method,const String &uri)override {
+                ScopedHttpHandlerTiming timing(HttpHandlerKind::IncomingEndpoint);
                 if(rejected)return true;
                 JsonObjectConst declaration=resourceManager.incomingDeclaration(uri.c_str());
                 const char *protocol=method==HTTP_POST?"http-post":method==HTTP_GET?"http-get":"unsupported";
@@ -102,7 +110,7 @@ namespace prakiva
                 JsonDocument response{psramJsonAllocator()};
                 const int code=resourceManager.receive(uri.c_str(),protocol,http.header("X-Endpoint-Key").c_str(),body,response,retry,admitted);
                 if(code==429)http.sendHeader("Retry-After",String((retry+999)/1000));
-                String json;serializeJson(response,json);http.send(code,"application/json",json);body="";return true;
+                String json;serializeJson(response,json);timedSend(http,code,"application/json",json);body="";return true;
             }
         };
 
@@ -192,14 +200,17 @@ namespace prakiva
         }
         void handleHealth()
         {
+            ScopedHttpHandlerTiming timing(HttpHandlerKind::Health);
             String body = "{\"status\":\"ok\",\"wifi_status\":\"" + statusText + "\"}";
-            server.send(200, "application/json", body);
+            timedSend(server,200, "application/json", body);
         }
         void handleProtocol()
         {
+            ScopedHttpHandlerTiming timing(HttpHandlerKind::Protocol);
+            recordApiOperation(nullptr);
             if (!server.hasArg("plain"))
             {
-                server.send(400, "application/json", "{\"status\":\"error\",\"error\":{\"code\":\"MISSING_BODY\",\"message\":\"A JSON request body is required.\"}}");
+                timedSend(server,400, "application/json", "{\"status\":\"error\",\"error\":{\"code\":\"MISSING_BODY\",\"message\":\"A JSON request body is required.\"}}");
                 return;
             }
 
@@ -207,10 +218,11 @@ namespace prakiva
 
             const bool largeRequest = requestBody.length() >= 8192;
             if (largeRequest) prakiva::logApplyMemory("HTTP body received");
-            String response = handleProtocolRequest(requestBody);
+            String response;
+            {ScopedNetworkTiming apiTiming(NetworkPhase::ApiProcessing);response=handleProtocolRequest(requestBody);}
             requestBody = String();
             if (largeRequest) prakiva::logApplyMemory("protocol returned");
-            server.send(200, "application/json", response);
+            timedSend(server,200, "application/json", response);
             if (largeRequest) prakiva::logApplyMemory("HTTP response sent");
         }
         // Bounded multipart chunks; commit only after the complete HTTP request.
@@ -241,6 +253,7 @@ namespace prakiva
             }
         }
         void handleOtaChunk() {
+            ScopedHttpHandlerTiming timing(HttpHandlerKind::OtaUpload);
             const String token = server.header("X-Session-Token");
             const String offsetText = server.header("X-OTA-Offset");
             bool valid = offsetText.length() > 0 && offsetText.length() <= 7;
@@ -254,7 +267,7 @@ namespace prakiva
             if (error) response["error"]["code"] = error;
             else appendOtaStatus(response["data"].to<JsonObject>());
             String body; serializeJson(response,body);
-            server.send(error ? 400 : 200,"application/json",body);
+            timedSend(server,error ? 400 : 200,"application/json",body);
         }
         void handleDiscovery()
         {
@@ -335,7 +348,7 @@ namespace prakiva
             startAp(savedSsid, savedPassword);
         server.on("/health", HTTP_GET, handleHealth);
         server.on("/api/v1", HTTP_POST, handleProtocol);
-        server.onNotFound([](){server.send(404,"application/json","{\"error\":\"NOT_FOUND\"}");});
+        server.onNotFound([](){ScopedHttpHandlerTiming timing(HttpHandlerKind::NotFound);timedSend(server,404,"application/json","{\"error\":\"NOT_FOUND\"}");});
         const char *otaHeaders[] = {"X-Session-Token", "X-OTA-Offset", "X-Endpoint-Key", "Content-Type", "Transfer-Encoding"};
         server.collectHeaders(otaHeaders, 5);
         server.on("/api/v1/ota/upload", HTTP_POST, handleOtaChunk, receiveOtaChunk);
@@ -354,6 +367,8 @@ namespace prakiva
     {
         if (!wifiApiReady)
             return;
+        const uint64_t maintenanceStart=esp_timer_get_time();
+        updateOwnerAuthentication();
         performPendingSwitch();
         if (configuredSta && !pendingSwitch)
         {
@@ -373,7 +388,11 @@ namespace prakiva
         }
         pollOta();
         otaComplete = otaAccept = false; otaLength=0;
+        recordNetworkPhase(NetworkPhase::Maintenance,esp_timer_get_time()-maintenanceStart);
+        beginHttpTiming();
         server.handleClient();
+        endHttpTiming();
+        ScopedNetworkTiming discoveryTiming(NetworkPhase::Discovery);
         handleDiscovery();
     }
     const char *wifiModeName() { return savedType.c_str(); }

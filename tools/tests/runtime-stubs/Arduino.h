@@ -38,6 +38,8 @@ inline tm *gmtime_r(const time_t *value,tm *target){const tm *result=std::gmtime
 struct HostSerial {template<class... Args>void printf(const char *format,Args... args){std::printf(format,args...);fflush(stdout);}void println(const char *text=""){puts(text);fflush(stdout);} void println(const String &text){println(text.c_str());} };
 extern HostSerial Serial;
 uint32_t millis();
+#ifndef PRAKIVA_HOST_REAL_RTOS
 using SemaphoreHandle_t=void*;constexpr uint32_t portMAX_DELAY=0xffffffffU;constexpr int pdTRUE=1;
 inline SemaphoreHandle_t xSemaphoreCreateMutex(){return reinterpret_cast<void*>(1);}
 inline int xSemaphoreTake(SemaphoreHandle_t,uint32_t){return pdTRUE;}inline void xSemaphoreGive(SemaphoreHandle_t){}
+#endif

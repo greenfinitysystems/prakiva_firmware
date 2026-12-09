@@ -47,3 +47,9 @@ device heap value. OTA temporarily needs its 16 KiB internal upload buffer again
 
 Shared product v3 additionally retains one canonical JSON document in PSRAM and borrows stable strings in the resolver, replacing both serialized product views and repeated metadata parses. Procedures allocate only declared slots, use PSRAM VMs/images and collect suspended threads on completion/cancellation. No extra task stacks are created.
 The completed v3/procedure build uses 72,900 bytes of static internal RAM (22.2% of 327,680), a further 4,576 bytes below the memory-pass baseline above. Flash usage is 2,271,514 bytes (34.7% of the application partition). Runtime heap and procedure peaks still require measurement on the controller.
+
+Routine asynchronous sign-in now adds one lazy 4096-byte **internal** worker stack,
+task control block, mutex and small bounded mailbox/HMAC context. The task remains
+allocated after first use; it is not part of the Lua/procedure task model above.
+Do not move this stack to PSRAM. There is one job/result, not one task per request.
+See `authentication.md`; compare heap and worker stack reserve on the controller.

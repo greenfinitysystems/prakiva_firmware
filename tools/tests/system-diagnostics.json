@@ -6,10 +6,11 @@
   "main_loop":{
     "samples":21751,"last_us":4988,"average_us":5525,"max_us":5709950,
     "slow_threshold_us":100000,"slow_samples":4,
-    "max_iteration":{"sample":1,"start_uptime_ms":4000,"duration_us":5709950,"slowest_stage":"wifi_api","slowest_stage_us":5700000,"stages_us":{"actuators":20,"procedures":20,"acquisition":8000,"history_record":20,"history_flush":20,"scheduler":10,"wifi_api":5700000,"network_monitor":0,"reboot":0,"indicator":0,"ota_health":0,"yield":1860,"diagnostics":0}},
+    "max_iteration":{"sample":1,"start_uptime_ms":4000,"duration_us":5709950,"slowest_stage":"wifi_api","slowest_stage_us":5700000,"stages_us":{"actuators":20,"procedures":20,"acquisition":8000,"history_record":20,"history_flush":20,"scheduler":10,"wifi_api":5700000,"network_monitor":0,"reboot":0,"indicator":0,"ota_health":0,"yield":1860,"diagnostics":0},"network":{"handler":"protocol","operation":"authenticate_owner","maintenance_us":0,"http_server_us":5699000,"api_processing_us":5650000,"response_send_us":40000,"discovery_us":1000,"password_hash_us":5600000,"password_hash_calls":1,"handler_us":5690000,"before_handler_us":1000,"after_handler_us":8000,"handler_entered":true}},
     "last_slow_iteration":{"sample":21730,"start_uptime_ms":125000,"duration_us":120000,"slowest_stage":"history_flush","slowest_stage_us":118000,"stages_us":{"history_flush":118000,"yield":2000}}
   },
   "loop_stack_min_free_bytes":3076,"resources":[],
+  "authentication_worker":{"created":true,"sample_available":true,"busy":false,"state":"IDLE","started":1,"completed":1,"failed":0,"cancelled":0,"last_duration_us":6400000,"max_duration_us":6400000,"max_batch_us":7300,"iterations":100000,"batch_rounds":128,"stack_bytes":4096,"core":0,"stack_min_free_bytes":2400},
   "storage":{
     "flash_bytes":16777216,
     "filesystem":{"label":"spiffs","format":"LittleFS","partition_bytes":3538944,"available":true,"total_bytes":3538944,"used_bytes":200000,"free_bytes":3338944},

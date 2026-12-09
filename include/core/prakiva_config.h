@@ -40,6 +40,10 @@ namespace prakiva
     };
 
     AuthenticationResult authenticateOwner(const String &userId, const String &password);
+    enum class AsyncAuthenticationResult:uint8_t {Pending,Success,NotReady,NotClaimed,InvalidCredentials,CryptoFailure,StorageFailure,Busy,Expired,NoMemory};
+    AsyncAuthenticationResult beginOwnerAuthentication(const String &userId,const String &password,String &ticket);
+    AsyncAuthenticationResult pollOwnerAuthentication(const String &ticket,String &ownerId);
+    void updateOwnerAuthentication();
 
     enum class PasswordChangeResult : uint8_t
     {

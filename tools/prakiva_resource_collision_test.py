@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """OUT resource collision test (bench simulator only). Requires requests."""
+from prakiva_auth_client import authenticate
 import argparse
 import getpass
 import uuid
@@ -35,7 +36,7 @@ def main():
     api('get_resources', expected_error='UNAUTHENTICATED')
     api('get_resource', expected_error='UNAUTHENTICATED', resource_id='bench_resource_in')
     print('PASS: owner authentication required')
-    token = api('authenticate_owner', user_id=a.user, password=getpass.getpass('Owner password: '))['session_token']
+    token = authenticate(api, user_id=a.user, password=getpass.getpass('Owner password: '))['session_token']
     import time
     name = 'bench_resource_out'
     api('invoke_resource', expected_error='RESOURCE_DIRECTION_INVALID', resource_id='bench_resource_in', value=1)

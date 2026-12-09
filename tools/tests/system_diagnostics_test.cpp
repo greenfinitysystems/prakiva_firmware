@@ -18,6 +18,7 @@ static esp_partition_t app[2]={{0x10000,0x640000,"app0"},{0x650000,0x640000,"app
 static int running=0,boot=1;static FakeIterator iterator;
 int64_t esp_timer_get_time(){return now;}
 namespace prakiva {DiagnosticResources resourceManager;bool isStorageReady(){return mounted;}OtaInterlockPhase otaInterlockPhase(){return transfer?OtaInterlockPhase::Transfer:OtaInterlockPhase::Normal;}}
+namespace prakiva {void appendAuthWorkerDiagnostics(JsonObject out){out["created"]=false;out["sample_available"]=true;}}
 int nvs_get_stats(const char *name,nvs_stats_t *out){assert(!strcmp(name,"nvs"));*out={100,400,274,500,5};return nvsReady?ESP_OK:-1;}
 const esp_partition_t *esp_partition_find_first(unsigned,unsigned,const char *label){if(!partitions)return nullptr;return !strcmp(label,"nvs")?&nvs:&files;}
 esp_partition_iterator_t esp_partition_find(unsigned,unsigned,const char*){if(!partitions)return nullptr;iterator.index=0;return &iterator;}
@@ -36,13 +37,28 @@ int main(){using namespace prakiva;
     assert(snapshot["storage"]["firmware_slots"][0]["running"]==true&&snapshot["storage"]["firmware_slots"][1]["boot"]==true&&snapshot["storage"]["firmware_slots"][1]["next_update"]==true);
     assert(snapshot["storage"]["firmware_slots"][0]["remaining_bytes"]==0x640000-imageLength);
     // First-loop stall is identified independently of setup time, and remains in the peak record.
-    beginLoopTiming(now);now+=2000;markLoopStage(LoopStage::Acquisition);recordControlDuration(2000);now+=5700000;markLoopStage(LoopStage::WifiApi);now+=2000;markLoopStage(LoopStage::Yield);recordLoopDuration(5704000);
+    beginLoopTiming(now);now+=2000;markLoopStage(LoopStage::Acquisition);recordControlDuration(2000);
+    beginHttpTiming();now+=1000;
+    {ScopedHttpHandlerTiming handler(HttpHandlerKind::Protocol);recordApiOperation("authenticate_owner");
+        {ScopedNetworkTiming api(NetworkPhase::ApiProcessing);{ScopedNetworkTiming hash(NetworkPhase::PasswordHash);now+=5600000;}now+=50000;}
+        {ScopedNetworkTiming send(NetworkPhase::ResponseSend);now+=40000;}
+    }
+    now+=8000;endHttpTiming();{ScopedNetworkTiming discovery(NetworkPhase::Discovery);now+=1000;}
+    markLoopStage(LoopStage::WifiApi);now+=2000;markLoopStage(LoopStage::Yield);recordLoopDuration(5704000);
     beginLoopTiming(now);now+=5000;markLoopStage(LoopStage::Yield);recordLoopDuration(5000);
     appendSystemDiagnostics(snapshot.to<JsonObject>());JsonObjectConst loop=snapshot["main_loop"];
     assert(loop["samples"]==2&&loop["last_us"]==5000&&loop["average_us"]==2854500&&loop["max_us"]==5704000);
     assert(loop["max_iteration"]["sample"]==1&&loop["max_iteration"]["start_uptime_ms"]==10000&&loop["max_iteration"]["slowest_stage"]=="wifi_api"&&loop["max_iteration"]["slowest_stage_us"]==5700000&&loop["slow_samples"]==1);
+    JsonObjectConst network=loop["max_iteration"]["network"];
+    assert(network["handler"]=="protocol"&&network["operation"]=="authenticate_owner"&&network["password_hash_us"]==5600000&&network["password_hash_calls"]==1);
+    assert(network["handler_entered"]==true);
+    assert(network["http_server_us"]==5699000&&network["before_handler_us"]==1000&&network["after_handler_us"]==8000&&network["handler_us"]==5690000&&network["api_processing_us"]==5650000&&network["response_send_us"]==40000&&network["discovery_us"]==1000);
     beginLoopTiming(now);now+=200000;markLoopStage(LoopStage::HistoryFlush);recordLoopDuration(200000);
     appendSystemDiagnostics(snapshot.to<JsonObject>());assert(snapshot["main_loop"]["max_iteration"]["sample"]==1&&snapshot["main_loop"]["last_slow_iteration"]["sample"]==3&&snapshot["main_loop"]["last_slow_iteration"]["slowest_stage"]=="history_flush"&&snapshot["main_loop"]["slow_samples"]==2);
+    assert(snapshot["main_loop"]["last_slow_iteration"]["network"]["password_hash_calls"]==0); // No attribution leaks into the next iteration.
+    assert(classifyApiOperation("credentials=private")==1&&classifyApiOperation(nullptr)==1);
+    for(size_t i=2;i<API_OPERATION_COUNT;++i)assert(classifyApiOperation(apiOperationName(i))==i);
+    NetworkProfile incomplete;incomplete.beginHttp(100);incomplete.endHttp(5000100);assert(incomplete.current.phases[static_cast<size_t>(NetworkPhase::HttpServer)]==5000000&&incomplete.current.handler==HttpHandlerKind::None&&incomplete.current.beforeHandlerUs==0);
     // Timing uses 64-bit monotonic microseconds, not the wrapping 32-bit micros counter.
     now=(uint64_t(1)<<33);beginLoopTiming(now);now+=6000000;markLoopStage(LoopStage::WifiApi);recordLoopDuration(6000000);appendSystemDiagnostics(snapshot.to<JsonObject>());assert(snapshot["main_loop"]["max_iteration"]["sample"]==4&&snapshot["main_loop"]["max_iteration"]["start_uptime_ms"]==(uint64_t(1)<<33)/1000);
     // Unavailable counters remain null and never underflow or masquerade as empty storage.

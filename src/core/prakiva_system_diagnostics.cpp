@@ -3,6 +3,7 @@
 #include "product/prakiva_resource_manager.h"
 #include "core/prakiva_storage.h"
 #include "core/prakiva_ota.h"
+#include "core/prakiva_auth_worker.h"
 #include <Arduino.h>
 #include <Esp.h>
 #include <LittleFS.h>
@@ -64,6 +65,12 @@ void appendIteration(JsonVariant target,const LoopIteration &iteration) {
     o["slowest_stage_us"]=iteration.slowest<LOOP_STAGE_COUNT?iteration.stages[iteration.slowest]:0;
     JsonObject stages=o["stages_us"].to<JsonObject>();
     for(size_t i=0;i<LOOP_STAGE_COUNT;++i)stages[loopStageName(i)]=iteration.stages[i];
+    const auto &trace=iteration.network;JsonObject network=o["network"].to<JsonObject>();
+    network["handler"]=httpHandlerName(trace.handler);network["operation"]=apiOperationName(trace.operation);
+    network["handler_entered"]=trace.handlerEntered;
+    for(size_t i=0;i<NETWORK_PHASE_COUNT;++i)network[networkPhaseName(i)]=trace.phases[i];
+    network["handler_us"]=trace.handlerUs;network["before_handler_us"]=trace.beforeHandlerUs;network["after_handler_us"]=trace.afterHandlerUs;
+    network["password_hash_calls"]=trace.passwordCalls;
 }
 bool samePartition(const esp_partition_t *a,const esp_partition_t *b) {return a&&b&&a->address==b->address;}
 void appendStorage(JsonObject o) {
@@ -112,6 +119,15 @@ void beginSystemDiagnostics() {
 void recordControlDuration(uint64_t us) { control.record(us); }
 void beginLoopTiming(uint64_t nowUs) {loopProfile.begin(nowUs);}
 void markLoopStage(LoopStage stage) {loopProfile.mark(stage,esp_timer_get_time());}
+void recordNetworkPhase(NetworkPhase phase,uint64_t us){loopProfile.network.add(phase,us);}
+void beginHttpTiming(){loopProfile.network.beginHttp(esp_timer_get_time());}
+void endHttpTiming(){loopProfile.network.endHttp(esp_timer_get_time());}
+void identifyHttpHandler(HttpHandlerKind kind){loopProfile.network.identify(kind);}
+void recordApiOperation(const char *operation){loopProfile.network.current.operation=classifyApiOperation(operation);}
+ScopedNetworkTiming::ScopedNetworkTiming(NetworkPhase value):phase(value),started(esp_timer_get_time()){}
+ScopedNetworkTiming::~ScopedNetworkTiming(){recordNetworkPhase(phase,esp_timer_get_time()-started);}
+ScopedHttpHandlerTiming::ScopedHttpHandlerTiming(HttpHandlerKind kind){loopProfile.network.beginHandler(kind,esp_timer_get_time());}
+ScopedHttpHandlerTiming::~ScopedHttpHandlerTiming(){loopProfile.network.endHandler(esp_timer_get_time());}
 void recordLoopDuration(uint64_t us) { loop.record(us);loopProfile.finish(us,loop.count); }
 void appendSystemDiagnostics(JsonObject o) {
     o["uptime_ms"] = uint64_t(esp_timer_get_time()) / 1000;
@@ -125,6 +141,7 @@ void appendSystemDiagnostics(JsonObject o) {
     appendIteration(loopInfo["max_iteration"].to<JsonVariant>(),loopProfile.maximum);
     appendIteration(loopInfo["last_slow_iteration"].to<JsonVariant>(),loopProfile.lastSlow);
     appendStorage(o["storage"].to<JsonObject>());
+    appendAuthWorkerDiagnostics(o["authentication_worker"].to<JsonObject>());
     if (loopTask) o["loop_stack_min_free_bytes"] = uxTaskGetStackHighWaterMark(loopTask);
     else o["loop_stack_min_free_bytes"] = nullptr;
     resourceManager.appendDiagnostics(o["resources"].to<JsonArray>());

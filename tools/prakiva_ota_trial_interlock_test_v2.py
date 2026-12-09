@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """PRAKIVA fw-116f trial interlock test. Requires requests."""
+from prakiva_auth_client import authenticate
 import argparse
 import getpass
 import hashlib
@@ -67,7 +68,7 @@ def main():
 
     try:
         password = getpass.getpass('Owner password: ')
-        token = api('authenticate_owner', user_id=a.user, password=password)['session_token']
+        token = authenticate(api, user_id=a.user, password=password)['session_token']
         before = api('get_ota_status')
         print(json.dumps(before, indent=2))
         if not before['staging_enabled'] or before['transfer_state'] != 'IDLE':
@@ -118,7 +119,7 @@ def main():
         while time.monotonic() < deadline:
             try:
                 if token is None:
-                    token = api('authenticate_owner', user_id=a.user, password=password)['session_token']
+                    token = authenticate(api, user_id=a.user, password=password)['session_token']
                     print('Reconnected and authenticated', flush=True)
                 status = api('get_ota_status')
                 print(f"Observed sequence={status['release_sequence']} image_state={status['running_image_state']} health={status['health_state']}", flush=True)

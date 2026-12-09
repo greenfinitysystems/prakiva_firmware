@@ -160,6 +160,8 @@ namespace prakiva
             operations["abort_ota"] = true;
             operations["factory_reset_controller"] = true;
             operations["change_owner_password"] = true;
+            operations["get_authentication_result"] = true;
+            data["authentication_contract_version"]=2;
             operations["invoke_actuator"] = true;
             data["endpoint_contract_version"] = ENDPOINT_CONTRACT_VERSION;
             data["channel_command_version"] = CHANNEL_COMMAND_VERSION;
@@ -764,49 +766,43 @@ namespace prakiva
             return makeErrorResponse(requestId, "INTERNAL_ERROR", "The claim operation failed.");
         }
 
-        String makeAuthenticateResponse(const String &requestId, const JsonDocument &request)
-        {
-            JsonVariantConst userIdValue = request["user_id"];
-            JsonVariantConst passwordValue = request["password"];
-            if (!userIdValue.is<const char *>() || !passwordValue.is<const char *>())
-                return makeErrorResponse(requestId, "INVALID_REQUEST", "The user_id and password fields must be strings.");
-
-            const AuthenticationResult result =
-                authenticateOwner(userIdValue.as<String>(), passwordValue.as<String>());
-
-            switch (result)
-            {
-            case AuthenticationResult::Success:
-            {
-                JsonDocument response{prakiva::psramJsonAllocator()};
-                response["request_id"] = requestId;
-                response["protocol_version"] = PROTOCOL_VERSION;
-                response["status"] = "ok";
-                const String sessionToken = createOwnerSession();
-                if (sessionToken.isEmpty())
-                    return makeErrorResponse(requestId, "SESSION_CREATION_FAILED", "The controller could not create an owner session.");
-
-                JsonObject data = response["data"].to<JsonObject>();
-                data["device_id"] = getDeviceId();
-                data["authenticated"] = true;
-                data["owner_user_id"] = userIdValue.as<String>();
-                data["session_token"] = sessionToken;
-                String output;
-                serializeJson(response, output);
-                return output;
+        String makeAuthenticationResult(const String &requestId,AsyncAuthenticationResult result,const String &ticket,const String &ownerId) {
+            if(result==AsyncAuthenticationResult::Pending||result==AsyncAuthenticationResult::Success) {
+                JsonDocument response{psramJsonAllocator()};response["request_id"]=requestId;response["protocol_version"]=PROTOCOL_VERSION;response["status"]="ok";
+                JsonObject data=response["data"].to<JsonObject>();data["device_id"]=getDeviceId();
+                if(result==AsyncAuthenticationResult::Pending){data["authentication_pending"]=true;data["authentication_id"]=ticket;data["poll_after_ms"]=250;}
+                else {
+                    const String token=createOwnerSession();
+                    if(token.isEmpty())return makeErrorResponse(requestId,"SESSION_CREATION_FAILED","The controller could not create an owner session");
+                    data["authenticated"]=true;data["owner_user_id"]=ownerId;data["session_token"]=token;
+                }
+                if(response.overflowed()){if(result==AsyncAuthenticationResult::Success)invalidateOwnerSession();return makeErrorResponse(requestId,"INTERNAL_ERROR","Authentication response allocation failed");}
+                String output;serializeJson(response,output);return output;
             }
-            case AuthenticationResult::NotReady:
-                return makeErrorResponse(requestId, "CONFIG_NOT_READY", "The configuration state is not initialized.");
-            case AuthenticationResult::NotClaimed:
-                return makeErrorResponse(requestId, "NOT_CLAIMED", "This controller has not been claimed.");
-            case AuthenticationResult::InvalidCredentials:
-                return makeErrorResponse(requestId, "INVALID_CREDENTIALS", "The owner user ID or password is incorrect.");
-            case AuthenticationResult::CryptoFailure:
-                return makeErrorResponse(requestId, "CRYPTO_FAILURE", "The controller could not verify the password securely.");
-            case AuthenticationResult::StorageFailure:
-                return makeErrorResponse(requestId, "STORAGE_FAILURE", "Stored owner credentials could not be read or verified.");
+            switch(result) {
+            case AsyncAuthenticationResult::NotReady:return makeErrorResponse(requestId,"CONFIG_NOT_READY","Configuration is not ready");
+            case AsyncAuthenticationResult::NotClaimed:return makeErrorResponse(requestId,"NOT_CLAIMED","This controller has not been claimed");
+            case AsyncAuthenticationResult::InvalidCredentials:return makeErrorResponse(requestId,"INVALID_CREDENTIALS","The owner user ID or password is incorrect");
+            case AsyncAuthenticationResult::CryptoFailure:return makeErrorResponse(requestId,"CRYPTO_FAILURE","The controller could not verify the password securely");
+            case AsyncAuthenticationResult::StorageFailure:return makeErrorResponse(requestId,"STORAGE_FAILURE","Stored owner credentials could not be read");
+            case AsyncAuthenticationResult::Busy:return makeErrorResponse(requestId,"AUTHENTICATION_BUSY","Another sign-in is pending; wait and try again");
+            case AsyncAuthenticationResult::Expired:return makeErrorResponse(requestId,"AUTHENTICATION_EXPIRED","The sign-in request expired or was invalidated; sign in again");
+            case AsyncAuthenticationResult::NoMemory:return makeErrorResponse(requestId,"AUTHENTICATION_NO_MEMORY","Insufficient memory for secure sign-in");
+            default:return makeErrorResponse(requestId,"INTERNAL_ERROR","Authentication failed");
             }
-            return makeErrorResponse(requestId, "INTERNAL_ERROR", "Owner authentication failed.");
+        }
+        String makeAuthenticateResponse(const String &requestId,const JsonDocument &request) {
+            JsonVariantConst user=request["user_id"],password=request["password"];
+            if(!user.is<const char*>()||!password.is<const char*>()||user.as<JsonString>().size()!=strlen(user.as<const char*>())||password.as<JsonString>().size()!=strlen(password.as<const char*>()))return makeErrorResponse(requestId,"INVALID_REQUEST","user_id and password must be strings without embedded NULs");
+            String ticket;const auto result=beginOwnerAuthentication(user.as<String>(),password.as<String>(),ticket);
+            return makeAuthenticationResult(requestId,result,ticket,String());
+        }
+        String makePollAuthenticationResponse(const String &requestId,const JsonDocument &request) {
+            JsonVariantConst value=request["authentication_id"];
+            if(!value.is<const char*>()||value.as<JsonString>().size()!=32)return makeErrorResponse(requestId,"INVALID_REQUEST","authentication_id must be 32 lowercase hexadecimal characters");
+            const char *id=value.as<const char*>();for(size_t i=0;i<32;++i)if(!((id[i]>='0'&&id[i]<='9')||(id[i]>='a'&&id[i]<='f')))return makeErrorResponse(requestId,"INVALID_REQUEST","Invalid authentication_id");
+            String owner;const String ticket=value.as<String>();const auto result=pollOwnerAuthentication(ticket,owner);
+            return makeAuthenticationResult(requestId,result,ticket,owner);
         }
 
         String makeChangeOwnerPasswordResponse(const String &requestId, const JsonDocument &request)
@@ -1126,6 +1122,7 @@ namespace prakiva
 
         const String requestId = requestIdValue.as<String>();
         const String operation = operationValue.as<String>();
+        recordApiOperation(operation.c_str());
         const String version = versionValue.as<String>();
 
         if (requestId.isEmpty() || requestId.length() > 64)
@@ -1580,6 +1577,8 @@ namespace prakiva
                 return makeErrorResponse(requestId, "CONFIG_NOT_READY", "The configuration state is not initialized.");
             return makeAuthenticateResponse(requestId, request);
         }
+
+        if(operation=="get_authentication_result")return makePollAuthenticationResponse(requestId,request);
 
         if (operation == "change_owner_password")
             return makeChangeOwnerPasswordResponse(requestId, request);

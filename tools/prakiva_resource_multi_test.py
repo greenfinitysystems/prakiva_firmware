@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Read-only resource discovery test. Requires requests."""
+from prakiva_auth_client import authenticate
 import argparse
 import getpass
 import uuid
@@ -33,7 +34,7 @@ def main():
     api('get_resources', expected_error='UNAUTHENTICATED')
     api('get_resource', expected_error='UNAUTHENTICATED', resource_id='bench_resource_in')
     print('PASS: owner authentication required')
-    token = api('authenticate_owner', user_id=a.user, password=getpass.getpass('Owner password: '))['session_token']
+    token = authenticate(api, user_id=a.user, password=getpass.getpass('Owner password: '))['session_token']
     caps = api('get_capabilities')
     assert caps['operations']['get_resources'] and caps['operations']['get_resource']
     data = api('get_resources')

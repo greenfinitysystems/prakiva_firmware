@@ -86,7 +86,8 @@ Stages: actuator servicing, procedures, acquisition/snapshot, history recording,
 flush, scheduler, Wi-Fi/API/discovery, network monitor, pending reboot, indicator, OTA
 health, loop yield and diagnostic logging. Their durations belong to the same recorded
 iteration. The slowest stage locates elapsed time, not necessarily uninterrupted CPU
-execution. It does not identify an individual API operation or prove a root cause.
+execution. The nested network breakdown additionally identifies selected API operations;
+neither measurement by itself proves a root cause.
 
 The profiler uses fixed RAM and the existing 64-bit monotonic ESP timer. It performs no
 per-loop allocation, flash write or new log emission. Records reset on reboot. Small
@@ -99,6 +100,13 @@ maximum. Iteration **1** confirms a first-loop delay; the start uptime distingui
 that from time spent in `setup()`.
 
 ## Verification
+
+`authentication_worker` separately reports lazy worker creation, nonblocking sample
+availability, job counts, elapsed/batch timing and internal stack reserve. See
+`authentication.md` for fields and ownership. Routine login derivation is outside
+the main loop; administrative claim/password-change/reset hashing still appears in
+the nested API hash timing. The app displays a separate Authentication worker section
+and supports absent/unavailable samples. Never add worker elapsed time to loop time.
 
 From firmware on Windows:
 
@@ -116,5 +124,5 @@ timer values beyond 32-bit microseconds. The app's `npm.cmd run validate` includ
 
 `tools/prakiva_system_diagnostics_test.py` remains a read-only, authenticated hardware
 endurance tool. Its CSV now includes filesystem free bytes, NVS available entries and
-the peak iteration/uptime/stage. It creates a new output file rather than overwriting
+the peak iteration/uptime/stage and separate authentication worker metrics. It creates a new output file rather than overwriting
 an earlier log. Hardware values and actual slow-loop causes require device verification.

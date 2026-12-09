@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """T06: Add three independent bench outgoing information-source resources, preserving existing configuration. Requires requests."""
+from prakiva_auth_client import authenticate
 import argparse
 import copy
 import getpass
@@ -35,7 +36,7 @@ def main():
             raise RuntimeError(str(obj))
         return obj['data']
 
-    token = api('authenticate_owner', user_id=a.user, password=getpass.getpass('Owner password: '))['session_token']
+    token = authenticate(api, user_id=a.user, password=getpass.getpass('Owner password: '))['session_token']
     original_record = api('get_configuration')
     expected_revision = original_record.get('configuration_revision', 0)
     original = original_record.get('configuration')

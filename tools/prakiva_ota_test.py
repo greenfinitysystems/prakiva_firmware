@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """PRAKIVA fw-115c staging-only test. Requires requests."""
+from prakiva_auth_client import authenticate
 import argparse
 import getpass
 import hashlib
@@ -40,7 +41,7 @@ def main():
         return checked(session.post(base, json=body, timeout=(5, 120)))
 
     try:
-        token = api('authenticate_owner', user_id=a.user, password=getpass.getpass('Owner password: '))['session_token']
+        token = authenticate(api, user_id=a.user, password=getpass.getpass('Owner password: '))['session_token']
         before = api('get_ota_status')
         print(json.dumps(before, indent=2))
         if not before['staging_enabled'] or before['transfer_state'] != 'IDLE':

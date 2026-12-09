@@ -1,3 +1,19 @@
+## Login performance correction (2026-12-09)
+
+Read firmware `docs/authentication.md` and `docs/performance-tuning.md`. Measured login
+spent 5695.845 of 5712.284 ms in PBKDF2. Routine owner sign-in now uses one lazy,
+core-0 priority-1 crypto task (4096-byte internal stack), 128-round yielding batches,
+and unchanged 100,000-round PBKDF2-HMAC-SHA256. Keep NVS, session issuance, credential
+epochs and all controller state on the owner loop. Never move the protocol dispatcher
+into the worker. Authentication contract v2 returns a temporary pending ID and polls
+`get_authentication_result`; update firmware, app and integration clients together.
+One admitted job, short result retention, cancellation and stale-result invalidation
+must remain bounded and fail closed. Do not log credentials, verifier bytes or tickets.
+Claim/reset/password-change hashes remain synchronous administrative operations.
+Network timings overlap; do not sum nested rows or call elapsed time CPU usage.
+Worker timings are separate from main-loop traces. Hardware acceptance after this
+correction is still required; the three wikis follow performance validation.
+
 ## Storage and loop diagnostics (2026-12-09)
 
 Read firmware `docs/system-diagnostics.md`. System diagnostics report LittleFS byte

@@ -1,5 +1,8 @@
 #include "core/prakiva_log.h"
 #include "core/prakiva_config.h"
+#include "core/prakiva_system_diagnostics.h"
+#include "core/prakiva_auth_worker.h"
+#include <esp_timer.h>
 
 #include <Preferences.h>
 #include <cstring>
@@ -30,7 +33,7 @@ namespace prakiva
 
         constexpr size_t SALT_BYTES = 16;
         constexpr size_t HASH_BYTES = 32;
-        constexpr uint32_t PBKDF2_ITERATIONS = 100000;
+        constexpr uint32_t PBKDF2_ITERATIONS = AUTH_PBKDF2_ITERATIONS;
 
         bool configReady = false;
         SetupState setupState = SetupState::Unclaimed;
@@ -39,6 +42,19 @@ namespace prakiva
         constexpr size_t SESSION_TOKEN_BYTES = 32;
         String activeSessionToken;
         bool activeSession = false;
+        uint64_t credentialEpoch=0;
+        struct PendingAuthentication {
+            String ticket,ownerId;uint8_t expected[AUTH_HASH_BYTES]={};
+            uint32_t workerId=0;uint64_t epoch=0,expiresAtMs=0;bool userMatches=false;
+        } pendingAuthentication;
+        uint64_t authenticationCooldownUntil=0;
+        uint64_t authenticationNow(){return uint64_t(esp_timer_get_time())/1000;}
+        void clearPendingAuthentication() {
+            discardAuthHash(pendingAuthentication.workerId);
+            clearAuthBytes(pendingAuthentication.expected,sizeof(pendingAuthentication.expected));
+            pendingAuthentication.ticket=String();pendingAuthentication.ownerId=String();pendingAuthentication.workerId=0;
+            pendingAuthentication.epoch=pendingAuthentication.expiresAtMs=0;pendingAuthentication.userMatches=false;
+        }
 
         bool constantTimeTokenEquals(const String &candidate, const String &expected)
         {
@@ -122,6 +138,7 @@ namespace prakiva
 
         bool derivePasswordHash(const String &password, const uint8_t *salt, uint8_t *hash)
         {
+            ScopedNetworkTiming timing(NetworkPhase::PasswordHash);
             const mbedtls_md_info_t *mdInfo = mbedtls_md_info_from_type(MBEDTLS_MD_SHA256);
             if (mdInfo == nullptr)
                 return false;
@@ -285,6 +302,7 @@ namespace prakiva
             return ClaimResult::StorageFailure;
 
         setupState = SetupState::Claimed;
+        ++credentialEpoch;clearPendingAuthentication();
         return ClaimResult::Success;
     }
 
@@ -323,6 +341,48 @@ namespace prakiva
             return AuthenticationResult::InvalidCredentials;
 
         return AuthenticationResult::Success;
+    }
+
+    void updateOwnerAuthentication() {
+        if(!pendingAuthentication.workerId)return;
+        uint64_t finished=0;const auto state=authHashState(pendingAuthentication.workerId,nullptr,&finished);
+        const uint64_t now=authenticationNow();
+        if(now>=pendingAuthentication.expiresAtMs||pendingAuthentication.epoch!=credentialEpoch||
+           ((state==AuthHashState::Complete||state==AuthHashState::Failed)&&finished&&now>=finished+10000))clearPendingAuthentication();
+    }
+    AsyncAuthenticationResult beginOwnerAuthentication(const String &userId,const String &password,String &ticket) {
+        ticket=String();updateOwnerAuthentication();
+        if(!configReady)return AsyncAuthenticationResult::NotReady;
+        if(setupState!=SetupState::Claimed)return AsyncAuthenticationResult::NotClaimed;
+        if(userId.length()<3||userId.length()>32||password.length()<8||password.length()>64)return AsyncAuthenticationResult::InvalidCredentials;
+        if(pendingAuthentication.workerId||authenticationNow()<authenticationCooldownUntil)return AsyncAuthenticationResult::Busy;
+        Preferences preferences;if(!preferences.begin(NVS_NAMESPACE,true))return AsyncAuthenticationResult::StorageFailure;
+        const String storedUser=preferences.getString(OWNER_ID_KEY,"");uint8_t salt[SALT_BYTES]={},expected[HASH_BYTES]={};
+        const bool read=readOwnerCredential(preferences,salt,expected);preferences.end();
+        if(storedUser.isEmpty()||storedUser.length()>32||!read){clearAuthBytes(salt,sizeof(salt));clearAuthBytes(expected,sizeof(expected));return AsyncAuthenticationResult::StorageFailure;}
+        uint8_t random[16];esp_fill_random(random,sizeof(random));String challenge=toHex(random,sizeof(random));clearAuthBytes(random,sizeof(random));
+        if(challenge.length()!=32){clearAuthBytes(salt,sizeof(salt));clearAuthBytes(expected,sizeof(expected));return AsyncAuthenticationResult::NoMemory;}
+        uint32_t id=0;const auto admission=submitAuthHash(reinterpret_cast<const uint8_t*>(password.c_str()),password.length(),salt,id);clearAuthBytes(salt,sizeof(salt));
+        if(admission!=AuthHashAdmission::Accepted){clearAuthBytes(expected,sizeof(expected));return admission==AuthHashAdmission::Busy?AsyncAuthenticationResult::Busy:AsyncAuthenticationResult::NoMemory;}
+        pendingAuthentication.ticket=challenge;pendingAuthentication.ownerId=storedUser;pendingAuthentication.workerId=id;
+        pendingAuthentication.epoch=credentialEpoch;pendingAuthentication.expiresAtMs=authenticationNow()+60000;pendingAuthentication.userMatches=userId==storedUser;
+        memcpy(pendingAuthentication.expected,expected,sizeof(expected));clearAuthBytes(expected,sizeof(expected));
+        ticket=challenge;authenticationCooldownUntil=authenticationNow()+1000;
+        if(pendingAuthentication.ticket.length()!=32||ticket.length()!=32||pendingAuthentication.ownerId.length()!=storedUser.length()){clearPendingAuthentication();return AsyncAuthenticationResult::NoMemory;}
+        return AsyncAuthenticationResult::Pending;
+    }
+    AsyncAuthenticationResult pollOwnerAuthentication(const String &ticket,String &ownerId) {
+        ownerId=String();updateOwnerAuthentication();
+        if(!pendingAuthentication.workerId||ticket.length()!=32||!constantTimeTokenEquals(ticket,pendingAuthentication.ticket))return AsyncAuthenticationResult::Expired;
+        uint8_t actual[HASH_BYTES]={};const auto state=authHashState(pendingAuthentication.workerId,actual);
+        if(state==AuthHashState::Pending){clearAuthBytes(actual,sizeof(actual));return AsyncAuthenticationResult::Pending;}
+        if(state!=AuthHashState::Complete){clearAuthBytes(actual,sizeof(actual));clearPendingAuthentication();return AsyncAuthenticationResult::CryptoFailure;}
+        uint8_t difference=0;for(size_t i=0;i<HASH_BYTES;++i)difference|=actual[i]^pendingAuthentication.expected[i];clearAuthBytes(actual,sizeof(actual));
+        const bool accepted=difference==0&&pendingAuthentication.userMatches&&pendingAuthentication.epoch==credentialEpoch&&setupState==SetupState::Claimed;
+        if(accepted)ownerId=pendingAuthentication.ownerId;
+        clearPendingAuthentication();
+        if(accepted&&ownerId.isEmpty())return AsyncAuthenticationResult::NoMemory;
+        return accepted?AsyncAuthenticationResult::Success:AsyncAuthenticationResult::InvalidCredentials;
     }
 
     PasswordChangeResult changeOwnerPassword(const String &sessionToken,
@@ -397,6 +457,7 @@ namespace prakiva
 
     void invalidateOwnerSession()
     {
+        ++credentialEpoch;clearPendingAuthentication();
         activeSessionToken = String();
         activeSession = false;
     }
@@ -450,6 +511,8 @@ namespace prakiva
         if (!preferences.begin(NVS_NAMESPACE, false))
             return ResetResult::StorageFailure;
 
+        // Even an uncertain removal must not let an earlier crypto result log in.
+        invalidateOwnerSession();
         // Remove ownership and reset-PIN verifier. Keep device identity
         // untouched: identity is stored independently of this configuration namespace.
         preferences.remove(OWNER_ID_KEY);
