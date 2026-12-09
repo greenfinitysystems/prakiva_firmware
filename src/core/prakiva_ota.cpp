@@ -261,7 +261,7 @@ namespace prakiva
         JsonDocument filter{psramJsonAllocator()};
         filter["specification"]["product_id"] = true;
         filter["specification"]["hardware_revision"] = true;
-        DeserializationError error = deserializeJson(spec, PRAKIVA_AQUARIUM_PRODUCT_SPEC,
+        DeserializationError error = deserializeJson(spec, PRAKIVA_PRODUCT_SPEC,
             DeserializationOption::Filter(filter));
         if (!error) {
             data["product_id"] = spec["specification"]["product_id"].as<String>();

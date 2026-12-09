@@ -11,7 +11,7 @@ BUILD = ROOT / '.pio/host-control'
 def main():
     BUILD.mkdir(parents=True, exist_ok=True)
     compiler = host_compiler()
-    common = [str(compiler), 'c++', '-O2', '-DARDUINOJSON_ENABLE_ARDUINO_STRING=1', '-I'+str(ROOT/'tools/tests/runtime-stubs'), '-I'+str(ROOT/'include'), '-I'+str(SOURCE), '-I'+str(ROOT/'.pio/libdeps/esp32-s3-devkitc-1/ArduinoJson/src')]
+    common = [str(compiler), 'c++', '-O2', '-DARDUINOJSON_ENABLE_ARDUINO_STRING=1', '-I'+str(ROOT/'tools/tests/runtime-stubs'), '-I'+str(ROOT/'include'),'-I'+str(ROOT/'product'), '-I'+str(SOURCE), '-I'+str(ROOT/'.pio/libdeps/esp32-s3-devkitc-1/ArduinoJson/src')]
     files = [
         'src/core/prakiva_data_acquisition.cpp', 'src/scripting/prakiva_functions.cpp',
         'src/scripting/prakiva_lua_engine.cpp', 'src/scripting/prakiva_procedures.cpp', 'src/components/core/prakiva_component_registry.cpp',
@@ -34,10 +34,10 @@ def main():
     subprocess.run([str(compiler),'c++',*map(str,objects),'-o',str(executable)],check=True)
     subprocess.run([str(executable)],check=True,cwd=ROOT,timeout=30)
     sensor=BUILD/'sensor-service.exe'
-    subprocess.run([*common,'-I'+str(ROOT/'tools/tests/sensor-stubs'),str(ROOT/'src/components/drivers/prakiva_ds18b20_sensor_driver.cpp'),str(ROOT/'tools/tests/sensor_service_test.cpp'),'-o',str(sensor)],check=True)
+    subprocess.run([*common,'-I'+str(ROOT/'tools/tests/sensor-stubs'),str(ROOT/'product/drivers/prakiva_ds18b20_sensor_driver.cpp'),str(ROOT/'tools/tests/sensor_service_test.cpp'),'-o',str(sensor)],check=True)
     subprocess.run([str(sensor)],check=True,timeout=20)
     dht=BUILD/'dht-failures.exe'
-    subprocess.run([*common,'-include',str(ROOT/'tools/tests/sensor-stubs/dht_test_io.h'),str(ROOT/'src/components/drivers/prakiva_dht11_sensor_driver.cpp'),str(ROOT/'tools/tests/dht_failure_test.cpp'),'-o',str(dht)],check=True)
+    subprocess.run([*common,'-include',str(ROOT/'tools/tests/sensor-stubs/dht_test_io.h'),str(ROOT/'product/drivers/prakiva_dht11_sensor_driver.cpp'),str(ROOT/'tools/tests/dht_failure_test.cpp'),'-o',str(dht)],check=True)
     subprocess.run([str(dht)],check=True,timeout=20)
 
 if __name__=='__main__': main()

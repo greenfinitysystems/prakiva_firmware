@@ -1,4 +1,5 @@
-#include "components/drivers/prakiva_dummy_sensor_driver.h"
+#include "components/core/prakiva_component_configuration.h"
+#include "drivers/prakiva_dummy_sensor_driver.h"
 #include "core/prakiva_time.h"
 #include <cmath>
 #include <esp_system.h>
@@ -27,4 +28,14 @@ namespace prakiva
         reading.status = MeasurementStatus::Ok;
         return true;
     }
+}
+
+namespace prakiva {
+bool DummySensorDriver::configure(const ComponentConfiguration &setup) {
+    if(String(setup.definition["component_type"]|"")!="sensor")return false;
+    JsonObjectConst simulation=setup.definition["simulation"];
+    setMeasurementUnit(String(setup.definition["unit"]|"n/a"));
+    configureSimulation(simulation["value"]|0.0,simulation["min"]|0.0,simulation["max"]|1.0,(simulation["random"]|0)==1);
+    return true;
+}
 }

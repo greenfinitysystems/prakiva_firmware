@@ -1,5 +1,5 @@
 #include "core/prakiva_log.h"
-#include "components/drivers/prakiva_dummy_actuator_driver.h"
+#include "drivers/prakiva_dummy_actuator_driver.h"
 #include <Arduino.h>
 #include <cmath>
 #include <cstdlib>

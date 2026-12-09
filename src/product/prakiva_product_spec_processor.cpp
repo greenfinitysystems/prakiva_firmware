@@ -1,4 +1,5 @@
 #include "core/prakiva_psram_allocator.h"
+#include "core/prakiva_log.h"
 #include <ArduinoJson.h>
 #include <cmath>
 
@@ -207,8 +208,11 @@ ProductSpecResult processProductSpecification(
     {
         const char *id = component["id"] | "";
         const char *driver = component["driver"] | "";
-        if (!registry.create(id, driver))
+        if (!registry.create(id, driver)) {
+            PRAKIVA_LOGE("PRODUCT", "Cannot create component=%s driver=%s registry_error=%u; check product/registration.cpp",
+                id,driver,static_cast<unsigned>(registry.lastError()));
             return fail(ProductSpecError::ComponentCreationFailed, productId, result.componentsCreated);
+        }
         ++result.componentsCreated;
     }
 

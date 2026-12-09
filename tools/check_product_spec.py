@@ -1,4 +1,4 @@
-"""Check authoring-schema expansion, compatibility parity and invalid declarations."""
+"""Validate the active product and fixed platform schema regression cases."""
 from copy import deepcopy
 from pathlib import Path
 import json
@@ -12,7 +12,9 @@ from product_spec import expand_product
 
 
 def main():
-    path = ROOT / 'product_specs/aquarium_controller.json'
+    # The active developer product is validated without aquarium-specific counts.
+    expand_product(ROOT/'product/product.json')
+    path = ROOT / 'tools/tests/fixtures/aquarium-product.json'
     source = json.loads(path.read_text(encoding='utf-8'))
     expanded = expand_product(path)
     cli = subprocess.check_output([sys.executable, str(ROOT/'scripts/product_spec.py'), str(path)], text=True)

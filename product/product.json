@@ -359,7 +359,7 @@
     },
     {
       "id": "co2",
-      "name": "CO\u00e2\u201a\u201a Solenoid",
+      "name": "CO2 Solenoid",
       "kind": "actuator",
       "channels": [
         {
@@ -433,7 +433,7 @@
       "channels": [
         {
           "id": "value",
-          "unit": "\u00c2\u00b0C",
+          "unit": "deg C",
           "min": 0,
           "max": 50,
           "profile": "sensor",
@@ -467,7 +467,7 @@
       "channels": [
         {
           "id": "value",
-          "unit": "\u00c2\u00b0C",
+          "unit": "deg C",
           "min": -10,
           "max": 60,
           "profile": "sensor",

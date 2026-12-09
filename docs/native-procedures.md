@@ -22,7 +22,7 @@ Hardware watchdogs remain enabled. This backend is not a C++ sandbox.
 
 ## Register the implementation
 
-Product-specific code lives in `src/product/prakiva_product_procedures.cpp`.
+Product-specific code lives in `product/procedures/operation_test.cpp`; see `product/START_HERE.md` for registration and compiled source boundaries.
 `registerProductProcedures()` runs during platform registration. The shipped
 `timed_operation` entry migrates the old developer proof of concept: wait ten seconds,
 then finish. Every registration must have static lifetime.

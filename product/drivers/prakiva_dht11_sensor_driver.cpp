@@ -1,6 +1,7 @@
+#include "components/core/prakiva_component_configuration.h"
 #include "core/prakiva_log.h"
-#include "components/drivers/prakiva_dht11_sensor_driver.h"
-#include "components/drivers/prakiva_dht11_reader.h"
+#include "drivers/prakiva_dht11_sensor_driver.h"
+#include "drivers/prakiva_dht11_reader.h"
 #include "core/prakiva_time.h"
 #include <Arduino.h>
 #include <esp_timer.h>
@@ -96,7 +97,7 @@ bool Dht11SensorDriver::get(SensorValue &reading) {
     if (_status != ComponentStatus::Ready || activePin != _gpio) return false;
     acquireIfDue();
     reading = SensorValue{};
-    reading.unit = _humidity ? "%" : "°C";
+    reading.unit = _humidity ? "%" : "deg C";
     uint32_t epoch = 0;
     reading.timestamp = getCurrentUnixTime(epoch) ? epoch : 0;
     reading.valid = valid;
@@ -106,5 +107,20 @@ bool Dht11SensorDriver::get(SensorValue &reading) {
         reading.value.valueType = ValueType::Float32;
     }
     return true;
+}
+}
+
+namespace prakiva {
+bool Dht11SensorDriver::configure(const ComponentConfiguration &setup) {
+    int pin=-1;
+    // One physical acquisition cache serves both logical channels. Never share
+    // its wire with another protocol or configure the channels on different pins.
+    const String own=setup.definition["resources"]["data"]|"";
+    for(JsonObjectConst peer:setup.components) {
+        const String driver=peer["driver"]|"",data=peer["resources"]["data"]|"";
+        const bool dht=driver=="Dht11TemperatureDriver"||driver=="Dht11HumidityDriver";
+        if((dht&&data!=own)||(!dht&&!own.isEmpty()&&data==own))return false;
+    }
+    return String(setup.definition["component_type"]|"")=="sensor"&&setup.gpio("data","input",pin)&&configurePin(pin);
 }
 }

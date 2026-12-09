@@ -166,11 +166,11 @@ bool composeUserComponentsDocument(JsonObjectConst config,JsonDocument &product,
 }
 #if !defined(PRAKIVA_HOST_TEST)
 bool prepareUserComponentSpecification(JsonObjectConst configuration,JsonDocument &product,String &error) {
-    if(deserializeJson(product,PRAKIVA_AQUARIUM_PRODUCT_SPEC)){error="Cannot read product specification";return false;}
+    if(deserializeJson(product,PRAKIVA_PRODUCT_SPEC)){error="Cannot read product specification";return false;}
     std::string message;bool ok=composeUserComponentsDocument(configuration,product,message);error=message.c_str();return ok;
 }
 bool migrateUserComponents(JsonObject configuration,String &error) {
-    JsonDocument product{psramJsonAllocator()};if(deserializeJson(product,PRAKIVA_AQUARIUM_PRODUCT_SPEC)){error="Cannot read migration metadata";return false;}
+    JsonDocument product{psramJsonAllocator()};if(deserializeJson(product,PRAKIVA_PRODUCT_SPEC)){error="Cannot read migration metadata";return false;}
     std::string message;bool ok=migrateUserComponentsDocument(configuration,product.as<JsonObjectConst>(),message);error=message.c_str();return ok&&!product.overflowed();
 }
 #endif

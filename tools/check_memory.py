@@ -14,7 +14,7 @@ def main():
                'src/core/prakiva_curve_engine.cpp', 'src/components/core/prakiva_component_registry.cpp',
                'tools/tests/memory_services_test.cpp']
     subprocess.run([str(host_compiler()), 'c++', '-O2', '-DARDUINOJSON_ENABLE_ARDUINO_STRING=1',
-                    '-I'+str(ROOT/'tools/tests/runtime-stubs'), '-I'+str(ROOT/'include'),
+                    '-I'+str(ROOT/'tools/tests/runtime-stubs'), '-I'+str(ROOT/'include'),'-I'+str(ROOT/'product'),
                     '-I'+str(ROOT/'.pio/libdeps/esp32-s3-devkitc-1/ArduinoJson/src'),
                     *[str(ROOT/source) for source in sources], '-o', str(executable)], check=True)
     subprocess.run([str(executable)], check=True, timeout=20)

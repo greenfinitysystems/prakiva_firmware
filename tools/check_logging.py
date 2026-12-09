@@ -11,7 +11,7 @@ def main():
     parser.add_argument('--images',action='store_true',help='Also verify completed normal/developer firmware images')
     args=parser.parse_args()
     build=ROOT/'.pio/host-logging';build.mkdir(parents=True,exist_ok=True)
-    base=[str(host_compiler()),'c++','-O2','-Werror=format','-I'+str(ROOT/'tools/tests/logging-stubs'),'-I'+str(ROOT/'include'),str(ROOT/'tools/tests/logging_test.cpp')]
+    base=[str(host_compiler()),'c++','-O2','-Werror=format','-I'+str(ROOT/'tools/tests/logging-stubs'),'-I'+str(ROOT/'include'),'-I'+str(ROOT/'product'),str(ROOT/'tools/tests/logging_test.cpp')]
     for name,flags,level in [(str(level),['-DPRAKIVA_LOG_LEVEL='+str(level)],level) for level in range(5)]+[('developer',['-DPRAKIVA_DEVELOPER_BUILD=1'],4),('normal',[],3)]:
         subprocess.run([*base,*flags,'-c','-o',str(build/(name+'.obj'))],check=True)
         expanded=subprocess.run([*base,*flags,'-E','-P'],capture_output=True,text=True,check=True).stdout
@@ -21,7 +21,7 @@ def main():
         (build/(name+'.preprocessed.txt')).write_text(body)
     invalid=subprocess.run([*base,'-DPRAKIVA_LOG_LEVEL=5','-c','-o',str(build/'invalid.obj')],capture_output=True,text=True)
     assert invalid.returncode and 'PRAKIVA_LOG_LEVEL must be' in invalid.stderr
-    for folder in ['src','include']:
+    for folder in ['src','include','product','examples']:
         for file in (ROOT/folder).rglob('*'):
             if file.suffix not in ('.cpp','.h') or file.name=='prakiva_log.h':continue
             source=file.read_text(encoding='utf-8-sig')

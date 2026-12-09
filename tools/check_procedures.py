@@ -7,7 +7,7 @@ ROOT=Path(__file__).resolve().parent.parent
 def main():
     build=ROOT/'.pio/host-procedures';build.mkdir(parents=True,exist_ok=True)
     executable=build/'procedures.exe'
-    sources=['src/scripting/prakiva_procedures.cpp','src/scripting/prakiva_lua_engine.cpp','src/product/prakiva_actuator_dispatcher.cpp','src/product/prakiva_product_procedures.cpp','tools/tests/procedure_runtime_test.cpp']
-    subprocess.run([str(host_compiler()),'c++','-O2','-DARDUINOJSON_ENABLE_ARDUINO_STRING=1','-I'+str(ROOT/'tools/tests/runtime-stubs'),'-I'+str(ROOT/'include'),'-I'+str(SOURCE),'-I'+str(ROOT/'.pio/libdeps/esp32-s3-devkitc-1/ArduinoJson/src'),*[str(ROOT/s) for s in sources],*[str(ROOT/'.pio/host-functions'/(n+'.o')) for n in CORE],'-o',str(executable)],check=True)
+    sources=['src/scripting/prakiva_procedures.cpp','src/scripting/prakiva_lua_engine.cpp','src/product/prakiva_actuator_dispatcher.cpp','product/procedures/operation_test.cpp','tools/tests/procedure_runtime_test.cpp']
+    subprocess.run([str(host_compiler()),'c++','-O2','-DARDUINOJSON_ENABLE_ARDUINO_STRING=1','-I'+str(ROOT/'tools/tests/runtime-stubs'),'-I'+str(ROOT/'include'),'-I'+str(ROOT/'product'),'-I'+str(SOURCE),'-I'+str(ROOT/'.pio/libdeps/esp32-s3-devkitc-1/ArduinoJson/src'),*[str(ROOT/s) for s in sources],*[str(ROOT/'.pio/host-functions'/(n+'.o')) for n in CORE],'-o',str(executable)],check=True)
     subprocess.run([str(executable)],check=True,timeout=20)
 if __name__=='__main__':main()

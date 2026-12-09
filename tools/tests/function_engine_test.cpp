@@ -108,7 +108,7 @@ int main() {
         assert(deserializeJson(defaults,bytes)==DeserializationError::TooDeep);
         assert(!parseConfigurationJson(boot,bytes));
         assert(boot["functions"]["sample"]["returns"]["value"]=="float");
-        std::ifstream input(".pio/product-spec.expanded.json");std::stringstream source;source<<input.rdbuf();assert(!deserializeJson(product,source.str()));
+        std::ifstream input(".pio/test-product-spec.expanded.json");std::stringstream source;source<<input.rdbuf();assert(!deserializeJson(product,source.str()));
         std::string error;assert(migrateUserComponentsDocument(boot.as<JsonObject>(),product.as<JsonObjectConst>(),error));
         assert(composeUserComponentsDocument(boot.as<JsonObjectConst>(),product,error));
         for(int i=0;i<20;++i)nested=nested["profile"].to<JsonObject>();
@@ -138,7 +138,7 @@ int main() {
     {std::string row;assert(remapHistoryRow("timestamp,a,b","timestamp,b,c,a","100,1,2",row));assert(row=="100,2,,1");assert(!remapHistoryRow("timestamp,a,b","timestamp,a","100,1",row));assert(remapHistoryRow("timestamp,a,b","timestamp,b","100,,2",row));assert(row=="100,2");}
 
     {
-        std::ifstream input(".pio/product-spec.expanded.json");std::stringstream bytes;bytes<<input.rdbuf();
+        std::ifstream input(".pio/test-product-spec.expanded.json");std::stringstream bytes;bytes<<input.rdbuf();
         JsonDocument product;assert(!deserializeJson(product,bytes.str()));
         for(bool random:{false,true}) {
             JsonDocument config;config["unrelated"]=42;

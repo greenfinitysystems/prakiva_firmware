@@ -3,7 +3,8 @@
 #endif
 #include <cassert>
 #include <vector>
-#include "components/drivers/prakiva_dht11_sensor_driver.h"
+#include "drivers/prakiva_dht11_sensor_driver.h"
+#include "components/core/prakiva_component_configuration.h"
 HostSerial Serial;
 struct Segment{uint32_t end;int level;};
 static std::vector<Segment> waveform;
@@ -28,7 +29,13 @@ void frame(uint8_t checksum=79,unsigned low=50,unsigned zero=28,unsigned one=70)
  add(50,LOW);add(10000,HIGH);
 }
 int main(){using namespace prakiva;
- Dht11SensorDriver temperature(false),humidity(true);assert(temperature.configurePin(15)&&humidity.configurePin(15));assert(temperature.begin()&&humidity.begin());
+ JsonDocument config;auto resources=config["resources"].to<JsonArray>();auto wire=resources.add<JsonObject>();wire["id"]="wire";wire["type"]="gpio";wire["direction"]="input";wire["gpio"]=15;
+ auto declarations=config["components"].to<JsonArray>();auto tdef=declarations.add<JsonObject>();tdef["driver"]="Dht11TemperatureDriver";tdef["component_type"]="sensor";tdef["resources"]["data"]="wire";
+ auto hdef=declarations.add<JsonObject>();hdef.set(tdef);hdef["driver"]="Dht11HumidityDriver";
+ Dht11SensorDriver temperature(false),humidity(true);
+ hdef["resources"]["data"]="other_wire";assert(!temperature.configure({tdef,resources,declarations}));
+ hdef["resources"]["data"]="wire";hdef["driver"]="Ds18b20SensorDriver";assert(!temperature.configure({tdef,resources,declarations}));
+ hdef["driver"]="Dht11HumidityDriver";assert(temperature.configure({tdef,resources,declarations})&&humidity.configure({hdef,resources,declarations}));assert(temperature.begin()&&humidity.begin());
  SensorValue t,h;frame();assert(temperature.get(t)&&t.valid&&t.value.numericValue.toDouble()==24);
  assert(humidity.get(h)&&h.valid&&h.value.numericValue.toDouble()==55&&starts==1&&!masked);
  auto attempt=[&](bool expected){nowUs+=2300000;const auto before=starts;assert(temperature.get(t)&&t.valid==expected&&!masked);assert(humidity.get(h)&&h.valid==expected&&starts==before+1&&!masked);};

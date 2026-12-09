@@ -56,7 +56,7 @@ bool migrateSensorSourcesDocument(JsonObject configuration,JsonArrayConst compon
 bool migrateSensorSources(JsonObject configuration,String &error) {
     if(configuration["virtual_sensors"].isUnbound())return true;
     JsonDocument product{psramJsonAllocator()};
-    if(deserializeJson(product,PRAKIVA_AQUARIUM_PRODUCT_SPEC)){error="Cannot read source defaults";return false;}
+    if(deserializeJson(product,PRAKIVA_PRODUCT_SPEC)){error="Cannot read source defaults";return false;}
     std::string message;
     bool ok=migrateSensorSourcesDocument(configuration,product["components"].as<JsonArrayConst>(),message);
     error=message.c_str();return ok && !product.overflowed();

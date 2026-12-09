@@ -54,7 +54,7 @@ bool migrateChannelCommands(JsonObject config,JsonObjectConst product,std::strin
 #if !defined(PRAKIVA_HOST_TEST)
 bool migrateChannels(JsonObject configuration,String &error) {
     JsonDocument product{psramJsonAllocator()};
-    if(deserializeJson(product,PRAKIVA_AQUARIUM_PRODUCT_SPEC)){error="Cannot load channel metadata";return false;}
+    if(deserializeJson(product,PRAKIVA_PRODUCT_SPEC)){error="Cannot load channel metadata";return false;}
     std::string message;bool ok=migrateChannelCommands(configuration,product.as<JsonObjectConst>(),message);error=message.c_str();return ok;
 }
 #endif

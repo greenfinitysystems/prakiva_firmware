@@ -13,7 +13,7 @@ CORE = "lapi lauxlib lcode lctype ldebug ldo ldump lfunc lgc llex lmem lobject l
 
 def main():
     BUILD.mkdir(parents=True, exist_ok=True)
-    subprocess.run([sys.executable, str(ROOT / "scripts/product_spec.py"), str(ROOT / "product_specs/aquarium_controller.json"), "--output", str(ROOT / ".pio/product-spec.expanded.json")], check=True)
+    subprocess.run([sys.executable, str(ROOT / "scripts/product_spec.py"), str(ROOT / "tools/tests/fixtures/aquarium-product.json"), "--output", str(ROOT / ".pio/test-product-spec.expanded.json")], check=True)
     zig = host_compiler()
     if not SOURCE.exists():
         raise RuntimeError("Run the production PlatformIO build once to prepare pinned Lua sources")

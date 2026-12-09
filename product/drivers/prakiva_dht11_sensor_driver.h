@@ -7,6 +7,7 @@ class Dht11SensorDriver final : public ISensorDriver {
 public:
     explicit Dht11SensorDriver(bool humidity) : _humidity(humidity) {}
     bool configurePin(int gpio);
+    bool configure(const ComponentConfiguration &setup) override;
     bool begin() override;
     ComponentStatus status() const override { return _status; }
     bool get(SensorValue &reading) override;

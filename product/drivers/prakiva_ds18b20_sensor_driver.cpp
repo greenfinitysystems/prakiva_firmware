@@ -1,5 +1,6 @@
+#include "components/core/prakiva_component_configuration.h"
 #include "core/prakiva_log.h"
-#include "components/drivers/prakiva_ds18b20_sensor_driver.h"
+#include "drivers/prakiva_ds18b20_sensor_driver.h"
 #include "core/prakiva_time.h"
 #include <Arduino.h>
 #include <cmath>
@@ -73,7 +74,7 @@ bool Ds18b20SensorDriver::get(SensorValue &reading) {
     if (_status != ComponentStatus::Ready || !_bus) return false;
     update();
     reading = SensorValue{};
-    reading.unit = "°C";
+    reading.unit = "deg C";
     uint32_t epoch = 0;
     reading.timestamp = getCurrentUnixTime(epoch) ? epoch : 0;
     reading.valid = _valid;
@@ -83,5 +84,12 @@ bool Ds18b20SensorDriver::get(SensorValue &reading) {
         reading.value.valueType = ValueType::Float32;
     }
     return true;
+}
+}
+
+namespace prakiva {
+bool Ds18b20SensorDriver::configure(const ComponentConfiguration &setup) {
+    int pin=-1;
+    return String(setup.definition["component_type"]|"")=="sensor"&&setup.gpio("data","input",pin)&&configurePin(pin);
 }
 }

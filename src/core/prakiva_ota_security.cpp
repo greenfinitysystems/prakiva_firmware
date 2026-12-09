@@ -38,7 +38,7 @@ const char *verifyOtaManifest(const String &manifest, const String &sig, size_t 
     if (!doc["manifest_version"].is<uint32_t>() || doc["manifest_version"].as<uint32_t>()!=1 || !doc["release_sequence"].is<uint32_t>() || !doc["size_bytes"].is<uint32_t>() || !doc["sha256"].is<const char*>() || !doc["firmware_version"].is<const char*>() || !doc["firmware_build"].is<const char*>()) return "OTA_INVALID_MANIFEST";
     filter["specification"]["product_id"]=true;
     filter["specification"]["hardware_revision"]=true;
-    if (deserializeJson(spec, PRAKIVA_AQUARIUM_PRODUCT_SPEC, DeserializationOption::Filter(filter))) return "OTA_PRODUCT_SPEC_FAILURE";
+    if (deserializeJson(spec, PRAKIVA_PRODUCT_SPEC, DeserializationOption::Filter(filter))) return "OTA_PRODUCT_SPEC_FAILURE";
     for (const char *field : {"product_id", "hardware_revision"}) {
         if (!doc[field].is<const char*>() || !spec["specification"][field].is<const char*>() || doc[field].as<String>() != spec["specification"][field].as<String>()) return "OTA_INCOMPATIBLE_PRODUCT";
     }

@@ -115,7 +115,7 @@ int main(){using namespace prakiva;
  config["user_resources"]["signal"]["direction"]="out";nativeDefinition["endpoint_actions"].add("signal");nativeMode=3;install();const auto submitted=resourceManager.submissions;assert(!startProcedure("native",invocation));updateProcedures();updateProcedures();assert(!proceduresBusy()&&resourceManager.submissions==submitted+1);nativeMode=0;
  product.remove("procedures");
  // The documented heater example against the actual expanded product metadata.
- std::ifstream specification(".pio/product-spec.expanded.json");std::stringstream bytes;bytes<<specification.rdbuf();assert(!deserializeJson(product,bytes.str()));
+ std::ifstream specification(".pio/test-product-spec.expanded.json");std::stringstream bytes;bytes<<specification.rdbuf();assert(!deserializeJson(product,bytes.str()));
  assert(!deserializeJson(config,R"JSON({"procedures":{"blink":{"source":"for i=1,2 do procedure.set('heater','output',1.0); procedure.wait(500); procedure.set('heater','output',0.0); procedure.wait(500) end","channels":[{"capability_id":"heater","channel_id":"output","safe_value":0,"completion_value":0}],"max_run_ms":5000,"dependencies":[],"sensor_dependencies":[],"resource_dependencies":[],"actuator_dependencies":[]}}})JSON"));
  install();assert(!startProcedure("blink",invocation));updateProcedures();assert(driver.value>0);
  tick+=500000;updateProcedures();assert(driver.value==0);

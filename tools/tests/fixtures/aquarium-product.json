@@ -1,0 +1,567 @@
+{
+  "specification": {
+    "schema_version": "3.0",
+    "product_id": "prakiva_aquarium_rev1",
+    "product_name": "Prakiva Aquarium Controller",
+    "hardware_revision": "1.0"
+  },
+  "resources": [
+    {
+      "id": "lighting_white_gpio",
+      "type": "gpio",
+      "gpio": 4,
+      "direction": "output"
+    },
+    {
+      "id": "lighting_red_gpio",
+      "type": "gpio",
+      "gpio": 5,
+      "direction": "output"
+    },
+    {
+      "id": "lighting_green_gpio",
+      "type": "gpio",
+      "gpio": 6,
+      "direction": "output"
+    },
+    {
+      "id": "lighting_blue_gpio",
+      "type": "gpio",
+      "gpio": 7,
+      "direction": "output"
+    },
+    {
+      "id": "fan_gpio",
+      "type": "gpio",
+      "gpio": 14,
+      "direction": "output",
+      "description": "Physical output; LED-only bench verification"
+    },
+    {
+      "id": "co2_gpio",
+      "type": "gpio",
+      "gpio": 15,
+      "direction": "output",
+      "description": "Physical binary output; LED-only verification; no relay/mains connected"
+    },
+    {
+      "id": "heater_gpio",
+      "type": "gpio",
+      "gpio": 16,
+      "direction": "output",
+      "description": "Physical binary output; LED-only verification; no relay/mains connected"
+    },
+    {
+      "id": "chiller_gpio",
+      "type": "gpio",
+      "gpio": 17,
+      "direction": "output",
+      "description": "Physical binary output; LED-only verification; no relay/mains connected"
+    },
+    {
+      "id": "filter_group_gpio",
+      "type": "gpio",
+      "gpio": 18,
+      "direction": "output",
+      "description": "Physical binary output; LED-only verification; no relay/mains connected"
+    },
+    {
+      "id": "ph_adc_gpio",
+      "type": "gpio",
+      "gpio": 1,
+      "direction": "input",
+      "description": "Reserved; no active driver"
+    },
+    {
+      "id": "rtc_sda_gpio",
+      "type": "gpio",
+      "gpio": 8,
+      "direction": "bus",
+      "description": "Active DS3231 connection; owned by time service"
+    },
+    {
+      "id": "rtc_scl_gpio",
+      "type": "gpio",
+      "gpio": 9,
+      "direction": "bus",
+      "description": "Active DS3231 connection; owned by time service"
+    },
+    {
+      "id": "water_temperature_gpio",
+      "type": "gpio",
+      "gpio": 10,
+      "direction": "input",
+      "description": "DS18B20 OneWire DATA input; physical driver active"
+    },
+    {
+      "id": "ambient_dht11_gpio",
+      "type": "gpio",
+      "gpio": 11,
+      "direction": "input",
+      "sharing": "shared",
+      "description": "DHT11 shared temperature/humidity DATA input; physical driver active"
+    },
+    {
+      "id": "ultrasonic_trigger_gpio",
+      "type": "gpio",
+      "gpio": 12,
+      "direction": "output",
+      "description": "Reserved; no active driver"
+    },
+    {
+      "id": "ultrasonic_echo_gpio",
+      "type": "gpio",
+      "gpio": 13,
+      "direction": "input",
+      "description": "Reserved; no active driver"
+    },
+    {
+      "id": "relay_master_enable_gpio",
+      "type": "gpio",
+      "gpio": 21,
+      "direction": "output",
+      "description": "Reserved; no active driver"
+    }
+  ],
+  "services": {
+    "rtc": {
+      "sda": "rtc_sda_gpio",
+      "scl": "rtc_scl_gpio"
+    }
+  },
+  "components": [
+    {
+      "id": "lighting_white_driver",
+      "driver": "PwmActuatorDriver",
+      "component_type": "physical_actuator",
+      "resources": {
+        "output": "lighting_white_gpio"
+      }
+    },
+    {
+      "id": "lighting_red_driver",
+      "driver": "PwmActuatorDriver",
+      "component_type": "physical_actuator",
+      "resources": {
+        "output": "lighting_red_gpio"
+      }
+    },
+    {
+      "id": "lighting_green_driver",
+      "driver": "PwmActuatorDriver",
+      "component_type": "physical_actuator",
+      "resources": {
+        "output": "lighting_green_gpio"
+      }
+    },
+    {
+      "id": "lighting_blue_driver",
+      "driver": "PwmActuatorDriver",
+      "component_type": "physical_actuator",
+      "resources": {
+        "output": "lighting_blue_gpio"
+      }
+    },
+    {
+      "id": "fan_driver",
+      "driver": "BinaryActuatorDriver",
+      "component_type": "physical_actuator",
+      "resources": {
+        "output": "fan_gpio"
+      }
+    },
+    {
+      "id": "co2_driver",
+      "driver": "BinaryActuatorDriver",
+      "component_type": "physical_actuator",
+      "resources": {
+        "output": "co2_gpio"
+      }
+    },
+    {
+      "id": "heater_driver",
+      "driver": "BinaryActuatorDriver",
+      "component_type": "physical_actuator",
+      "resources": {
+        "output": "heater_gpio"
+      }
+    },
+    {
+      "id": "chiller_driver",
+      "driver": "BinaryActuatorDriver",
+      "component_type": "physical_actuator",
+      "resources": {
+        "output": "chiller_gpio"
+      }
+    },
+    {
+      "id": "filter_group_driver",
+      "driver": "BinaryActuatorDriver",
+      "component_type": "physical_actuator",
+      "resources": {
+        "output": "filter_group_gpio"
+      }
+    },
+    {
+      "id": "filter_group_aux_test_driver",
+      "driver": "DummyActuatorDriver",
+      "component_type": "physical_actuator"
+    },
+    {
+      "id": "water_temperature_sensor_driver",
+      "driver": "Ds18b20SensorDriver",
+      "component_type": "sensor",
+      "resources": {
+        "data": "water_temperature_gpio"
+      },
+      "source_editable": false
+    },
+    {
+      "id": "ph_sensor_driver",
+      "driver": "DummySensorDriver",
+      "component_type": "sensor",
+      "simulation": {
+        "random": 1,
+        "value": 7,
+        "min": 6,
+        "max": 8.5
+      },
+      "source_editable": false
+    },
+    {
+      "id": "ambient_temperature_sensor_driver",
+      "driver": "Dht11TemperatureDriver",
+      "component_type": "sensor",
+      "resources": {
+        "data": "ambient_dht11_gpio"
+      },
+      "source_editable": false
+    },
+    {
+      "id": "ambient_humidity_sensor_driver",
+      "driver": "Dht11HumidityDriver",
+      "component_type": "sensor",
+      "resources": {
+        "data": "ambient_dht11_gpio"
+      },
+      "source_editable": false
+    },
+    {
+      "id": "water_distance_sensor_driver",
+      "driver": "DummySensorDriver",
+      "component_type": "sensor",
+      "simulation": {
+        "random": 1,
+        "value": 20,
+        "min": 5,
+        "max": 40
+      },
+      "source_editable": false
+    },
+    {
+      "id": "virtual_operation_test_driver",
+      "driver": "ProcedureActuatorDriver",
+      "component_type": "actuator",
+      "procedure_id": "operation_test"
+    }
+  ],
+  "channel_profiles": {
+    "analog_output": {
+      "command": "state",
+      "unit": "%",
+      "min": 0,
+      "max": 100,
+      "valueType": "analog",
+      "supportedPolicies": [
+        "analog_curve",
+        "event_control",
+        "resource_value"
+      ]
+    },
+    "binary_output": {
+      "command": "state",
+      "valueType": "binary",
+      "supportedPolicies": [
+        "manual_binary",
+        "binary_curve",
+        "event_control",
+        "threshold_rules",
+        "periodic_pulse",
+        "resource_value"
+      ]
+    },
+    "sensor": {
+      "valueType": "analog",
+      "supportedPolicies": []
+    },
+    "trigger_operation": {
+      "command": "trigger",
+      "valueType": "trigger",
+      "supportedPolicies": [
+        "trigger",
+        "event_control"
+      ]
+    }
+  },
+  "capabilities": [
+    {
+      "id": "lighting",
+      "name": "Lighting Fixture",
+      "kind": "actuator",
+      "channels": [
+        {
+          "id": "white",
+          "label": "White",
+          "profile": "analog_output",
+          "binding": {
+            "component_id": "lighting_white_driver"
+          }
+        },
+        {
+          "id": "red",
+          "label": "Red",
+          "profile": "analog_output",
+          "binding": {
+            "component_id": "lighting_red_driver"
+          }
+        },
+        {
+          "id": "green",
+          "label": "Green",
+          "profile": "analog_output",
+          "binding": {
+            "component_id": "lighting_green_driver"
+          }
+        },
+        {
+          "id": "blue",
+          "label": "Blue",
+          "profile": "analog_output",
+          "binding": {
+            "component_id": "lighting_blue_driver"
+          }
+        }
+      ]
+    },
+    {
+      "id": "fan",
+      "name": "Cooling Fan",
+      "kind": "actuator",
+      "channels": [
+        {
+          "id": "output",
+          "profile": "binary_output",
+          "binding": {
+            "component_id": "fan_driver"
+          }
+        }
+      ]
+    },
+    {
+      "id": "co2",
+      "name": "CO2 Solenoid",
+      "kind": "actuator",
+      "channels": [
+        {
+          "id": "output",
+          "profile": "binary_output",
+          "binding": {
+            "component_id": "co2_driver"
+          }
+        }
+      ]
+    },
+    {
+      "id": "heater",
+      "name": "Heater",
+      "kind": "actuator",
+      "channels": [
+        {
+          "id": "output",
+          "profile": "binary_output",
+          "binding": {
+            "component_id": "heater_driver"
+          }
+        }
+      ]
+    },
+    {
+      "id": "chiller",
+      "name": "Chiller",
+      "kind": "actuator",
+      "channels": [
+        {
+          "id": "output",
+          "profile": "binary_output",
+          "binding": {
+            "component_id": "chiller_driver"
+          }
+        }
+      ]
+    },
+    {
+      "id": "filter_group",
+      "name": "Filter / UVC / Skimmer",
+      "kind": "actuator",
+      "channels": [
+        {
+          "id": "output",
+          "profile": "binary_output",
+          "binding": {
+            "component_id": "filter_group_driver"
+          }
+        },
+        {
+          "id": "aux_test",
+          "label": "Auxiliary Test",
+          "profile": "binary_output",
+          "binding": {
+            "component_id": "filter_group_aux_test_driver"
+          },
+          "supportedPolicies": [
+            "manual_binary",
+            "binary_curve",
+            "resource_value"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "water_temperature",
+      "name": "Water Temperature",
+      "kind": "sensor",
+      "channels": [
+        {
+          "id": "value",
+          "unit": "deg C",
+          "min": 0,
+          "max": 50,
+          "profile": "sensor",
+          "binding": {
+            "component_id": "water_temperature_sensor_driver"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ph",
+      "name": "pH",
+      "kind": "sensor",
+      "channels": [
+        {
+          "id": "value",
+          "unit": "pH",
+          "min": 0,
+          "max": 14,
+          "profile": "sensor",
+          "binding": {
+            "component_id": "ph_sensor_driver"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ambient_temperature",
+      "name": "Ambient Temperature",
+      "kind": "sensor",
+      "channels": [
+        {
+          "id": "value",
+          "unit": "deg C",
+          "min": -10,
+          "max": 60,
+          "profile": "sensor",
+          "binding": {
+            "component_id": "ambient_temperature_sensor_driver"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ambient_humidity",
+      "name": "Ambient Humidity",
+      "kind": "sensor",
+      "channels": [
+        {
+          "id": "value",
+          "unit": "%",
+          "min": 0,
+          "max": 100,
+          "profile": "sensor",
+          "binding": {
+            "component_id": "ambient_humidity_sensor_driver"
+          }
+        }
+      ]
+    },
+    {
+      "id": "water_distance",
+      "name": "Water Level",
+      "kind": "sensor",
+      "channels": [
+        {
+          "id": "value",
+          "unit": "cm",
+          "min": 0,
+          "max": 200,
+          "profile": "sensor",
+          "binding": {
+            "component_id": "water_distance_sensor_driver"
+          }
+        }
+      ]
+    },
+    {
+      "id": "virtual_operation_test",
+      "name": "Operation Test",
+      "kind": "actuator",
+      "channels": [
+        {
+          "id": "run",
+          "label": "10-second operation",
+          "profile": "trigger_operation",
+          "binding": {
+            "component_id": "virtual_operation_test_driver"
+          }
+        }
+      ]
+    }
+  ],
+  "user_resource_capabilities": {
+    "max_instances": 8,
+    "supported_protocols": [
+      "http-get",
+      "http-post"
+    ]
+  },
+  "user_component_capabilities": {
+    "max_sensors": 8,
+    "max_actuators": 8,
+    "activation": "reboot",
+    "actuator_value_types": [
+      "binary",
+      "analog",
+      "trigger"
+    ],
+    "numeric_min": -1000000000.0,
+    "numeric_max": 1000000000.0
+  },
+  "history_policy": {
+    "enabled": true,
+    "aggregation_window_seconds": 300,
+    "retention_points": 288
+  },
+  "procedures": {
+    "operation_test": {
+      "implementation": "native",
+      "entry_point": "timed_operation",
+      "max_run_ms": 15000,
+      "channels": [],
+      "dependencies": [],
+      "sensor_dependencies": [],
+      "resource_dependencies": [],
+      "actuator_dependencies": [],
+      "endpoint_actions": []
+    }
+  }
+}

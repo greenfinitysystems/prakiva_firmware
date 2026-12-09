@@ -1,3 +1,5 @@
+Product developers: start with [product/START_HERE.md](../product/START_HERE.md).
+
 # Shared product contract v3
 
 The developer product, firmware runtime and authenticated app discovery now share the
@@ -6,7 +8,7 @@ firmware and app together. There is no old public projection or legacy-slot cata
 
 ## Definition
 
-`product_specs/aquarium_controller.json` owns identity, resources, service wiring,
+`product/product.json` owns identity, resources, service wiring,
 driver instances, reusable channel profiles, capabilities and platform limits.
 `channel_profiles` are build-time defaults, expanded by `scripts/product_spec.py`.
 Channel fields use the same `valueType`, `supportedPolicies`, `command` and `binding`

@@ -1,3 +1,4 @@
+#include "components/core/prakiva_component_configuration.h"
 #include "core/prakiva_log.h"
 #include "product/prakiva_endpoint_contract.h"
 #include "core/prakiva_psram_allocator.h"
@@ -9,9 +10,6 @@
 #include "core/prakiva_json.h"
 #include "components/drivers/prakiva_pwm_actuator_driver.h"
 #include "components/drivers/prakiva_binary_actuator_driver.h"
-#include "components/drivers/prakiva_dht11_sensor_driver.h"
-#include "components/drivers/prakiva_ds18b20_sensor_driver.h"
-#include "components/drivers/prakiva_dummy_sensor_driver.h"
 #include "components/drivers/prakiva_remote_http_actuator_driver.h"
 
 namespace prakiva
@@ -200,63 +198,21 @@ ProductComponentInitializationResult initializeProductComponents(
         PRAKIVA_LOGD("PRODUCT", "Bound %s to GPIO%d (resource=%s)", id, pin, resourceId);
     }
 
-    // Bind DHT11 physical sensor inputs using the product specification, not
-    // a driver-side hardcoded pin. Both logical channels share the same wire.
-    int dhtPin = -1;
-    for (JsonVariantConst declaration : components)
-    {
-        const String type = declaration["driver"] | "";
-        if (type != "Dht11TemperatureDriver" && type != "Dht11HumidityDriver") continue;
-        const char *id = declaration["id"] | "";
-        if (String(declaration["component_type"] | "") != "sensor")
-            return failure(ProductComponentInitializationError::InvalidComponentDeclaration, id);
-        const char *resourceId = declaration["resources"]["data"] | "";
-        const JsonObjectConst resource = resources.find(resourceId);
-        if (resource.isNull() || String(resource["type"] | "") != "gpio" ||
-            String(resource["direction"] | "") != "input" || !resource["gpio"].is<int>())
-            return failure(ProductComponentInitializationError::InvalidComponentDeclaration, id);
-        const int pin = resource["gpio"].as<int>();
-        if (pin < 0 || pin > 48 || (dhtPin >= 0 && dhtPin != pin) || claimedPins[pin] ||
-            pin == 0 || pin == 3 || pin == 19 || pin == 20 ||
-            (pin >= 26 && pin <= 37) || pin == 45 || pin == 46)
-            return failure(ProductComponentInitializationError::InvalidComponentDeclaration, id);
-        auto *driver = static_cast<Dht11SensorDriver *>(registry.find(id));
-        if (!driver || !driver->configurePin(pin))
-            return failure(ProductComponentInitializationError::InvalidComponentDeclaration, id);
-        dhtPin = pin;
-        PRAKIVA_LOGD("PRODUCT", "Bound %s to DHT11 GPIO%d", id, pin);
-    }
-
-    // DS18B20 physical water-temperature probe; GPIO from product specification.
-    for (JsonVariantConst declaration : components)
-    {
-        if (String(declaration["driver"] | "") != "Ds18b20SensorDriver") continue;
-        const char *id = declaration["id"] | "";
-        if (String(declaration["component_type"] | "") != "sensor")
-            return failure(ProductComponentInitializationError::InvalidComponentDeclaration, id);
-        const char *resourceId = declaration["resources"]["data"] | "";
-        const JsonObjectConst resource = resources.find(resourceId);
-        if (resource.isNull() || String(resource["type"] | "") != "gpio" ||
-            String(resource["direction"] | "") != "input" || !resource["gpio"].is<int>())
-            return failure(ProductComponentInitializationError::InvalidComponentDeclaration, id);
-        const int pin = resource["gpio"].as<int>();
-        if (pin < 0 || pin > 48 || pin == dhtPin || claimedPins[pin] ||
-            pin == 0 || pin == 3 || pin == 19 || pin == 20 ||
-            (pin >= 26 && pin <= 37) || pin == 45 || pin == 46)
-            return failure(ProductComponentInitializationError::InvalidComponentDeclaration, id);
-        auto *driver = static_cast<Ds18b20SensorDriver *>(registry.find(id));
-        if (!driver || !driver->configurePin(pin))
-            return failure(ProductComponentInitializationError::InvalidComponentDeclaration, id);
-        PRAKIVA_LOGD("PRODUCT", "Bound %s to DS18B20 GPIO%d", id, pin);
-    }
-
-    // Simulators are developer-owned local resources, not parameterised virtual sensors.
-    for(JsonVariantConst declaration:components) {
-        if(String(declaration["driver"] | "")!="DummySensorDriver")continue;
-        auto *driver=static_cast<DummySensorDriver *>(registry.find(declaration["id"] | ""));
-        JsonObjectConst simulation=declaration["simulation"];
-        driver->setMeasurementUnit(String(declaration["unit"] | "n/a"));
-        driver->configureSimulation(simulation["value"] | 0.0,simulation["min"] | 0.0,simulation["max"] | 1.0,(simulation["random"] | 0)==1);
+    // Product drivers own their configuration through the common interface.
+    // Reject input/output pin conflicts before any hardware begins.
+    for(JsonObjectConst declaration:components) {
+        for(JsonPairConst port:declaration["resources"].as<JsonObjectConst>()) {
+            const auto resource=resources.find(port.value()|"");
+            if(resource["type"]=="gpio"&&resource["direction"]=="input") {
+                const int pin=resource["gpio"]|-1;
+                if(pin<0||pin>48||claimedPins[pin])return failure(ProductComponentInitializationError::InvalidComponentDeclaration,declaration["id"]|"");
+            }
+        }
+        auto *component=registry.find(declaration["id"]|"");
+        if(!component||!component->configure({declaration,manifest["resources"].as<JsonArrayConst>(),components})) {
+            PRAKIVA_LOGE("PRODUCT", "Component configuration rejected: %s; check product resources and driver settings",declaration["id"]|"");
+            return failure(ProductComponentInitializationError::InvalidComponentDeclaration,declaration["id"]|"");
+        }
     }
 
     // Apply saved OUT destination bindings after dependencies are bound and

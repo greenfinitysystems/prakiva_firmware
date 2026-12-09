@@ -15,3 +15,12 @@ __pycache__/
 
 # Local scripting experiments (including their toolchains and build output)
 /experiments/
+
+# Signing secrets stay outside the checkout. These patterns also catch common
+# accidental copies; the public trust anchor config/ota_public.pem is tracked.
+/secrets/
+*.key
+*_private.pem
+*.p12
+*.pfx
+*.prkfw

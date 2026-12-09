@@ -1,3 +1,18 @@
+## Product customization boundary (2026-12-09)
+
+Firmware developers start at `product/START_HERE.md`. `product/product.json`, custom
+`product/drivers/`, native `product/procedures/` and `product/registration.cpp` are
+product-owned. DHT11/DS18B20/simulators live there; never reintroduce concrete product
+sensor names into the platform initializer. `IComponent::configure()` receives
+borrowed `ComponentConfiguration` before begin(); copy needed settings, validate
+resources and keep hardware work bounded. Product sources compile via
+`scripts/build_product.py`; examples are excluded. Preserve the existing wire IDs
+and expanded product definition when reorganizing. Root release metadata/board
+settings and public trust anchor `config/ota_public.pem` stay outside product.
+The signer is `product/prakiva_sign_release.py` (explicit user-requested placement),
+with external private keys and verified P-256 signatures. No automatic key generation
+or rotation. Keep firmware and sibling app contract-check paths synchronized.
+
 ## Login performance correction (2026-12-09)
 
 Read firmware `docs/authentication.md` and `docs/performance-tuning.md`. Measured login
@@ -84,8 +99,8 @@ Read `../AGENTS.md` for architecture, wire contracts and resource-binding verifi
 - `platformio.ini` declares ArduinoJson, RTClib, Adafruit NeoPixel, OneWire and DallasTemperature. DHT11 uses the platform's bounded elapsed-time reader; preserve the pulse/frame deadlines and interrupt restoration. Platform, framework packages and libraries are version-pinned to the tested installation; upgrade deliberately and rerun full validation.
 - `src/main.cpp`: startup sequencing and cooperative loop. `src/core/` + `include/core/`: Wi-Fi/protocol, storage, identity/auth, clock, acquisition/history/calibration, diagnostics and OTA.
 - The active `ProductDefinition` in `prakiva_product_definition.h` owns the immutable canonical PSRAM document, rebuilt at boot. The old on-disk projection cache and mock/simple product loader are retired. Large projection documents use the existing PSRAM allocator.
-- `src/product/` + `include/product/`: product projections, resource registry/manager, component initialization and capability dispatch. `src/components/core/` defines interfaces/registry; `drivers/` implements hardware, dummy, virtual and remote drivers. `src/scheduler/` + `include/scheduler/`: policy loading/evaluation.
-- `product_specs/aquarium_controller.json` is canonical for product `prakiva_aquarium_rev1`, revision `1.0`, resources, components and capabilities. Authoring schema v3 uses channel profiles and single bindings; `scripts/product_spec.py` validates/expands it and its compact `.legacy.json` catalogue. `scripts/embed_product_spec.py` embeds minified expanded JSON and generates identity from `firmware_identity.json`. Read `docs/product-definition.md`; run `tools/check_product_spec.py` after schema changes. Never edit `.pio/build/.../generated_include/` headers.
+- `src/product/` + `include/product/`: product projections, resource registry/manager, component initialization and capability dispatch. `src/components/core/` defines interfaces/registry; `drivers/` implements reusable GPIO/PWM, resource and remote adapters; product hardware and simulators live in root `product/drivers/`. `src/scheduler/` + `include/scheduler/`: policy loading/evaluation.
+- `product/product.json` is canonical for product `prakiva_aquarium_rev1`, revision `1.0`, resources, components and capabilities. Authoring schema v3 uses channel profiles and single bindings; `scripts/product_spec.py` validates/expands it without legacy projection catalogues. `scripts/embed_product_spec.py` embeds minified expanded JSON and generates identity from `firmware_identity.json`. Read `docs/product-definition.md`; run `tools/check_product_spec.py` after schema changes. Never edit `.pio/build/.../generated_include/` headers.
 - `tools/`: Python resource simulator, API/hardware integration checks, OTA checks and release signer. Read each tool's arguments before execution; several change controller state. `lib/` currently contains only its placeholder README.
 
 ## Pinout and behavior

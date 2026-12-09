@@ -7,6 +7,7 @@ namespace prakiva {
 class Ds18b20SensorDriver final : public ISensorDriver {
 public:
     bool configurePin(int gpio);
+    bool configure(const ComponentConfiguration &setup) override;
     bool begin() override;
     ComponentStatus status() const override { return _status; }
     bool get(SensorValue &reading) override;

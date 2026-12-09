@@ -1,46 +1,70 @@
-## Endpoint regression checks
+# Validation and device tools
 
-Endpoint contract v2: run `tools/check_endpoints.py` with the PlatformIO Python interpreter.
-It compiles the production endpoint runtime with fake clock/network/RTOS services and checks
-shared app/firmware migration fixtures. It performs no controller writes. Full contract, HTTP
-examples, flood-control semantics and device acceptance steps are in `../docs/endpoints.md`.
+Product developers start at [product/START_HERE.md](../product/START_HERE.md).
+The release signer now lives at `product/prakiva_sign_release.py`; it is not a test.
+The START_HERE guide owns OpenSSL/key-generation/signing instructions.
 
-## Signing
+## Automated checks: keep these
 
-```
-python3 prakiva_sign_release.py firmware.bin \
-  --key ~/prakiva-signing/prakiva_ota_private.pem
-```
-
-
-## Host checks (no controller changes)
-
-From the firmware repository in Windows PowerShell, after the PlatformIO build prepares Lua:
+From the firmware checkout on Windows:
 
 ```powershell
-& "$env:USERPROFILE\.platformio\penv\Scripts\python.exe" tools/check_functions.py
+& "$env:USERPROFILE\.platformio\penv\Scripts\python.exe" tools/validate.py
+# After an already completed firmware build:
+& "$env:USERPROFILE\.platformio\penv\Scripts\python.exe" tools/validate.py --skip-build --with-app
 ```
 
-This exercises the production Lua engine, migrations, declaration integrity, history remapping, snapshot-cache allocations/lifetimes, and the remote actuator driver with simulated transport/time. Hardware/API integration tools are separate and may change controller configuration.
+These never upload, reboot or contact a controller. They compile/run production C++
+against deterministic SDK/RTOS substitutes and validate shared firmware/app contracts.
 
-The sibling app uses `npm.cmd run build`, `npm.cmd run lint`, `npm.cmd run check:unused` and `node tools/check-resource-bindings.mjs`.
+| Check | What it protects |
+| --- | --- |
+| `check_product_spec.py` | Active product schema plus frozen aquarium-schema regressions |
+| `check_product_workspace.py` | Compilable templates, generic configuration boundary, built public key, real P-256 signing/verification, tamper/mismatch/overwrite/rotation guards |
+| `check_logging.py` | Log filtering/format/ownership; `--images` checks both built profiles |
+| `check_authentication.py` | Threaded PBKDF2, cancellation/expiry/revocation and integration-client polling |
+| `check_system_diagnostics.py` | Storage, NVS, partitions, timing and unavailable data |
+| `check_product_definition.py` | Canonical PSRAM product and resolver ownership |
+| `check_functions.py` | Lua budgets/types, snapshots, migration and channel command contract |
+| `check_endpoints.py` | IN/OUT declaration/admission/cache/pacing contracts and actual workers |
+| `check_events.py` | Sampled edges, hysteresis, schedules and event state |
+| `check_control_pipeline.py` | Actual acquisition/scheduler/Lua pipeline plus physical sensor servicing/fault containment |
+| `check_storage.py` | Atomic configuration preparation/persistence and rollback failures |
+| `check_memory.py` | PSRAM allocation ownership and durable service failures |
+| `check_procedures.py` | Lua/native ownership, waits, timeout, cancellation and safe cleanup |
 
-Channel command v1 and its shared migrations are specified in `../docs/actuator-channels.md`. `check_functions.py` also executes the production dispatcher and legacy Lua adapters; `check_endpoints.py` checks float-only command-source admission. User component safe values are destination units; resource_value policy safe values and set_capability float writes are normalized 0-1.
+`host_tools.py` and `prakiva_auth_client.py` are shared tooling, not obsolete tests.
+`tests/` contains required fixtures, C++ checks and SDK substitutes. Aquarium-specific
+contract data is frozen in `tests/fixtures/aquarium-product.json`; test expansion goes
+to `.pio/test-product-spec.expanded.json`, separately from the active build product.
+Tests of actual supplied hardware/native example implementations deliberately follow
+those sources in `product/`; update their tests if those implementations are replaced.
+Temporary signer test keys are generated only under ignored `.pio/` and deleted;
+no real private signing key is used.
 
-Full Windows validation: `python tools/validate.py --with-app` using the PlatformIO Python interpreter. It builds firmware and executes Lua, endpoints, the actual acquisition/control pipeline, fault-injected storage and cached timing/failure-policy checks, then the sibling app suite. Use `--skip-build` only after a completed build. No uploads/controller requests occur. CI and peer-checkout setup are documented in `../docs/stabilization.md`.
+## Manual device/bench tools: opt-in
 
-`check_memory.py` is included in validation. It checks PSRAM object ownership/allocation failure and the real alert, boot-log and calibration services with allocation/write faults. See `../docs/memory.md` for allocation rules and device heap measurements.
+These require `requests`, an operator-selected controller, owner credentials and the
+specified bench configuration. Read `--help` and the source before running them.
+They are NOT invoked by `validate.py` or CI. Setup/OTA tools can change device state.
 
-Product schema v2: `python tools/check_product_spec.py` checks expansion against the frozen v1 contract, malformed declarations and Windows Unicode JSON output. It is included in full validation. See `../docs/product-definition.md`; do not consume the raw authoring file as a runtime projection.
+* `prakiva_system_diagnostics_test.py`: read-only authenticated snapshots/endurance CSV.
+* `prakiva_resource_simulator.py`: local HTTP bench source/sink; no controller I/O.
+* `prakiva_resource_api_test.py`, `prakiva_resource_multi_test.py`: read-only endpoint
+  inspection for their explicitly named bench declarations/simulator scenarios.
+* `prakiva_user_resource_test.py`, `prakiva_resource_endpoint_setup.py`,
+  `prakiva_resource_multi_setup.py`, `prakiva_resource_sensor_mapping_test.py`,
+  `prakiva_resource_collision_test.py`: explicit bench setup/validation, with
+  configuration backup and user confirmation where writes are performed.
+* `prakiva_ota_activation_test.py`: signed staging, optional `--commit` activation;
+  default staging does not request activation.
+* `prakiva_ota_trial_interlock_test_v2.py`: deliberate staging/trial admission and
+  activation/reboot tests. Requires an appropriately prepared bench controller.
 
-`check_product_definition.py` exercises the actual PSRAM canonical publisher and resolver lifetime. `check_procedures.py` runs actual Lua/dispatcher ownership, waits, cleanup, OUT actions and admission tests; both are included in full validation. See `../docs/procedures.md`.
-Logging checks: `python tools/check_logging.py` performs compile/preprocessor checks
-without executing generated binaries. Normal and developer build commands and
-message conventions are in `docs/logging.md`.
+The old `prakiva_ota_test.py` duplicated staging covered by the activation tool and
+was removed. `prakiva_resource_out_test.py` assumed the retired direction/command
+contract (including an obsolete interval field); it was removed rather than kept
+as a misleading current test. OUT behavior is covered by the maintained endpoint
+runtime and procedure suites. No remaining test was removed merely because it was old.
 
-Sampled event checks: `python tools/check_events.py`; the real pipeline check also
-covers event-only function roots, latched Apply state, flip/flop priority and non-replayed triggers.
-
-System/storage diagnostics checks: `python tools/check_system_diagnostics.py` compiles
-the real service with SDK substitutes. See `docs/system-diagnostics.md` for slot vs
-filesystem capacity, NVS entries, peak/slow loop attribution and hardware CSV monitoring.
+See [stabilization](../docs/stabilization.md) for CI/peer checkout and hardware acceptance.

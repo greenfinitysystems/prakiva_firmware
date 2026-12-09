@@ -5,6 +5,7 @@ namespace prakiva {
 // Development utility: zero-input virtual sensor. Values are simulated.
 class DummySensorDriver final : public ISensorDriver {
 public:
+    bool configure(const ComponentConfiguration &setup) override;
     bool begin() override;
     ComponentStatus status() const override { return _status; }
     bool get(SensorValue &reading) override;
