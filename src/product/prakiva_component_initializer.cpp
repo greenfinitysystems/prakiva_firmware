@@ -1,10 +1,12 @@
+#include "core/prakiva_log.h"
+#include "product/prakiva_endpoint_contract.h"
 #include "core/prakiva_psram_allocator.h"
+#include "components/drivers/prakiva_procedure_actuator_driver.h"
 #include <ArduinoJson.h>
 #include <cmath>
 
 #include "product/prakiva_component_initializer.h"
 #include "core/prakiva_json.h"
-#include "components/core/prakiva_virtual_actuator_driver.h"
 #include "components/drivers/prakiva_pwm_actuator_driver.h"
 #include "components/drivers/prakiva_binary_actuator_driver.h"
 #include "components/drivers/prakiva_dht11_sensor_driver.h"
@@ -21,8 +23,6 @@ struct ComponentNode
     String id;
     String type;
     IComponent *component = nullptr;
-    JsonObjectConst inputs;
-    JsonObjectConst actuators;
 };
 
 ProductComponentInitializationResult failure(
@@ -47,24 +47,6 @@ int findNode(const ComponentNode *nodes, size_t count, const char *id)
     return -1;
 }
 
-bool dependenciesProcessed(
-    const ComponentNode &node,
-    const ComponentNode *nodes,
-    size_t count,
-    const bool *processed)
-{
-    for (JsonPairConst input : node.inputs) { const int sourceIndex=findNode(nodes,count,input.value().as<const char *>()); if(sourceIndex<0 || !processed[sourceIndex]) return false; }
-    for (JsonPairConst input : node.actuators) { const int sourceIndex=findNode(nodes,count,input.value().as<const char *>()); if(sourceIndex<0 || !processed[sourceIndex]) return false; }
-    return true;
-}
-
-bool dependenciesReady(const ComponentNode &node, const ComponentNode *nodes, size_t count)
-{
-    for (JsonPairConst input : node.inputs) { const int sourceIndex=findNode(nodes,count,input.value().as<const char *>()); if(sourceIndex<0 || nodes[sourceIndex].component->status()!=ComponentStatus::Ready) return false; }
-    for (JsonPairConst input : node.actuators) { const int sourceIndex=findNode(nodes,count,input.value().as<const char *>()); if(sourceIndex<0 || nodes[sourceIndex].component->status()!=ComponentStatus::Ready) return false; }
-    return true;
-}
-
 // Bindings are validated against the candidate declarations, not the previous boot's registry.
 bool validateBinding(JsonObjectConst configuration, JsonObjectConst entry, bool input) {
     if(input && entry["function_id"].is<const char *>()) {
@@ -75,25 +57,29 @@ bool validateBinding(JsonObjectConst configuration, JsonObjectConst entry, bool 
     if (entry.size() != (input ? 2u : 1u) || !entry["resource_id"].is<const char *>()) return false;
     const char *id=entry["resource_id"].as<const char *>();
     JsonObjectConst resource=configuration["user_resources"][id].as<JsonObjectConst>();
-    if (!*id || resource.isNull() || String(resource["direction"] | "") != (input ? "in" : "out")) return false;
-    if (!input) return resource["command_field"].is<const char *>() && String(resource["command_field"].as<const char *>()).length()>0;
+    if (!*id || resource.isNull()) return false;
+    if (!input) return endpointCanBindActuator(resource);
     if (!entry["return_field"].is<const char *>()) return false;
     String type=resource["returns"][entry["return_field"].as<const char *>()] | "";
     return type=="float" || type=="int" || type=="bool";
 }
-bool configureRemoteActuators(const String &manifestJson, ComponentRegistry &registry,
+bool configureRemoteActuators(JsonObjectConst manifest, ComponentRegistry &registry,
     JsonObjectConst configuration, bool apply, String &errorMessage) {
-    JsonDocument manifest{prakiva::psramJsonAllocator()};
-    if (deserializeJson(manifest,manifestJson)) return false;
     JsonVariantConst raw=configuration["remote_actuators"];
     if (!raw.isUnbound() && !raw.is<JsonObjectConst>()) { errorMessage="Invalid remote_actuators"; return false; }
     JsonObjectConst entries=raw.as<JsonObjectConst>();
     for (JsonPairConst pair:entries) {
-        bool found=false;
+        bool found=false;JsonObjectConst definition;
         for (JsonVariantConst c:manifest["components"].as<JsonArrayConst>())
-            if (String(c["id"] | "")==pair.key().c_str() && String(c["driver"] | "")=="RemoteHttpActuatorDriver") found=true;
+            if (String(c["id"] | "")==pair.key().c_str() && String(c["driver"] | "")=="RemoteHttpActuatorDriver") {found=true;definition=c.as<JsonObjectConst>();}
         if (!found || !validateBinding(configuration,pair.value().as<JsonObjectConst>(),false)) {
             errorMessage=String("Invalid OUT binding: ")+pair.key().c_str(); return false;
+        }
+        JsonVariantConst endpoint=configuration["user_resources"][pair.value()["resource_id"]|""];
+        const String argumentType=endpoint["arguments"][endpoint["command_field"]|""]|"";
+        const double safe=definition["safe_value"]|0.0;
+        if((argumentType=="bool"&&String(definition["value_type"]|"")!="binary")||(argumentType=="int"&&std::floor(safe)!=safe)) {
+            errorMessage="Endpoint argument cannot represent the actuator type or safe value";return false;
         }
         // One component owns each numeric OUT resource; completion is sequence-specific.
         for (JsonPairConst other:entries) if (String(other.key().c_str())!=pair.key().c_str() &&
@@ -114,18 +100,17 @@ bool configureRemoteActuators(const String &manifestJson, ComponentRegistry &reg
 }
 
 } // namespace
-bool validateRemoteActuatorConfiguration(const String &manifest,ComponentRegistry &registry,JsonObjectConst configuration,String &error) {
+bool validateRemoteActuatorConfiguration(JsonObjectConst manifest,ComponentRegistry &registry,JsonObjectConst configuration,String &error) {
     return configureRemoteActuators(manifest,registry,configuration,false,error);
 }
 
 ProductComponentInitializationResult initializeProductComponents(
-    const String &runtimeManifestJson,
+    JsonObjectConst manifest,
     ComponentRegistry &registry,
     const ResourceRegistry &resources,
     const String &configurationJson)
 {
-    JsonDocument manifest{prakiva::psramJsonAllocator()};
-    if (runtimeManifestJson.length() == 0 || deserializeJson(manifest, runtimeManifestJson))
+    if (manifest.isNull())
         return failure(ProductComponentInitializationError::InvalidRuntimeManifest);
 
     JsonArrayConst components = manifest["components"].as<JsonArrayConst>();
@@ -153,25 +138,23 @@ ProductComponentInitializationResult initializeProductComponents(
         nodes[index].id = id;
         nodes[index].type = type;
         nodes[index].component = component;
-        nodes[index].inputs = declaration["inputs"].as<JsonObjectConst>();
-        nodes[index].actuators = declaration["actuators"].as<JsonObjectConst>();
 
         if (nodes[index].type == "sensor" && !component->asSensorDriver())
             return failure(ProductComponentInitializationError::SensorInterfaceMismatch, id);
-        if ((nodes[index].type == "physical_actuator" || nodes[index].type == "remote_actuator") && !component->asActuatorDriver())
-            return failure(ProductComponentInitializationError::VirtualActuatorInterfaceMismatch, id);
+        if ((nodes[index].type == "physical_actuator" || nodes[index].type == "remote_actuator" || nodes[index].type == "actuator") && !component->asActuatorDriver())
+            return failure(ProductComponentInitializationError::ActuatorInterfaceMismatch, id);
 
-        if (nodes[index].type == "virtual_actuator" && !component->asVirtualActuatorDriver())
-            return failure(ProductComponentInitializationError::VirtualActuatorInterfaceMismatch, id);
-
-        if (nodes[index].type != "virtual_actuator" && !nodes[index].inputs.isNull())
-            return failure(ProductComponentInitializationError::InvalidComponentDeclaration, id);
-        if (nodes[index].type != "virtual_actuator" && !nodes[index].actuators.isNull())
+        if (!declaration["inputs"].isUnbound() || !declaration["actuators"].isUnbound())
             return failure(ProductComponentInitializationError::InvalidComponentDeclaration, id);
 
         ++index;
     }
 
+    for(JsonObjectConst declaration:components)if(declaration["driver"]=="ProcedureActuatorDriver") {
+        auto *driver=static_cast<ProcedureActuatorDriver*>(registry.find(declaration["id"]|""));
+        if(!driver||!declaration["procedure_id"].is<const char*>())return failure(ProductComponentInitializationError::InvalidComponentDeclaration);
+        driver->configure(declaration["procedure_id"].as<String>());
+    }
     // Resolve physical output resources exclusively from the product manifest.
     // DummyActuatorDriver deliberately does not claim its reserved GPIO.
     bool claimedPins[49] = {};
@@ -214,7 +197,7 @@ ProductComponentInitializationResult initializeProductComponents(
         if (!configured)
             return failure(ProductComponentInitializationError::InvalidComponentDeclaration, id);
         claimedPins[pin] = true;
-        Serial.printf("[PRODUCT RUNTIME] Bound %s to GPIO%d (resource=%s)\n", id, pin, resourceId);
+        PRAKIVA_LOGD("PRODUCT", "Bound %s to GPIO%d (resource=%s)", id, pin, resourceId);
     }
 
     // Bind DHT11 physical sensor inputs using the product specification, not
@@ -241,7 +224,7 @@ ProductComponentInitializationResult initializeProductComponents(
         if (!driver || !driver->configurePin(pin))
             return failure(ProductComponentInitializationError::InvalidComponentDeclaration, id);
         dhtPin = pin;
-        Serial.printf("[PRODUCT RUNTIME] Bound %s to DHT11 GPIO%d\n", id, pin);
+        PRAKIVA_LOGD("PRODUCT", "Bound %s to DHT11 GPIO%d", id, pin);
     }
 
     // DS18B20 physical water-temperature probe; GPIO from product specification.
@@ -264,7 +247,7 @@ ProductComponentInitializationResult initializeProductComponents(
         auto *driver = static_cast<Ds18b20SensorDriver *>(registry.find(id));
         if (!driver || !driver->configurePin(pin))
             return failure(ProductComponentInitializationError::InvalidComponentDeclaration, id);
-        Serial.printf("[PRODUCT RUNTIME] Bound %s to DS18B20 GPIO%d\n", id, pin);
+        PRAKIVA_LOGD("PRODUCT", "Bound %s to DS18B20 GPIO%d", id, pin);
     }
 
     // Simulators are developer-owned local resources, not parameterised virtual sensors.
@@ -276,43 +259,8 @@ ProductComponentInitializationResult initializeProductComponents(
         driver->configureSimulation(simulation["value"] | 0.0,simulation["min"] | 0.0,simulation["max"] | 1.0,(simulation["random"] | 0)==1);
     }
 
-    // Virtual actuators may also consume sensor dependencies (for example a
-    // water-level sensor) in addition to their private actuator dependencies.
-    for (size_t i = 0; i < count; ++i)
-    {
-        if (nodes[i].type != "virtual_actuator" || nodes[i].inputs.isNull()) continue;
-        IVirtualActuatorDriver *virtualDriver = nodes[i].component->asVirtualActuatorDriver();
-        for (JsonPairConst input : nodes[i].inputs)
-        {
-            const char *inputId = input.key().c_str();
-            const int sourceIndex = findNode(nodes, count, input.value().as<const char *>());
-            if (sourceIndex < 0 || !nodes[sourceIndex].component->asSensorDriver())
-                return failure(ProductComponentInitializationError::SensorInterfaceMismatch, nodes[i].id);
-            if (!virtualDriver->bindSensor(inputId, nodes[sourceIndex].component->asSensorDriver()))
-                return failure(ProductComponentInitializationError::InputBindingFailed, nodes[i].id);
-        }
-    }
-
-    // Bind private physical actuator dependencies before initialization.
-    for (size_t i = 0; i < count; ++i)
-    {
-        if (nodes[i].type != "virtual_actuator") continue;
-        IVirtualActuatorDriver *virtualDriver = nodes[i].component->asVirtualActuatorDriver();
-        if (nodes[i].actuators.isNull())
-            return failure(ProductComponentInitializationError::InvalidComponentDeclaration, nodes[i].id);
-        for (JsonPairConst dependency : nodes[i].actuators)
-        {
-            const char *dependencyId = dependency.key().c_str();
-            const int sourceIndex = findNode(nodes, count, dependency.value().as<const char *>());
-            if (sourceIndex < 0 || !nodes[sourceIndex].component->asActuatorDriver())
-                return failure(ProductComponentInitializationError::ActuatorBindingFailed, nodes[i].id);
-            if (!virtualDriver->bindActuator(dependencyId, nodes[sourceIndex].component->asActuatorDriver()))
-                return failure(ProductComponentInitializationError::ActuatorBindingFailed, nodes[i].id);
-        }
-    }
-
-    // Apply the controller-owned parameter values (or Product Specification
-    // defaults) after inputs are bound and before any virtual sensor begins.
+    // Apply saved OUT destination bindings after dependencies are bound and
+    // before driver initialization. Transport topology remains boot-owned.
     JsonDocument configurationDocument{prakiva::psramJsonAllocator()};
     if (configurationJson.length() > 0)
     {
@@ -322,8 +270,7 @@ ProductComponentInitializationResult initializeProductComponents(
             DeserializationOption::NestingLimit(JSON_NESTING_LIMIT));
         if (configurationParseError)
         {
-            Serial.printf(
-                "[PRODUCT RUNTIME] ERROR: saved configuration parse failed: %s (bytes=%u, nesting_limit=%u)\n",
+            PRAKIVA_LOGE("PRODUCT", "saved configuration parse failed: %s (bytes=%u, nesting_limit=%u)",
                 configurationParseError.c_str(),
                 static_cast<unsigned>(configurationJson.length()),
                 JSON_NESTING_LIMIT);
@@ -332,42 +279,15 @@ ProductComponentInitializationResult initializeProductComponents(
     }
 
     String parameterError;
-    if (!configureRemoteActuators(runtimeManifestJson, registry,
+    if (!configureRemoteActuators(manifest, registry,
             configurationDocument.as<JsonObjectConst>(), true, parameterError))
         return failure(ProductComponentInitializationError::InvalidComponentDeclaration, parameterError);
-    // Stable Kahn-style ordering: scan in specification order and select the
-    // first component whose dependencies have already been processed.
-    bool processed[MAX_COMPONENT_INSTANCES] = {};
-    size_t order[MAX_COMPONENT_INSTANCES] = {};
-    size_t orderedCount = 0;
-    while (orderedCount < count)
-    {
-        bool found = false;
-        for (size_t i = 0; i < count; ++i)
-        {
-            if (processed[i] || !dependenciesProcessed(nodes[i], nodes, count, processed))
-                continue;
-            processed[i] = true;
-            order[orderedCount++] = i;
-            found = true;
-            break;
-        }
-        if (!found)
-            return failure(ProductComponentInitializationError::DependencyCycle);
-    }
-
+    // Procedure dependencies and channel ownership belong to the procedure
+    // runtime. Physical/resource drivers initialize in product declaration order.
     ProductComponentInitializationResult result;
-    for (size_t position = 0; position < orderedCount; ++position)
+    for (size_t position = 0; position < count; ++position)
     {
-        const ComponentNode &node = nodes[order[position]];
-        if (!dependenciesReady(node, nodes, count))
-        {
-            result.success = false;
-            result.error = ProductComponentInitializationError::DependencyNotReady;
-            result.componentId = node.id;
-            continue;
-        }
-
+        const ComponentNode &node = nodes[position];
         if (!registry.beginComponent(node.id.c_str()))
         {
             result.success = false;

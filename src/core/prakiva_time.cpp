@@ -1,3 +1,5 @@
+#include "core/prakiva_log.h"
+#include "product/prakiva_product_specification.h"
 #include "core/prakiva_time.h"
 
 #include <Wire.h>
@@ -12,11 +14,8 @@ namespace prakiva
 {
     namespace
     {
-        // constexpr uint8_t I2C_SDA_PIN = 21;
-        // constexpr uint8_t I2C_SCL_PIN = 22;
-        
-        constexpr uint8_t I2C_SDA_PIN = 8;
-        constexpr uint8_t I2C_SCL_PIN = 9;
+        constexpr uint8_t I2C_SDA_PIN = PRAKIVA_RTC_SDA_GPIO;
+        constexpr uint8_t I2C_SCL_PIN = PRAKIVA_RTC_SCL_GPIO;
 
         constexpr uint32_t MIN_VALID_UNIX_TIME = 1704067200UL; // 2024-01-01 UTC
         constexpr uint32_t NTP_TIMEOUT_MS = 15000;
@@ -129,29 +128,29 @@ namespace prakiva
                 const uint32_t rtcUnix = rtcNow.unixtime();
                 if (rtcUnix >= MIN_VALID_UNIX_TIME && setSystemClock(rtcUnix))
                 {
-                    Serial.printf("[TIME] System clock restored from DS3231: %lu\n",
+                    PRAKIVA_LOGI("TIME", "System clock restored from DS3231: %lu",
                                   static_cast<unsigned long>(rtcUnix));
                 }
                 else
                 {
-                    Serial.println("[TIME] DS3231 time is not valid; phone or NTP sync is required");
+                    PRAKIVA_LOGW("TIME", "DS3231 time is not valid; phone or NTP sync is required");
                 }
             }
             else
             {
-                Serial.println("[TIME] DS3231 reports lost power; phone or NTP sync is required");
+                PRAKIVA_LOGW("TIME", "DS3231 reports lost power; phone or NTP sync is required");
             }
         }
         else
         {
-            Serial.println("[TIME] WARNING: DS3231 not detected; time will not survive power loss");
+            PRAKIVA_LOGW("TIME", "DS3231 not detected; time will not survive power loss");
         }
 
         // Preferences are separate from Wi-Fi and owner configuration namespaces.
         Preferences p;
         if (!p.begin(TIME_NAMESPACE, false))
         {
-            Serial.println("[TIME] ERROR: Cannot open time settings in NVS");
+            PRAKIVA_LOGE("TIME", "Cannot open time settings in NVS");
             return false;
         }
         if (!p.isKey(OFFSET_KEY))
@@ -161,7 +160,7 @@ namespace prakiva
         loadTimeSettings();
         timeModuleReady = true;
         clockValid = clockValid || currentUnixTime() >= MIN_VALID_UNIX_TIME;
-        Serial.printf("[TIME] Module ready; RTC=%s, clock=%s, schedule offset=%d minutes\n",
+        PRAKIVA_LOGD("TIME", "Module ready; RTC=%s, clock=%s, schedule offset=%d minutes",
                       rtcAvailable ? "available" : "unavailable",
                       clockValid ? "valid" : "invalid",
                       scheduleOffsetMinutes);
@@ -210,10 +209,10 @@ namespace prakiva
         }
 
         if (!rtcWritten && rtcAvailable)
-            Serial.println("[TIME] WARNING: System clock set, but DS3231 update did not verify");
+            PRAKIVA_LOGW("TIME", "System clock set, but DS3231 update did not verify");
         errorCode = "";
         errorMessage = "";
-        Serial.printf("[TIME] Synchronized from phone: %lu; RTC=%s\n",
+        PRAKIVA_LOGI("TIME", "Synchronized from phone: %lu; RTC=%s",
                       static_cast<unsigned long>(unixTime), rtcWritten ? "updated" : "unavailable or failed");
         return true;
     }
@@ -272,10 +271,10 @@ namespace prakiva
         }
 
         if (!rtcWritten && rtcAvailable)
-            Serial.println("[TIME] WARNING: NTP succeeded, but DS3231 update did not verify");
+            PRAKIVA_LOGW("TIME", "NTP succeeded, but DS3231 update did not verify");
         errorCode = "";
         errorMessage = "";
-        Serial.printf("[TIME] Synchronized from NTP: %lu; RTC=%s\n",
+        PRAKIVA_LOGI("TIME", "Synchronized from NTP: %lu; RTC=%s",
                       static_cast<unsigned long>(ntpTime), rtcWritten ? "updated" : "unavailable or failed");
         return true;
     }
@@ -317,7 +316,7 @@ namespace prakiva
         scheduleOffsetMinutes = offsetMinutes;
         errorCode = "";
         errorMessage = "";
-        Serial.printf("[TIME] Aquarium schedule offset set to %d minutes\n", scheduleOffsetMinutes);
+        PRAKIVA_LOGI("TIME", "Aquarium schedule offset set to %d minutes", scheduleOffsetMinutes);
         return true;
     }
 

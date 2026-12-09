@@ -1,0 +1,124 @@
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+#include "product/prakiva_resource_manager.h"
+#include "product/prakiva_endpoint_contract.h"
+#include "components/core/prakiva_remote_http_transport.h"
+#include <cassert>
+#include <vector>
+#include <stdexcept>
+#include <string>
+HostSerial Serial;bool hostAllocationFail=false;
+namespace {
+uint32_t tick=0,notifyCount=0;bool ota=false;
+struct StopWorker{};
+struct Task {void(*fn)(void*);void *context;};
+std::vector<Task> tasks;
+struct Request {uint32_t time;std::string url,args;};
+std::vector<Request> requests;
+String httpBody="{\"value\":12.5,\"ready\":false}";
+int httpCode=200;
+void runOne(size_t index){notifyCount=0;try{tasks[index].fn(tasks[index].context);}catch(const StopWorker&){} }
+}
+uint32_t millis(){return tick;}
+uint32_t ulTaskNotifyTake(int,uint32_t){if(notifyCount++)throw StopWorker{};return 1;}
+int xTaskCreatePinnedToCore(void(*fn)(void*),const char*,uint32_t,void *context,int,TaskHandle_t *handle,int){tasks.push_back({fn,context});*handle=reinterpret_cast<void*>(tasks.size());return pdPASS;}
+namespace prakiva {
+class Allocator:public ArduinoJson::Allocator {public:void *allocate(size_t n)override{return malloc(n);}void deallocate(void *p)override{free(p);}void *reallocate(void *p,size_t n)override{return realloc(p,n);}};
+ArduinoJson::Allocator *psramJsonAllocator(){static Allocator a;return &a;}
+uint32_t outEndpointFloodSeconds(){return 5;}uint32_t inEndpointFloodSeconds(){return 1;}
+bool getCurrentUnixTime(uint32_t &value){value=1800000000+tick/1000;return true;}
+bool otaActivationPending(){return ota;}bool otaTrialPending(){return false;}
+RemoteHttpResult executeRemoteHttpRequest(const String&,const String &url,const String&,bool,uint32_t,const char*,const double*,const String &arguments,const String&){requests.push_back({tick,url.c_str(),arguments.c_str()});RemoteHttpResult result;result.httpCode=httpCode;result.responseBody=httpBody;result.requestStarted=true;return result;}
+}
+int main(){using namespace prakiva;
+    ResourceRegistry registry;
+    assert(!deserializeJson(registry.data,R"([
+        {"id":"incoming","contract_version":2,"direction":"in","protocol":"http-post","path":"/reading","secret_key":"test-secret","returns":{"value":"float","ready":"bool"},"stale_after_seconds":5},
+        {"id":"poll","contract_version":2,"direction":"out","protocol":"http-get","endpoint_uri":"http://poll","poll_interval_seconds":2,"returns":{"value":"float","ready":"bool"}},
+        {"id":"command","contract_version":2,"direction":"out","protocol":"http-post","endpoint_uri":"http://command","arguments":{"speed":"int"},"command_field":"speed","returns":{"value":"float","ready":"bool"},"flood_control_seconds":10},
+        {"id":"action","contract_version":2,"direction":"in","protocol":"http-post","path":"/action","secret_key":"test-secret","response":{"message":"received"}},
+        {"id":"signal","contract_version":2,"direction":"out","protocol":"http-post","endpoint_uri":"http://signal","arguments":{"enabled":"bool"}}
+    ])"));
+    ResourceManager manager;hostAllocationFail=true;
+    assert(!manager.begin(registry)&&!manager.ready()&&tasks.empty());
+    hostAllocationFail=false;assert(manager.begin(registry));assert(tasks.size()==3&&requests.empty());
+    JsonDocument response;uint32_t retry=0,timestamp=0;double number=99;
+    JsonDocument scriptStatus,scriptValues;
+    assert(!manager.copyValues("incoming",scriptValues,nullptr,scriptStatus.to<JsonObject>()));
+    assert(scriptStatus["received"]==false&&scriptStatus["valid"]==false&&scriptStatus["busy"]==false);
+    assert(scriptStatus.size()==5&&requests.empty());
+    JsonDocument frozenStatus;frozenStatus.set(scriptStatus);
+    assert(manager.receive("/missing","http-post","test-secret","{}",response,retry)==404);
+    assert(manager.receive("/reading","http-get","test-secret","{}",response,retry)==405);
+    assert(manager.receive("/reading","http-post","bad","{}",response,retry)==401);
+    assert(!manager.readNumeric("incoming","value",number,timestamp));
+    tick=100;assert(manager.receive("/reading","http-post","test-secret","{\"value\":0,\"ready\":false}",response,retry)==429&&retry==900);
+    tick=1000;assert(manager.receive("/reading","http-post","test-secret","{\"value\":0,\"ready\":false}",response,retry)==200);
+    assert(response["accepted"]==true&&response["sample_sequence"]==1&&!response["secret_key"].is<const char*>());
+    for(int i=0;i<1000;++i){assert(manager.readNumeric("incoming","value",number,timestamp)&&number==0);assert(manager.readNumeric("incoming","ready",number,timestamp)&&number==0);}
+    assert(requests.empty());
+    assert(manager.copyValues("incoming",scriptValues,nullptr,scriptStatus.to<JsonObject>()));
+    assert(scriptStatus["received"]==true&&scriptStatus["valid"]==true&&scriptValues["value"]==0&&scriptValues["ready"]==false);
+    assert(frozenStatus["received"]==false); // Snapshot owns its captured status.
+    tick=2000;assert(manager.receive("/reading","http-post","test-secret","{\"value\":9}",response,retry)==400);
+    assert(manager.readNumeric("incoming","value",number,timestamp)&&number==0);
+    tick=3000;assert(manager.receive("/reading","http-post","test-secret","{\"value\":9,\"ready\":0}",response,retry)==400);
+    tick=4000;assert(manager.receive("/reading","http-post","test-secret",String(std::string(4097,'x')),response,retry)==413);
+    tick=6000;assert(!manager.readNumeric("incoming","value",number,timestamp));
+    scriptValues.clear();assert(!manager.copyValues("incoming",scriptValues,nullptr,scriptStatus.to<JsonObject>()));
+    assert(scriptStatus["received"]==true&&scriptStatus["valid"]==false&&scriptStatus["state"]=="STALE"&&scriptValues.isNull());
+    JsonDocument status;assert(manager.appendStatus("incoming",status.to<JsonObject>()));assert(status["valid"]==false&&status["state"]=="STALE"&&status["values"]["value"]==0);
+    tick=7000;assert(manager.receive("/action","http-post","test-secret","{}",response,retry)==200&&response["message"]=="received");assert(!manager.readNumeric("action","value",number,timestamp));
+    tick=8000;ota=true;assert(manager.receive("/reading","http-post","test-secret","{\"value\":1,\"ready\":true}",response,retry)==503);ota=false;
+    tick=9000;assert(manager.receive("/reading","http-post","test-secret","{\"value\":1,\"ready\":true}",response,retry)==200);
+    assert(manager.readNumeric("incoming","value",number,timestamp)&&number==1);
+    // The real worker code is stepped once at a time with fake clock/network/RTOS primitives.
+    tick=10000;manager.acquisitionCycle();runOne(0);assert(requests.size()==1&&manager.readNumeric("poll","value",number,timestamp)&&number==12.5);
+    tick=12000;runOne(0);assert(!manager.outBusy()); // Acquisition queues must not permanently block OTA.
+    JsonDocument arg;arg["speed"]=10;uint32_t sequence=0;
+    assert(manager.submitCommand("incoming",JsonVariantConst(),sequence,arg.as<JsonObjectConst>()));
+    assert(!manager.submitCommand("command",JsonVariantConst(),sequence,arg.as<JsonObjectConst>()));
+    assert(manager.outBusy()); // Explicit actions still retain the OTA interlock.
+    assert(!manager.copyValues("command",scriptValues,nullptr,scriptStatus.to<JsonObject>()));
+    assert(scriptStatus["busy"]==true&&scriptStatus["received"]==false);
+    assert(manager.submitCommand("command",JsonVariantConst(),sequence,arg.as<JsonObjectConst>()));
+    tick=13000;runOne(1);assert(requests.size()==1); // Shared global cooldown.
+    tick=15000;runOne(1);assert(requests.size()==2);bool success=false;assert(manager.commandCompleted("command",sequence,success)&&success);
+    assert(manager.readNumeric("command","value",number,timestamp)&&number==12.5); // OUT responses are sources too.
+    tick=16000;assert(!manager.submitCommand("command",JsonVariantConst(),sequence,arg.as<JsonObjectConst>()));runOne(1);assert(requests.size()==2);
+    assert(manager.copyValues("command",scriptValues,nullptr,scriptStatus.to<JsonObject>()));
+    assert(scriptStatus["valid"]==true&&scriptStatus["busy"]==true&&scriptStatus["received"]==true); // Busy does not discard fresh data.
+    tick=20000;manager.acquisitionCycle();runOne(0);assert(requests.size()==3);runOne(1);assert(requests.size()==3);
+    tick=25000;runOne(1);assert(requests.size()==4&&manager.commandCompleted("command",sequence,success)&&success);
+    for(int i=0;i<1000;++i){JsonDocument sample;assert(manager.copyValues("poll",sample));}assert(requests.size()==4);
+    tick=30000;manager.acquisitionCycle();httpBody="{\"value\":7}";runOne(0);assert(!manager.readNumeric("poll","value",number,timestamp)); // No partial publication.
+    JsonDocument previous;manager.appendStatus("poll",previous.to<JsonObject>());assert(previous["values"]["value"]==12.5&&previous["valid"]==false);
+    assert(!manager.copyValues("poll",scriptValues,nullptr,scriptStatus.to<JsonObject>()));
+    assert(scriptStatus["received"]==true&&scriptStatus["valid"]==false&&scriptStatus["busy"]==false);
+    JsonDocument proposed;
+    proposed["user_resources"]["incoming"].set(registry.at(0));proposed["user_resources"]["incoming"].remove("id");
+    proposed["user_resources"]["action"].set(registry.at(3));proposed["user_resources"]["action"].remove("id");
+    manager.retireIncoming(proposed.as<JsonObjectConst>());
+    tick=31000;assert(manager.receive("/reading","http-post","test-secret","{\"value\":5,\"ready\":false}",response,retry)==200);
+    proposed["user_resources"].remove("incoming");manager.retireIncoming(proposed.as<JsonObjectConst>());
+    assert(!manager.readNumeric("incoming","value",number,timestamp));
+    assert(!manager.copyValues("incoming",scriptValues,nullptr,scriptStatus.to<JsonObject>()));
+    assert(scriptStatus["received"]==true&&scriptStatus["valid"]==false&&scriptStatus["state"]=="RETIRED");
+    tick=32000;assert(manager.receive("/reading","http-post","test-secret","{\"value\":5,\"ready\":false}",response,retry)==410);
+    JsonDocument signal;signal["enabled"]=false;tick=33000;assert(!manager.submitCommand("signal",JsonVariantConst(),sequence,signal.as<JsonObjectConst>()));
+    tick=35000;httpCode=204;httpBody="";runOne(2);assert(requests.size()==6&&manager.commandCompleted("signal",sequence,success)&&success);
+    JsonDocument noData;assert(!manager.copyValues("signal",noData));
+    assert(!manager.copyValues("signal",noData,nullptr,scriptStatus.to<JsonObject>()));
+    assert(scriptStatus["received"]==false&&scriptStatus["valid"]==false&&scriptStatus["busy"]==false);
+    assert(!manager.copyValues("missing",noData,nullptr,scriptStatus.to<JsonObject>()));
+    assert(scriptStatus["state"]=="UNAVAILABLE"&&scriptStatus["valid"]==false);
+    // Accepted action-only calls have event identity without claiming business data.
+    tick=40000;assert(manager.receive("/action","http-post","test-secret","{}",response,retry)==200);
+    JsonDocument actionStatus;assert(!manager.copyValues("action",noData,nullptr,actionStatus.to<JsonObject>()));assert(actionStatus["sequence"]==2&&actionStatus["received"]==false);
+    tick=42000;assert(manager.receive("/action","http-post","wrong","{}",response,retry)==401);
+    assert(!manager.copyValues("action",noData,nullptr,actionStatus.as<JsonObject>()));assert(actionStatus["sequence"]==2);
+    assert(endpointCooldownRemaining(true,20,0xfffffff0U,100)==64); // millis() rollover.
+    assert(endpointSecretMatches("abc","abc")&&!endpointSecretMatches("abc","ab")&&!endpointSecretMatches("",""));
+    puts("Production endpoint runtime passed: authentication, atomic caches, false/zero, freshness, body limits, OTA admission, action-only endpoints, cache-only reads, both-direction sources, one outstanding invocation, required arguments, global/per-endpoint cooldowns and actual worker scheduling.");
+}

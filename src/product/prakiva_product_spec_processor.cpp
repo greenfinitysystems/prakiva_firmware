@@ -28,11 +28,6 @@ bool hasId(JsonArrayConst entries, const char *id)
     return false;
 }
 
-bool hasCapability(JsonArrayConst capabilities, const char *id)
-{
-    return hasId(capabilities, id);
-}
-
 bool hasComponent(JsonArrayConst components, const char *id)
 {
     return hasId(components, id);
@@ -62,20 +57,11 @@ bool validateUniqueIds(JsonArrayConst entries)
 } // namespace
 
 ProductSpecResult processProductSpecification(
-    const char *specificationJson,
+    JsonDocument &source,
     ComponentRegistry &registry,
-    String &capabilitiesJson,
-    String &runtimeManifestJson)
+    JsonDocument &product)
 {
-    capabilitiesJson = "";
-    runtimeManifestJson = "";
-
-    if (!specificationJson || !specificationJson[0])
-        return fail(ProductSpecError::InvalidJson);
-
-    JsonDocument source{psramJsonAllocator()};
-    if (deserializeJson(source, specificationJson) || !source.is<JsonObject>())
-        return fail(ProductSpecError::InvalidJson);
+    if (!source.is<JsonObject>()) return fail(ProductSpecError::InvalidJson);
 
     JsonObjectConst spec = source["specification"].as<JsonObjectConst>();
     const char *productId = spec["product_id"] | "";
@@ -85,8 +71,7 @@ ProductSpecResult processProductSpecification(
     JsonArrayConst resources = source["resources"].as<JsonArrayConst>();
     JsonArrayConst components = source["components"].as<JsonArrayConst>();
     JsonArrayConst capabilities = source["capabilities"].as<JsonArrayConst>();
-    JsonArrayConst mappings = source["mappings"].as<JsonArrayConst>();
-    if (resources.isNull() || components.isNull() || capabilities.isNull() || mappings.isNull())
+    if (resources.isNull() || components.isNull() || capabilities.isNull())
         return fail(ProductSpecError::MissingArray, productId);
 
     if (!validateUserResourceCapabilities(source["user_resource_capabilities"], resources.size()))
@@ -127,6 +112,10 @@ ProductSpecResult processProductSpecification(
         {
             const char *valueType = channel["valueType"] | "";
             if (!valueType[0])
+                return fail(ProductSpecError::InvalidEntry, productId);
+            if (!channel["command"].isUnbound() &&
+                (String(kind) != "actuator" || String(channel["command"] | "") !=
+                    (String(valueType) == "trigger" ? "trigger" : "state")))
                 return fail(ProductSpecError::InvalidEntry, productId);
 
             const bool needsRange = String(kind) == "sensor" ||
@@ -182,149 +171,33 @@ ProductSpecResult processProductSpecification(
         }
     }
 
-    // Virtual actuators declare private component dependencies.
-    // Binding and dependency-ordered initialization are performed by runtime.
+    // Operations declare dependencies and ownership on procedures, never drivers.
     for (JsonVariantConst component : components)
     {
-        const char *componentId = component["id"] | "";
         const char *componentType = component["component_type"] | "";
 
         if (componentType[0] &&
             String(componentType) != "sensor" &&
-            String(componentType) != "virtual_actuator" &&
             String(componentType) != "physical_actuator" &&
             String(componentType) != "remote_actuator" &&
             String(componentType) != "actuator" &&
             String(componentType) != "service")
             return fail(ProductSpecError::InvalidComponentDependency, productId);
 
-        if(String(componentType)=="virtual_actuator") {
-            JsonObjectConst inputs = component["inputs"].as<JsonObjectConst>();
-            JsonObjectConst actuatorDependencies = component["actuators"].as<JsonObjectConst>();
-            if (String(componentType) == "virtual_actuator" && !component["actuators"].is<JsonObjectConst>())
-                return fail(ProductSpecError::InvalidComponentDependency, productId);
+        if(!component["inputs"].isUnbound()||!component["actuators"].isUnbound())
+            return fail(ProductSpecError::InvalidComponentDependency, productId);
 
-            for (JsonPairConst input : inputs)
-            {
-                const char *inputId = input.key().c_str();
-                const char *sourceComponentId = input.value().as<const char *>();
-                if (!inputId || !inputId[0] || !sourceComponentId || !sourceComponentId[0])
-                    return fail(ProductSpecError::InvalidComponentDependency, productId);
-                if (String(sourceComponentId) == componentId ||
-                    !hasComponent(components, sourceComponentId))
-                    return fail(ProductSpecError::UnknownComponentDependency, productId);
-
-                bool sourceIsSensor = false;
-                for (JsonVariantConst candidate : components)
-                {
-                    if (String(candidate["id"] | "") == sourceComponentId)
-                    {
-                        const String sourceType = candidate["component_type"] | "";
-                        sourceIsSensor = sourceType == "sensor";
-                        break;
-                    }
-                }
-                if (!sourceIsSensor)
-                    return fail(ProductSpecError::InvalidComponentDependency, productId);
-            }
-            for (JsonPairConst dependency : actuatorDependencies)
-            {
-                const char *dependencyId = dependency.key().c_str();
-                const char *sourceId = dependency.value().as<const char *>();
-                if (!dependencyId || !dependencyId[0] || !sourceId || !sourceId[0] ||
-                    String(sourceId) == componentId || !hasComponent(components, sourceId))
-                    return fail(ProductSpecError::UnknownComponentDependency, productId);
-                bool sourceIsActuator = false;
-                for (JsonVariantConst candidate : components)
-                    if (String(candidate["id"] | "") == sourceId) {
-                        const String sourceType = candidate["component_type"] | "";
-                        sourceIsActuator = sourceType == "physical_actuator" || sourceType == "virtual_actuator" || sourceType == "actuator";
-                        break;
-                    }
-                if (!sourceIsActuator) return fail(ProductSpecError::InvalidComponentDependency, productId);
-            }
-        }
-        else if(!component["inputs"].isNull() || !component["actuators"].isNull() || !component["parameters"].isNull())
+        if(!component["parameters"].isNull())
             return fail(ProductSpecError::InvalidEntry,productId);
     }
 
-    // Validate every capability/channel mapping before creating component instances.
-    for (JsonVariantConst mapping : mappings)
-    {
-        const char *capabilityId = mapping["capability_id"] | "";
-        const char *channelId = mapping["channel_id"] | "";
-        const char *componentId = mapping["component_id"] | "";
-        const char *endpoint = mapping["endpoint"] | "";
-        if (!capabilityId[0] || !channelId[0] || !componentId[0] || !endpoint[0])
-            return fail(ProductSpecError::InvalidMapping, productId);
-        if (!hasCapability(capabilities, capabilityId))
-            return fail(ProductSpecError::UnknownCapability, productId);
-        if (!hasComponent(components, componentId))
-            return fail(ProductSpecError::UnknownComponent, productId);
-
-        bool channelFound = false;
-        for (JsonVariantConst capability : capabilities)
-        {
-            if (String(capability["id"] | "") != capabilityId)
-                continue;
-            JsonArrayConst channels = capability["channels"].as<JsonArrayConst>();
-            for (JsonVariantConst channel : channels)
-                if (String(channel["id"] | "") == channelId)
-                    channelFound = true;
-        }
-        if (!channelFound)
+    // Each public channel owns its binding. Discovery and runtime use the same document.
+    for (JsonObjectConst capability : capabilities) for (JsonObjectConst channel : capability["channels"].as<JsonArrayConst>()) {
+        const char *componentId = channel["binding"]["component_id"] | "";
+        if (!*componentId || !hasComponent(components, componentId))
             return fail(ProductSpecError::InvalidMapping, productId);
     }
-
-    // Build all views before creating instances. The source document is never modified.
-    JsonDocument capabilitiesView{psramJsonAllocator()};
-    capabilitiesView["product_id"] = productId;
-    if (!source["user_resource_capabilities"].isUnbound())
-        capabilitiesView["user_resource_capabilities"].set(source["user_resource_capabilities"]);
-    capabilitiesView["capabilities"].set(source["capabilities"]);
-    capabilitiesView["user_component_capabilities"].set(source["user_component_capabilities"]);
-    JsonArray sensorSourcesView=capabilitiesView["sensor_sources"].to<JsonArray>();
-    for(JsonVariantConst component:components) {
-        if(String(component["component_type"] | "")!="sensor")continue;
-        const char *id=component["id"] | "";
-        JsonObject item=sensorSourcesView.add<JsonObject>();
-        item["component_id"]=id;item["driver"]=component["driver"];item["user_defined"]=component["user_defined"]|false;
-        item["resource_binding"]="in";
-        if(String(component["driver"] | "")!="ResourceSensorDriver") {
-            item["default_source"]["resource_id"]=String("local:")+id;
-            item["default_source"]["return_field"]="value";
-        }
-        for(JsonVariantConst mapping:mappings)if(String(mapping["component_id"] | "")==id) {
-            item["capability_id"]=mapping["capability_id"];item["channel_id"]=mapping["channel_id"];break;
-        }
-    }
-
-    JsonArray remoteActuatorsView = capabilitiesView["remote_actuators"].to<JsonArray>();
-    for (JsonVariantConst component : components) {
-        if (String(component["component_type"] | "") != "remote_actuator") continue;
-        const char *componentId = component["id"] | "";
-        JsonObject item = remoteActuatorsView.add<JsonObject>();
-        item["component_id"] = componentId;
-        item["driver"] = component["driver"] | "";
-        item["user_defined"] = component["user_defined"] | false;
-        item["resource_binding"].set(component["resource_binding"]);
-        for (JsonVariantConst mapping : mappings) {
-            if (String(mapping["component_id"] | "") != componentId) continue;
-            item["capability_id"] = mapping["capability_id"] | "";
-            item["channel_id"] = mapping["channel_id"] | "";
-            break;
-        }
-    }
-
-    JsonDocument runtimeView{psramJsonAllocator()};
-    runtimeView["product_id"] = productId;
-    runtimeView["resources"].set(source["resources"]);
-    runtimeView["components"].set(source["components"]);
-    runtimeView["mappings"].set(source["mappings"]);
-    if (source["history_policy"].is<JsonObject>()) runtimeView["history_policy"].set(source["history_policy"]);
-
-    if (serializeJson(capabilitiesView, capabilitiesJson) == 0 ||
-        serializeJson(runtimeView, runtimeManifestJson) == 0)
+    if (source.overflowed())
         return fail(ProductSpecError::ProjectionFailed, productId);
 
     ProductSpecResult result;
@@ -339,6 +212,7 @@ ProductSpecResult processProductSpecification(
         ++result.componentsCreated;
     }
 
+    product = std::move(source);
     result.success = true;
     result.error = ProductSpecError::None;
     return result;

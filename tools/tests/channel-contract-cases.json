@@ -1,0 +1,367 @@
+[
+  {
+    "name": "analog",
+    "product": {
+      "capabilities": [
+        {
+          "id": "load",
+          "name": "Load",
+          "kind": "actuator",
+          "channels": [
+            {
+              "id": "output",
+              "label": "Output",
+              "valueType": "analog",
+              "min": -20,
+              "max": 20,
+              "supportedPolicies": [
+                "resource_value"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "input": {
+      "user_resources": {
+        "feed": {
+          "returns": {
+            "value": "float"
+          }
+        }
+      },
+      "app_configuration": {
+        "controls": {
+          "load": {
+            "channelPolicies": {
+              "output": "slave"
+            },
+            "inlineConfigurations": {
+              "output": {
+                "resource_id": "feed",
+                "return_field": "value",
+                "safe_value": -10
+              }
+            }
+          }
+        }
+      }
+    },
+    "expected": {
+      "user_resources": {
+        "feed": {
+          "returns": {
+            "value": "float"
+          }
+        }
+      },
+      "app_configuration": {
+        "controls": {
+          "load": {
+            "channelPolicies": {
+              "output": "resource_value"
+            },
+            "inlineConfigurations": {
+              "output": {
+                "source": {
+                  "resource_id": "function:migration_command_62bd5184",
+                  "return_field": "command"
+                },
+                "safe_value": 0.25
+              }
+            }
+          }
+        }
+      },
+      "channel_command_version": 1,
+      "functions": {
+        "migration_command_62bd5184": {
+          "source": "-- Migrated channel command; edit the logic in this function.\nlocal x=resources[\"feed\"][\"value\"]\nif x < -20.000000000 or x > 20.000000000 then return {command=0.250000000} end\nreturn {command=(x-(-20.000000000))/(40.000000000)}",
+          "returns": {
+            "command": "float"
+          },
+          "dependencies": [],
+          "sensor_dependencies": [],
+          "actuator_dependencies": [],
+          "resource_dependencies": [
+            "feed"
+          ]
+        }
+      }
+    },
+    "samples": [
+      {
+        "value": 5,
+        "command": 0.625
+      },
+      {
+        "value": 21,
+        "command": 0.25
+      },
+      {
+        "value": -21,
+        "command": 0.25
+      },
+      {
+        "value": 0,
+        "command": 0.5
+      }
+    ]
+  },
+  {
+    "name": "binary_bool",
+    "product": {
+      "capabilities": [
+        {
+          "id": "load",
+          "name": "Load",
+          "kind": "actuator",
+          "channels": [
+            {
+              "id": "output",
+              "label": "Output",
+              "valueType": "binary",
+              "min": 0,
+              "max": 1,
+              "supportedPolicies": [
+                "resource_value"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "input": {
+      "user_resources": {
+        "feed": {
+          "returns": {
+            "value": "bool"
+          }
+        }
+      },
+      "app_configuration": {
+        "controls": {
+          "load": {
+            "channelPolicies": {
+              "output": "slave"
+            },
+            "inlineConfigurations": {
+              "output": {
+                "resource_id": "feed",
+                "return_field": "value",
+                "safe_value": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "expected": {
+      "user_resources": {
+        "feed": {
+          "returns": {
+            "value": "bool"
+          }
+        }
+      },
+      "app_configuration": {
+        "controls": {
+          "load": {
+            "channelPolicies": {
+              "output": "resource_value"
+            },
+            "inlineConfigurations": {
+              "output": {
+                "source": {
+                  "resource_id": "function:migration_command_62bd5184",
+                  "return_field": "command"
+                },
+                "safe_value": 1
+              }
+            }
+          }
+        }
+      },
+      "channel_command_version": 1,
+      "functions": {
+        "migration_command_62bd5184": {
+          "source": "-- Migrated channel command; edit the logic in this function.\nlocal x=resources[\"feed\"][\"value\"] and 1.0 or 0.0\nif x < 0.000000000 or x > 1.000000000 or (x ~= 0 and x ~= 1) then return {command=1.000000000} end\nreturn {command=x}",
+          "returns": {
+            "command": "float"
+          },
+          "dependencies": [],
+          "sensor_dependencies": [],
+          "actuator_dependencies": [],
+          "resource_dependencies": [
+            "feed"
+          ]
+        }
+      }
+    },
+    "samples": [
+      {
+        "value": true,
+        "command": 1
+      },
+      {
+        "value": false,
+        "command": 0
+      }
+    ]
+  },
+  {
+    "name": "binary_integer",
+    "product": {
+      "capabilities": [
+        {
+          "id": "load",
+          "name": "Load",
+          "kind": "actuator",
+          "channels": [
+            {
+              "id": "output",
+              "label": "Output",
+              "valueType": "binary",
+              "min": 0,
+              "max": 1,
+              "supportedPolicies": [
+                "resource_value"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "input": {
+      "user_resources": {
+        "feed": {
+          "returns": {
+            "value": "int"
+          }
+        }
+      },
+      "app_configuration": {
+        "controls": {
+          "load": {
+            "channelPolicies": {
+              "output": "slave"
+            },
+            "inlineConfigurations": {
+              "output": {
+                "resource_id": "feed",
+                "return_field": "value",
+                "safe_value": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "expected": {
+      "user_resources": {
+        "feed": {
+          "returns": {
+            "value": "int"
+          }
+        }
+      },
+      "app_configuration": {
+        "controls": {
+          "load": {
+            "channelPolicies": {
+              "output": "resource_value"
+            },
+            "inlineConfigurations": {
+              "output": {
+                "source": {
+                  "resource_id": "function:migration_command_62bd5184",
+                  "return_field": "command"
+                },
+                "safe_value": 0
+              }
+            }
+          }
+        }
+      },
+      "channel_command_version": 1,
+      "functions": {
+        "migration_command_62bd5184": {
+          "source": "-- Migrated channel command; edit the logic in this function.\nlocal x=resources[\"feed\"][\"value\"]\nif x < 0.000000000 or x > 1.000000000 or (x ~= 0 and x ~= 1) then return {command=0.000000000} end\nreturn {command=x}",
+          "returns": {
+            "command": "float"
+          },
+          "dependencies": [],
+          "sensor_dependencies": [],
+          "actuator_dependencies": [],
+          "resource_dependencies": [
+            "feed"
+          ]
+        }
+      }
+    },
+    "samples": [
+      {
+        "value": 1,
+        "command": 1
+      },
+      {
+        "value": 0,
+        "command": 0
+      },
+      {
+        "value": 2,
+        "command": 0
+      }
+    ]
+  },
+  {
+    "name": "tiny_analog_range",
+    "product": {
+      "capabilities": [
+        {
+          "id": "load",
+          "name": "Load",
+          "kind": "actuator",
+          "channels": [
+            {
+              "id": "output",
+              "label": "Output",
+              "valueType": "analog",
+              "min": 0,
+              "max": 1e-40,
+              "supportedPolicies": [
+                "resource_value"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "input": {
+      "user_resources": {
+        "feed": {
+          "returns": {
+            "value": "float"
+          }
+        }
+      },
+      "app_configuration": {
+        "controls": {
+          "load": {
+            "channelPolicies": {
+              "output": "slave"
+            },
+            "inlineConfigurations": {
+              "output": {
+                "resource_id": "feed",
+                "return_field": "value",
+                "safe_value": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "valid": false
+  }
+]

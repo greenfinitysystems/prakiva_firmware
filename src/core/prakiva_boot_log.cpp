@@ -1,3 +1,4 @@
+#include "core/prakiva_psram_allocator.h"
 #include "core/prakiva_boot_log.h"
 #include "core/prakiva_storage.h"
 #include "core/prakiva_time.h"
@@ -9,7 +10,7 @@ namespace {
 constexpr char PATH[] = "/last_boot.json";
 constexpr char TMP[] = "/last_boot.tmp";
 constexpr size_t MAX_ENTRIES = 32;
-JsonDocument record;
+JsonDocument record{psramJsonAllocator()};
 bool ready = false;
 bool hasWarnings = false;
 bool hasFailures = false;
@@ -29,7 +30,7 @@ const char *resetReasonName(esp_reset_reason_t reason) {
     }
 }
 bool persist() {
-    if (!ready) return false;
+    if (!ready || record.overflowed()) return false;
     File f = LittleFS.open(TMP, "w");
     if (!f) return false;
     const size_t written = serializeJson(record, f);
@@ -72,6 +73,7 @@ bool beginBootLog() {
     record["truncated"] = false;
     record["entries"].to<JsonArray>();
     append("info", "storage", "LittleFS mounted; boot recording started");
+    if (record.overflowed()) { ready = false; return false; }
     return LittleFS.exists(PATH);
 }
 void bootLogInfo(const char *stage, const String &message) { append("info", stage, message); }
@@ -96,7 +98,7 @@ void addLastBootLog(JsonObject data) {
     if (!data["available"].as<bool>()) return;
     File f = LittleFS.open(PATH, "r");
     if (!f) { data["available"] = false; return; }
-    JsonDocument saved;
+    JsonDocument saved{psramJsonAllocator()};
     const auto err = deserializeJson(saved, f);
     f.close();
     if (err || !saved["entries"].is<JsonArray>()) { data["available"] = false; data["error"] = "BOOT_LOG_INVALID"; return; }

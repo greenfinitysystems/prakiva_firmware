@@ -18,11 +18,7 @@ enum class ProductComponentInitializationError : uint8_t
     InvalidComponentDeclaration,
     SensorInterfaceMismatch,
     ReservedLegacySensorInterfaceCode,
-    VirtualActuatorInterfaceMismatch,
-    InputBindingFailed,
-    ActuatorBindingFailed,
-    DependencyCycle,
-    DependencyNotReady,
+    ActuatorInterfaceMismatch,
     ComponentBeginFailed
 };
 
@@ -34,16 +30,16 @@ struct ProductComponentInitializationResult
     size_t initializedCount = 0;
 };
 
-// Binds declared actuator inputs and initializes all components in a
-// stable dependency order. Independent components retain specification order.
+// Binds product resources and initializes drivers in declaration order.
+// Procedure dependencies/ownership are managed exclusively by the procedure runtime.
 ProductComponentInitializationResult initializeProductComponents(
-    const String &runtimeManifestJson,
+    JsonObjectConst manifest,
     ComponentRegistry &registry,
     const ResourceRegistry &resources,
     const String &configurationJson = String());
 
 // Validate remote actuator bindings against the product manifest.
-bool validateRemoteActuatorConfiguration(const String &runtimeManifestJson,
+bool validateRemoteActuatorConfiguration(JsonObjectConst manifest,
     ComponentRegistry &registry, JsonObjectConst configuration, String &errorMessage);
 
 

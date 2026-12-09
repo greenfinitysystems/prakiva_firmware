@@ -1,3 +1,5 @@
+#include "core/prakiva_log.h"
+#include "core/prakiva_psram_allocator.h"
 #include "core/prakiva_history.h"
 #include "core/prakiva_history_columns.h"
 #include "core/prakiva_data_acquisition.h"
@@ -65,7 +67,7 @@ bool ensureHistoryFile() {
     if(!LittleFS.rename(HISTORY_PATH,BACKUP_PATH)){LittleFS.remove(TEMP_PATH);return false;}
     if(!LittleFS.rename(TEMP_PATH,HISTORY_PATH)){LittleFS.rename(BACKUP_PATH,HISTORY_PATH);return false;}
     LittleFS.remove(BACKUP_PATH);
-    Serial.println("[HISTORY] Sensor topology changed; retained columns preserved by component ID");
+    PRAKIVA_LOGI("HISTORY", "Sensor topology changed; retained columns preserved by component ID");
     return true;
 }
 
@@ -133,18 +135,17 @@ bool appendWithRetention(const String &row) {
 }
 }
 
-bool beginHistoryService(ComponentRegistry &registry, const String &runtimeManifestJson) {
-    if(!isStorageReady()) { Serial.println("[HISTORY] Disabled: storage unavailable"); return false; }
-    JsonDocument manifest;
-    if (deserializeJson(manifest, runtimeManifestJson) || !manifest["history_policy"].is<JsonObject>()) {
-        Serial.println("[HISTORY] Disabled: Product Specification has no valid history_policy"); return false;
+bool beginHistoryService(ComponentRegistry &registry, JsonObjectConst manifest) {
+    if(!isStorageReady()) { PRAKIVA_LOGW("HISTORY", "Disabled: storage unavailable"); return false; }
+    if (!manifest["history_policy"].is<JsonObjectConst>()) {
+        PRAKIVA_LOGW("HISTORY", "Disabled: Product Specification has no valid history_policy"); return false;
     }
     JsonObjectConst policy=manifest["history_policy"].as<JsonObjectConst>();
-    if (!(policy["enabled"] | false)) { Serial.println("[HISTORY] Disabled by Product Specification"); return false; }
+    if (!(policy["enabled"] | false)) { PRAKIVA_LOGI("HISTORY", "Disabled by Product Specification"); return false; }
     aggregationWindowSeconds=policy["aggregation_window_seconds"] | 12U;
     retentionPoints=policy["retention_points"] | 288U;
     if(aggregationWindowSeconds<2 || aggregationWindowSeconds>86400 || retentionPoints==0 || retentionPoints>288) {
-        Serial.println("[HISTORY] Disabled: invalid history policy values"); return false;
+        PRAKIVA_LOGW("HISTORY", "Disabled: invalid history policy values"); return false;
     }
     sensorCount=0; expectedHeader="timestamp";
     for(size_t i=0;i<registry.instanceCount() && sensorCount<MAX_SENSORS;++i) {
@@ -152,17 +153,17 @@ bool beginHistoryService(ComponentRegistry &registry, const String &runtimeManif
         if(!c || !c->asSensorDriver()) continue;
         sensorIds[sensorCount]=id; expectedHeader += ","; expectedHeader += sensorIds[sensorCount]; ++sensorCount;
     }
-    if(sensorCount==0) { Serial.println("[HISTORY] No sensors registered"); return false; }
+    if(sensorCount==0) { PRAKIVA_LOGW("HISTORY", "No sensors registered"); return false; }
     // Recover interrupted compaction before validating the active CSV.
     if(!LittleFS.exists(HISTORY_PATH) && LittleFS.exists(BACKUP_PATH)) LittleFS.rename(BACKUP_PATH,HISTORY_PATH);
     LittleFS.remove(TEMP_PATH);
-    if(!ensureHistoryFile() || !repairHistoryRows()) { Serial.println("[HISTORY] Could not prepare/recover CSV file"); return false; }
+    if(!ensureHistoryFile() || !repairHistoryRows()) { PRAKIVA_LOGE("HISTORY", "Could not prepare/recover CSV file"); return false; }
     uint32_t now=0;
     if(getCurrentUnixTime(now)) nextWindow=((now/aggregationWindowSeconds)+1)*aggregationWindowSeconds;
     else nextWindow=0;
     for(size_t i=0;i<sensorCount;++i) aggregates[i]=Aggregate{};
     pending=false; ready=true;
-    Serial.printf("[HISTORY] Ready: sensors=%u window=%us retention=%u\n",static_cast<unsigned>(sensorCount),static_cast<unsigned>(aggregationWindowSeconds),static_cast<unsigned>(retentionPoints));
+    PRAKIVA_LOGI("HISTORY", "Ready: sensors=%u window=%us retention=%u",static_cast<unsigned>(sensorCount),static_cast<unsigned>(aggregationWindowSeconds),static_cast<unsigned>(retentionPoints));
     return true;
 }
 
@@ -194,10 +195,16 @@ void historyRecord() {
 }
 
 void historyFlush() {
+    static bool failureReported=false;
     if(!ready || !pending) return;
     if(appendWithRetention(pendingRow)) {
+        if(failureReported)PRAKIVA_LOGI("HISTORY", "Storage writes recovered");
+        failureReported=false;
         pending=false; pendingRow="";
-    } else Serial.println("[HISTORY] WARNING: failed to persist completed history row; will retry");
+    } else if(!failureReported) {
+        PRAKIVA_LOGE("HISTORY", "Cannot persist completed history row; will retry");
+        failureReported=true;
+    }
 }
 
 bool appendSensorHistoryInternal(const char *componentId, size_t limit, JsonArray output) {
@@ -229,7 +236,7 @@ bool appendSensorHistoryInternal(const char *componentId, size_t limit, JsonArra
     return true;
 }
 HistoryService history;
-bool HistoryService::begin(ComponentRegistry &registry, const String &manifest) { return beginHistoryService(registry, manifest); }
+bool HistoryService::begin(ComponentRegistry &registry, JsonObjectConst manifest) { return beginHistoryService(registry, manifest); }
 void HistoryService::record() { historyRecord(); }
 void HistoryService::flush() { historyFlush(); }
 bool HistoryService::appendSensorHistory(const char *componentId, size_t limit, JsonArray output) { return appendSensorHistoryInternal(componentId, limit, output); }

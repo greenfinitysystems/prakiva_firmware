@@ -23,10 +23,17 @@ PolicyEvaluationResult ThresholdRulesEvaluator::evaluate(
     const char *lowAction = policy["lowAction"] | "";
     const char *highAction = policy["highAction"] | "";
     double low, high;
-    if (!*componentId || !readNumber(policy["lowThreshold"], low) ||
+    const char *resourceId=policy["resource_id"]|"";
+    if ((!*componentId && !*resourceId) || !readNumber(policy["lowThreshold"], low) ||
         !readNumber(policy["highThreshold"], high) || !(low < high) ||
         (strcmp(lowAction,"on") && strcmp(lowAction,"off")) ||
         (strcmp(highAction,"on") && strcmp(highAction,"off"))) return result;
+    double reading=0;
+    if(*resourceId) {
+        JsonVariantConst cached=context.endpoints[resourceId][policy["return_field"]|""];
+        if(cached.is<bool>())reading=cached.as<bool>()?1.0:0.0;
+        else if(!readNumber(cached,reading))return result;
+    } else {
     const SensorSnapshotEntry *entry = nullptr;
     for (size_t i=0; i<context.inputs.sensorCount; ++i)
         if (context.inputs.sensors[i].componentId == componentId) {
@@ -39,8 +46,9 @@ PolicyEvaluationResult ThresholdRulesEvaluator::evaluate(
     const String &raw = entry->reading.value.numericValue;
     const char *begin = raw.c_str();
     char *end = nullptr;
-    const double reading = strtod(begin, &end);
+    reading = strtod(begin, &end);
     if (end == begin || !end || *end != '\0' || !isfinite(reading)) return result;
+    }
     ThresholdState state{};
     if (previousState.version == 1 && previousState.size == sizeof(state))
         memcpy(&state, previousState.bytes, sizeof(state));

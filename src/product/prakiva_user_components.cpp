@@ -29,8 +29,8 @@ bool migrateUserComponentsDocument(JsonObject config,JsonObjectConst product,std
             if(endpoint) {
                 if(strstr(source,"resources")) {
                     bool matched=false;
-                    for(JsonPairConst resource:endpoints)if(!strcmp(resource.value()["direction"]|"","in")&&strstr(source,resource.key().c_str())){addDependency(dependencies,resource.key().c_str());matched=true;}
-                    if(!matched&&!strstr(source,"local:"))for(JsonPairConst resource:endpoints)if(!strcmp(resource.value()["direction"]|"","in"))addDependency(dependencies,resource.key().c_str());
+                    for(JsonPairConst resource:endpoints)if(resource.value()["returns"].size()>0&&strstr(source,resource.key().c_str())){addDependency(dependencies,resource.key().c_str());matched=true;}
+                    if(!matched&&!strstr(source,"local:"))for(JsonPairConst resource:endpoints)if(resource.value()["returns"].size()>0)addDependency(dependencies,resource.key().c_str());
                 }
             }
             else {
@@ -93,15 +93,19 @@ bool composeUserComponentsDocument(JsonObjectConst config,JsonDocument &product,
             const char *id=pair.key().c_str();JsonObjectConst d=pair.value();const char *capId=d["capability_id"]|"";
             if(pair.key().size()!=strlen(id)||!identifier(id)||!identifier(capId)||d["capability_id"].as<JsonString>().size()!=strlen(capId)||hasId(product["resources"],id)||hasId(product["components"],id)||hasId(product["capabilities"],capId)||!config["user_resources"][id].isUnbound()){error=std::string("Conflicting component identifier: ")+id;return false;}
             if(d.isNull()||!d["name"].is<const char *>()||!strlen(d["name"].as<const char *>())||(d["name"].as<JsonString>().size()>80||d["name"].as<JsonString>().size()!=strlen(d["name"].as<const char *>()))||!d["unit"].is<const char *>()||(d["unit"].as<JsonString>().size()>24||d["unit"].as<JsonString>().size()!=strlen(d["unit"].as<const char *>()))||!finite(d["min"])||!finite(d["max"])||d["min"].as<double>()>=d["max"].as<double>()){error=std::string("Invalid component declaration: ")+id;return false;}
-            for(JsonPairConst field:d){const char *k=field.key().c_str();if(strcmp(k,"capability_id")&&strcmp(k,"name")&&strcmp(k,"unit")&&strcmp(k,"min")&&strcmp(k,"max")&&(sensor||(strcmp(k,"value_type")&&strcmp(k,"safe_value")))){error="Unknown component setting";return false;}}
+            for(JsonPairConst field:d){const char *k=field.key().c_str();if(strcmp(k,"capability_id")&&strcmp(k,"name")&&strcmp(k,"unit")&&strcmp(k,"min")&&strcmp(k,"max")&&(sensor||(strcmp(k,"value_type")&&strcmp(k,"safe_value")&&strcmp(k,"procedure_id")))){error="Unknown component setting";return false;}}
             const char *type=sensor?"analog":d["value_type"]|"";
-            if(!sensor && ((fabs(d["min"].as<double>())>1e9 || fabs(d["max"].as<double>())>1e9) || (strcmp(type,"analog")&&strcmp(type,"binary"))||!finite(d["safe_value"])||d["safe_value"].as<double>()<d["min"].as<double>()||d["safe_value"].as<double>()>d["max"].as<double>()||(!strcmp(type,"binary")&&(d["min"]!=0||d["max"]!=1||(d["safe_value"]!=0&&d["safe_value"]!=1))))){error="Invalid actuator range or safe value";return false;}
-            JsonObject c=product["components"].as<JsonArray>().add<JsonObject>();c["id"]=id;c["driver"]=sensor?"ResourceSensorDriver":"RemoteHttpActuatorDriver";c["component_type"]=sensor?"sensor":"remote_actuator";c["user_defined"]=true;c["unit"].set(d["unit"]);if(!sensor)c["resource_binding"]="out";
+            if(!sensor && ((fabs(d["min"].as<double>())>1e9 || fabs(d["max"].as<double>())>1e9) || (strcmp(type,"analog")&&strcmp(type,"binary")&&strcmp(type,"trigger"))||!finite(d["safe_value"])||d["safe_value"].as<double>()<d["min"].as<double>()||d["safe_value"].as<double>()>d["max"].as<double>()||(!strcmp(type,"binary")&&(d["min"]!=0||d["max"]!=1||(d["safe_value"]!=0&&d["safe_value"]!=1))))){error="Invalid actuator range or safe value";return false;}
+            const bool trigger=!sensor&&!strcmp(type,"trigger");
+            if(trigger&&(d["min"]!=0||d["max"]!=1||d["safe_value"]!=0||std::string(d["unit"]|"")!="")){error="Trigger actuators use the 0/1 event domain with safe value 0 and no unit";return false;}
+            if(trigger&&(!d["procedure_id"].is<const char*>()||(!config["procedures"][d["procedure_id"].as<const char*>()].is<JsonObjectConst>()&&!product["procedures"][d["procedure_id"].as<const char*>()].is<JsonObjectConst>()))){error="Trigger actuator requires an existing procedure";return false;}
+            JsonObject c=product["components"].as<JsonArray>().add<JsonObject>();c["id"]=id;c["driver"]=sensor?"ResourceSensorDriver":trigger?"ProcedureActuatorDriver":"RemoteHttpActuatorDriver";c["component_type"]=sensor?"sensor":trigger?"actuator":"remote_actuator";if(trigger){c["procedure_id"].set(d["procedure_id"]);}c["user_defined"]=true;c["unit"].set(d["unit"]);if(!sensor&&!trigger)c["resource_binding"]="out";else if(sensor)c["source_editable"]=true;
             if(!sensor){c["min"].set(d["min"]);c["max"].set(d["max"]);c["value_type"]=type;c["safe_value"].set(d["safe_value"]);}
             JsonObject capability=product["capabilities"].as<JsonArray>().add<JsonObject>();capability["id"]=capId;capability["name"].set(d["name"]);capability["kind"]=sensor?"sensor":"actuator";capability["user_defined"]=true;
             JsonObject channel=capability["channels"].to<JsonArray>().add<JsonObject>();channel["id"]=sensor?"value":"output";channel["label"].set(d["name"]);channel["unit"].set(d["unit"]);channel["valueType"]=type;channel["min"].set(d["min"]);channel["max"].set(d["max"]);
-            JsonArray policies=channel["supportedPolicies"].to<JsonArray>();if(!sensor){policies.add(!strcmp(type,"binary")?"binary_curve":"analog_curve");policies.add("manual_binary");policies.add("threshold_rules");}
-            JsonObject mapping=product["mappings"].as<JsonArray>().add<JsonObject>();mapping["capability_id"]=capId;mapping["channel_id"]=sensor?"value":"output";mapping["component_id"]=id;mapping["endpoint"]=sensor?"get":"get_set";
+            channel["binding"]["component_id"]=id;
+            if(!sensor)channel["command"]=trigger?"trigger":"state";
+            JsonArray policies=channel["supportedPolicies"].to<JsonArray>();if(trigger){policies.add("trigger");policies.add("event_control");}else if(!sensor){policies.add(!strcmp(type,"binary")?"binary_curve":"analog_curve");policies.add("manual_binary");policies.add("event_control");policies.add("threshold_rules");policies.add("resource_value");}
         }
     }
     // Referential integrity uses the complete proposed declarations, never the live registry.
@@ -119,7 +123,7 @@ bool composeUserComponentsDocument(JsonObjectConst config,JsonDocument &product,
         const char *type="";
         if(!strncmp(id,"function:",9))type=config["functions"][id+9]["returns"][field]|"";
         else if(!strncmp(id,"local:",6)) {for(JsonObjectConst c:product["components"].as<JsonArrayConst>())if(!strcmp(c["id"]|"",id+6)&&!strcmp(c["component_type"]|"","sensor")&&strcmp(c["driver"]|"","ResourceSensorDriver")&&!strcmp(field,"value"))type="float";}
-        else if(!strcmp(config["user_resources"][id]["direction"]|"","in"))type=config["user_resources"][id]["returns"][field]|"";
+        else if(config["user_resources"][id]["returns"].size()>0)type=config["user_resources"][id]["returns"][field]|"";
         if(strcmp(type,"float")&&strcmp(type,"int")&&strcmp(type,"bool")){error="Sensor uses a removed or incompatible source";return false;}
     }
     for(JsonPairConst binding:config["remote_actuators"].as<JsonObjectConst>()) {
@@ -134,7 +138,7 @@ bool composeUserComponentsDocument(JsonObjectConst config,JsonDocument &product,
             const char *id=dep.as<const char *>();bool found=false;
             if(!strcmp(kind,"sensor_dependencies"))found=componentKind(id,"sensor");
             else if(!strcmp(kind,"actuator_dependencies"))found=componentKind(id,"actuator");
-            else if(!strcmp(kind,"resource_dependencies"))found=!strcmp(config["user_resources"][id]["direction"]|"","in");
+            else if(!strcmp(kind,"resource_dependencies"))found=config["user_resources"][id].is<JsonObjectConst>();
             else found=config["functions"][id].is<JsonObjectConst>();
             if(!found){error=std::string("Function ")+function.key().c_str()+" uses removed dependency: "+id;return false;}
         }
@@ -150,7 +154,7 @@ bool composeUserComponentsDocument(JsonObjectConst config,JsonDocument &product,
             }
             if(!channelFound){error=std::string("Policy uses removed actuator: ")+capId;return false;}
             if(!policySupported){error="Policy is unsupported by the proposed actuator type";return false;}
-            if(!strcmp(type,"threshold_rules")) {
+            if(!strcmp(type,"threshold_rules") && control.value()["inlineConfigurations"][policy.key().c_str()]["resource_id"].isUnbound()) {
                 std::string sensor=control.value()["inlineConfigurations"][policy.key().c_str()]["sensorId"]|"";
                 bool found=false;for(JsonObjectConst capability:product["capabilities"].as<JsonArrayConst>())if(!strcmp(capability["kind"]|"","sensor"))for(JsonObjectConst channel:capability["channels"].as<JsonArrayConst>())if(sensor==std::string(capability["id"]|"")+"."+(channel["id"]|""))found=true;
                 if(!found){error="Threshold policy uses a removed sensor";return false;}

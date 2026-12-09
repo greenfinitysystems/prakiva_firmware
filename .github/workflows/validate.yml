@@ -1,0 +1,27 @@
+name: Validate firmware
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  firmware:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            .pio/host-tools
+            .pio/runtime-sources
+          key: pio-windows-${{ hashFiles('platformio.ini', 'scripts/prepare_lua.py') }}
+      - run: python -m pip install platformio==6.2.0
+      - run: python tools/validate.py
+      - run: python -m platformio run -e esp32-s3-devkitc-1-dev
+      - run: python tools/check_logging.py --images
+      - uses: actions/upload-artifact@v4
+        with:
+          name: validated-firmware
+          path: .pio/build/esp32-s3-devkitc-1/firmware.bin

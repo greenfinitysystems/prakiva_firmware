@@ -10,6 +10,7 @@ public:
     bool begin() override;
     ComponentStatus status() const override { return _status; }
     bool get(SensorValue &reading) override;
+    void update() override;
 private:
     int _gpio = -1;
     ComponentStatus _status = ComponentStatus::NotInitialized;

@@ -36,7 +36,9 @@ def main():
         return obj['data']
 
     token = api('authenticate_owner', user_id=a.user, password=getpass.getpass('Owner password: '))['session_token']
-    original = api('get_configuration').get('configuration')
+    original_record = api('get_configuration')
+    expected_revision = original_record.get('configuration_revision', 0)
+    original = original_record.get('configuration')
     if not isinstance(original, dict):
         raise RuntimeError('Save a normal app configuration first; this test will not create a replacement configuration.')
     config = copy.deepcopy(original)
@@ -48,26 +50,25 @@ def main():
     else:
         if any(name in resources for name in names):
             raise RuntimeError('Test IDs already exist; use --cleanup or inspect configuration first.')
-        resources[names[0]] = dict(direction='in', protocol='http-post', endpoint_uri='http://127.0.0.1/bench/read', request={'include_controller_time': True, 'additional_json': {'algorithm': 'test'}}, returns={'value': 'float', 'valid': 'bool'})
-        resources[names[1]] = dict(direction='out', protocol='http-post', endpoint_uri='http://127.0.0.1/bench/write', command_field='value')
-    if input('Save bench configuration and reboot? [y/N] ').lower() != 'y':
+        resources[names[0]] = dict(contract_version=2, direction='out', poll_interval_seconds=5, protocol='http-post', endpoint_uri='http://127.0.0.1/bench/read', request={'include_controller_time': True, 'additional_json': {'algorithm': 'test'}}, returns={'value': 'float', 'valid': 'bool'})
+        resources[names[1]] = dict(contract_version=2, direction='out', protocol='http-post', endpoint_uri='http://127.0.0.1/bench/write', command_field='value', arguments={'value':'float'})
+    if input('Save bench configuration? [y/N] ').lower() != 'y':
         return
     with a.backup.open('x', encoding='utf-8') as f:
         json.dump(original, f, indent=2)
     if not a.cleanup:
-        for label, field, value in [('invalid direction', 'direction', 'in-out'), ('unsupported protocol', 'protocol', 'mqtt'), ('missing returns', 'returns', {})]:
+        for label, field, value in [('invalid direction', 'direction', 'in-out'), ('unsupported protocol', 'protocol', 'mqtt'), ('invalid business type', 'returns', {'value':'object'})]:
             bad = copy.deepcopy(config)
             bad['user_resources'][names[0]][field] = value
-            api('set_configuration', expected_error='INVALID_USER_RESOURCE_CONFIGURATION', configuration=bad)
+            api('set_configuration', expected_revision=expected_revision, expected_error='INVALID_USER_RESOURCE_CONFIGURATION', configuration=bad)
             if api('get_configuration')['configuration'] != original:
                 raise RuntimeError('Rejected configuration unexpectedly changed persisted data')
             print('PASS:', label)
-    api('set_configuration', configuration=config)
+    api('set_configuration', expected_revision=expected_revision, configuration=config)
     if api('get_configuration')['configuration'] != config:
         raise RuntimeError('Persisted configuration differs from submitted configuration')
     print('PASS: configuration persisted; inspect serial registry counts after reboot.')
-    api('reboot_controller')
-    print('Reboot requested. No endpoint execution is expected in 200d.')
+    print('Reboot separately from Maintenance to activate these OUT endpoints. Polling and invocations obey flood control.')
 
 
 if __name__ == '__main__':

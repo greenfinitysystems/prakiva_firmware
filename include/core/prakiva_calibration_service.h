@@ -1,5 +1,6 @@
 #pragma once
 #include <Arduino.h>
+#include "core/prakiva_psram_object.h"
 #include <ArduinoJson.h>
 #include "core/prakiva_calibration_curve.h"
 #include "components/core/prakiva_component_types.h"
@@ -20,7 +21,9 @@ private:
         size_t count=0;
         CalibrationPoint points[CalibrationCurve::MAX_USER_POINTS]={};
         CalibrationCurve curve;
-    } entries_[MAX_SENSORS];
+    };
+    struct Entries { Entry values[MAX_SENSORS]; };
+    PsramObject<Entries> entries_;
     size_t count_=0;
     bool ready_=false;
     bool persist(const Entry *entries, size_t count, String &error) const;

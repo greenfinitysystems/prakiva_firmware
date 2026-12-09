@@ -1,0 +1,22 @@
+{
+  "uptime_ms":130000,"reset_reason":"SOFTWARE","reset_reason_code":3,
+  "internal_heap":{"total_bytes":320409,"free_bytes":202000,"allocated_bytes":118409,"minimum_free_bytes":190000,"largest_free_block_bytes":155000},
+  "psram":{"total_bytes":8388608,"free_bytes":8178892,"allocated_bytes":209716,"minimum_free_bytes":8100000,"largest_free_block_bytes":8100000},
+  "control_processing":{"samples":21752,"last_us":1809,"average_us":1421,"max_us":138832},
+  "main_loop":{
+    "samples":21751,"last_us":4988,"average_us":5525,"max_us":5709950,
+    "slow_threshold_us":100000,"slow_samples":4,
+    "max_iteration":{"sample":1,"start_uptime_ms":4000,"duration_us":5709950,"slowest_stage":"wifi_api","slowest_stage_us":5700000,"stages_us":{"actuators":20,"procedures":20,"acquisition":8000,"history_record":20,"history_flush":20,"scheduler":10,"wifi_api":5700000,"network_monitor":0,"reboot":0,"indicator":0,"ota_health":0,"yield":1860,"diagnostics":0}},
+    "last_slow_iteration":{"sample":21730,"start_uptime_ms":125000,"duration_us":120000,"slowest_stage":"history_flush","slowest_stage_us":118000,"stages_us":{"history_flush":118000,"yield":2000}}
+  },
+  "loop_stack_min_free_bytes":3076,"resources":[],
+  "storage":{
+    "flash_bytes":16777216,
+    "filesystem":{"label":"spiffs","format":"LittleFS","partition_bytes":3538944,"available":true,"total_bytes":3538944,"used_bytes":200000,"free_bytes":3338944},
+    "nvs":{"label":"nvs","partition_bytes":20480,"available":true,"used_entries":128,"free_entries":502,"available_entries":376,"total_entries":630,"namespace_count":5},
+    "firmware_slots":[
+      {"label":"app0","address":65536,"capacity_bytes":6553600,"running":true,"boot":true,"next_update":false,"image_bytes":2400000,"remaining_bytes":4153600,"image_state":"metadata_read"},
+      {"label":"app1","address":6619136,"capacity_bytes":6553600,"running":false,"boot":false,"next_update":true,"image_bytes":null,"remaining_bytes":null,"image_state":"no_image_header"}
+    ]
+  }
+}

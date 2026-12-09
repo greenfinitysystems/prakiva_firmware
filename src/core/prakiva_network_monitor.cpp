@@ -1,3 +1,4 @@
+#include "core/prakiva_log.h"
 #include "core/prakiva_cycle_settings.h"
 #include "core/prakiva_network_monitor.h"
 #include "core/prakiva_wifi.h"
@@ -34,14 +35,14 @@ void recordResult(bool success, const String &target) {
         if (alarmActive) {
             alarmActive = false;
             queueAlert("NETWORK_MONITOR_RECOVERED", target, "Connectivity monitor recovered");
-            Serial.printf("[NETWORK MONITOR] Recovered: %s\n", target.c_str());
+            PRAKIVA_LOGI("NETWORK", "Recovered: %s", target.c_str());
         }
     } else {
         if (failures < 3) ++failures;
         if (failures == 3 && !alarmActive) {
             alarmActive = true;
             queueAlert("NETWORK_MONITOR_FAILED", target, "Three consecutive connectivity checks failed");
-            Serial.printf("[NETWORK MONITOR] Unreachable: %s\n", target.c_str());
+            PRAKIVA_LOGW("NETWORK", "Unreachable: %s", target.c_str());
         }
     }
 }

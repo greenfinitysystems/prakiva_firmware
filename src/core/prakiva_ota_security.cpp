@@ -1,3 +1,4 @@
+#include "core/prakiva_psram_allocator.h"
 #include "core/prakiva_ota_security.h"
 #include "core/prakiva_ota_trust.h"
 #include "core/prakiva_device.h"
@@ -32,7 +33,7 @@ const char *verifyOtaManifest(const String &manifest, const String &sig, size_t 
     if (!rc) rc=mbedtls_pk_verify(&key, MBEDTLS_MD_SHA256, hash, sizeof(hash), signature, sig.length()/2);
     mbedtls_pk_free(&key);
     if (rc) return "OTA_INVALID_SIGNATURE";
-    JsonDocument doc, spec, filter;
+    JsonDocument doc{psramJsonAllocator()}, spec{psramJsonAllocator()}, filter{psramJsonAllocator()};
     if (deserializeJson(doc, manifest) || !doc.is<JsonObject>()) return "OTA_INVALID_MANIFEST";
     if (!doc["manifest_version"].is<uint32_t>() || doc["manifest_version"].as<uint32_t>()!=1 || !doc["release_sequence"].is<uint32_t>() || !doc["size_bytes"].is<uint32_t>() || !doc["sha256"].is<const char*>() || !doc["firmware_version"].is<const char*>() || !doc["firmware_build"].is<const char*>()) return "OTA_INVALID_MANIFEST";
     filter["specification"]["product_id"]=true;
@@ -48,7 +49,7 @@ const char *verifyOtaManifest(const String &manifest, const String &sig, size_t 
 }
 // Scan the authenticated image bytes, including markers crossing read boundaries.
 const char *verifyStagedIdentity(const esp_partition_t *partition, size_t size, const String &manifest) {
-    JsonDocument doc;
+    JsonDocument doc{psramJsonAllocator()};
     if (deserializeJson(doc, manifest)) return "OTA_INVALID_MANIFEST";
     uint8_t buffer[1024 + 15];
     size_t carry=0, offset=0, matches=0;

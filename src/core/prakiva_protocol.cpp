@@ -1,3 +1,7 @@
+#include "core/prakiva_log.h"
+#include "scripting/prakiva_procedures.h"
+#include "product/prakiva_channel_contract.h"
+#include "product/prakiva_endpoint_contract.h"
 #include "product/prakiva_user_components.h"
 #include "scripting/prakiva_sensor_source_migration.h"
 #include "core/prakiva_psram_allocator.h"
@@ -24,6 +28,7 @@
 #include "core/prakiva_time.h"
 #include "core/prakiva_storage.h"
 #include "core/prakiva_json.h"
+#include "core/prakiva_configuration_response.h"
 #include "core/prakiva_history.h"
 #include "core/prakiva_alerts.h"
 #include "core/prakiva_boot_log.h"
@@ -33,7 +38,7 @@
 
 #include "product/prakiva_product_runtime.h"
 #include "product/prakiva_resource_manager.h"
-#include "components/core/prakiva_virtual_actuator_driver.h"
+#include "components/core/prakiva_actuator_driver.h"
 #include "product/prakiva_capability_resolver.h"
 #include "product/prakiva_capability_operations.h"
 #include "product/prakiva_actuator_dispatcher.h"
@@ -104,11 +109,9 @@ namespace prakiva
                 return makeErrorResponse(requestId, "PRODUCT_NOT_READY", "The product runtime is not initialized.");
 
             const DeviceInfo &device = getDeviceInfo();
-            const ProductProjectionSet &projections = activeProductProjections();
-            JsonDocument capabilityProjection{prakiva::psramJsonAllocator()};
-            DeserializationError parseError = deserializeJson(capabilityProjection, projections.capabilitiesJson);
-            if (parseError || !capabilityProjection["capabilities"].is<JsonArray>())
-                return makeErrorResponse(requestId, "CAPABILITIES_UNAVAILABLE", "The generated capability projection is invalid.");
+            const auto capabilityProjection=activeProductDefinition().document.as<JsonObjectConst>();
+            if (!capabilityProjection["capabilities"].is<JsonArrayConst>())
+                return makeErrorResponse(requestId, "CAPABILITIES_UNAVAILABLE", "The canonical product definition is unavailable.");
 
             JsonDocument response{prakiva::psramJsonAllocator()};
             response["request_id"] = requestId;
@@ -140,6 +143,12 @@ namespace prakiva
             operations["get_capabilities"] = true;
             operations["get_system_diagnostics"] = true;
             operations["get_functions"] = true;
+            operations["get_procedures"] = true;
+            operations["get_events"] = true;
+            data["event_capabilities"]["contract_version"]=1;
+            data["event_capabilities"]["max_instances"]=24;
+            operations["start_procedure"] = true;
+            operations["cancel_procedure"] = true;
             operations["prepare_configuration"] = true;
             operations["get_resources"] = true;
             operations["get_resource"] = true;
@@ -152,7 +161,11 @@ namespace prakiva
             operations["factory_reset_controller"] = true;
             operations["change_owner_password"] = true;
             operations["invoke_actuator"] = true;
-            operations["set_slave_actuator"] = true;
+            data["endpoint_contract_version"] = ENDPOINT_CONTRACT_VERSION;
+            data["channel_command_version"] = CHANNEL_COMMAND_VERSION;
+            data["configuration_contract_version"]=2;
+            data["configuration_limits"]["max_record_bytes"]=MAX_CONFIGURATION_RECORD_BYTES;
+            data["configuration_limits"]["max_request_bytes"]=65536;
             operations["get_alerts"] = true;
             operations["get_last_boot_log"] = true;
             operations["get_system_timing"] = true;
@@ -179,10 +192,8 @@ namespace prakiva
             appendFunctionCapabilities(data["function_capabilities"].to<JsonObject>());
             if (capabilityProjection["user_resource_capabilities"].is<JsonObjectConst>())
                 data["user_resource_capabilities"].set(capabilityProjection["user_resource_capabilities"]);
-            if (capabilityProjection["sensor_sources"].is<JsonArray>())
-                data["sensor_sources"].set(capabilityProjection["sensor_sources"]);
-            if (capabilityProjection["remote_actuators"].is<JsonArray>())
-                data["remote_actuators"].set(capabilityProjection["remote_actuators"]);
+            data["product_contract_version"] = 3;
+            for (const char *key : {"specification", "resources", "services", "components", "procedures"}) data[key].set(capabilityProjection[key]);
 
             String output;
             serializeJson(response, output);
@@ -209,10 +220,7 @@ namespace prakiva
             const auto resolution=productCapabilityResolver().resolve(cap.c_str(),channel.c_str());
             if(resolution.kind!="sensor" || !resolution.isOperational()) {error="Sensor is not operational";return false;}
             componentId=resolution.componentId;
-            JsonDocument projection{prakiva::psramJsonAllocator()};
-            if(deserializeJson(projection,activeProductProjections().capabilitiesJson)) {
-                error="Sensor capability metadata unavailable";return false;
-            }
+            const auto projection=activeProductDefinition().document.as<JsonObjectConst>();
             for(JsonObjectConst item:projection["capabilities"].as<JsonArrayConst>()) {
                 if(item["id"].as<String>()!=cap) continue;
                 for(JsonObjectConst ch:item["channels"].as<JsonArrayConst>()) {
@@ -350,6 +358,10 @@ namespace prakiva
                     value["value_type"] = valueTypeName(reading.value.valueType);
                     data["unit"] = reading.unit;
                     data["timestamp"] = reading.timestamp;
+                    JsonObject sample=data["sample"].to<JsonObject>();sample["id"]=result.sampleId;
+                    sample["freshness_limit_ms"]=result.freshnessLimitMs;
+                    if(result.sampleAgeKnown)sample["age_ms"]=result.sampleAgeMs;else sample["age_ms"]=nullptr;
+                    if(result.rawSensorValue.valid){data["raw_value"]["numeric_value"]=result.rawSensorValue.value.numericValue;data["raw_value"]["value_type"]=valueTypeName(result.rawSensorValue.value.valueType);}
                 }
             }
             else
@@ -381,96 +393,6 @@ namespace prakiva
             return true;
         }
 
-        // Explicit operation invocation: only virtual actuator channels are eligible.
-        // No GPIO/physical actuator can be invoked through this endpoint.
-        // Unauthenticated by owner session, but restricted to explicitly opted-in
-        // channels with a configured slave policy and matching channel secret.
-        String makeSlaveActuatorResponse(const String &requestId, const JsonDocument &request)
-        {
-            const String capabilityId = request["capability_id"] | "";
-            const String channelId = request["channel_id"] | "";
-            const String suppliedKey = request["secret_key"] | "";
-            JsonVariantConst value = request["value"];
-            if (capabilityId.isEmpty() || channelId.isEmpty() ||
-                capabilityId.length() > 64 || channelId.length() > 64 ||
-                suppliedKey.isEmpty() || suppliedKey.length() > 128 ||
-                (!value.is<float>() && !value.is<int>()))
-                return makeErrorResponse(requestId, "INVALID_REQUEST", "Invalid target, key, or numeric value.");
-
-            if (!productCapabilityResolverReady())
-                return makeErrorResponse(requestId, "CAPABILITY_RUNTIME_NOT_READY", "Capability resolver is unavailable.");
-            const auto resolved = productCapabilityResolver().resolve(capabilityId.c_str(), channelId.c_str());
-            if (!resolved.isOperational() || resolved.kind != "actuator" || !resolved.component ||
-                !resolved.component->asActuatorDriver())
-                return makeErrorResponse(requestId, "ACTUATOR_NOT_OPERATIONAL", "Actuator channel is unavailable.");
-
-            // The developer's Product Specification is the authority for
-            // whether this channel can ever be used in slave mode.
-            JsonDocument projection{prakiva::psramJsonAllocator()};
-            if (deserializeJson(projection, activeProductProjections().capabilitiesJson))
-                return makeErrorResponse(requestId, "CAPABILITIES_UNAVAILABLE", "Capability metadata is unavailable.");
-            bool allowed = false;
-            for (JsonObjectConst cap : projection["capabilities"].as<JsonArrayConst>()) {
-                if (String(cap["id"] | "") != capabilityId) continue;
-                for (JsonObjectConst ch : cap["channels"].as<JsonArrayConst>()) {
-                    if (String(ch["id"] | "") != channelId) continue;
-                    for (JsonVariantConst policy : ch["supportedPolicies"].as<JsonArrayConst>())
-                        if (policy.is<const char *>() && strcmp(policy.as<const char *>(), POLICY_SLAVE) == 0)
-                            allowed = true;
-                }
-            }
-            if (!allowed)
-                return makeErrorResponse(requestId, "SLAVE_NOT_SUPPORTED", "Developer has not enabled slave mode for this channel.");
-
-            String saved, storageError, storageMessage;
-            uint32_t timestamp = 0;
-            if (!loadConfigurationJson(saved, timestamp, storageError, storageMessage))
-                return makeErrorResponse(requestId, "SLAVE_NOT_CONFIGURED", "Slave mode is not configured.");
-            JsonDocument configuration{prakiva::psramJsonAllocator()};
-            if (deserializeJson(configuration, saved, DeserializationOption::NestingLimit(JSON_NESTING_LIMIT)))
-                return makeErrorResponse(requestId, "CONFIGURATION_INVALID", "Saved configuration cannot be parsed.");
-            JsonVariantConst control = configuration["app_configuration"]["controls"][capabilityId];
-            const String policy = control["channelPolicies"][channelId] | "";
-            const String expectedKey = control["inlineConfigurations"][channelId]["secretKey"] | "";
-            if (policy != POLICY_SLAVE || expectedKey.isEmpty() || expectedKey.length() > 128)
-                return makeErrorResponse(requestId, "SLAVE_NOT_CONFIGURED", "Target is not configured for external control.");
-            // Compare every byte to avoid an early-exit key comparison.
-            unsigned int difference = expectedKey.length() ^ suppliedKey.length();
-            for (size_t i = 0; i < 128; ++i) {
-                const uint8_t a = i < expectedKey.length() ? expectedKey[i] : 0;
-                const uint8_t b = i < suppliedKey.length() ? suppliedKey[i] : 0;
-                difference |= a ^ b;
-            }
-            if (difference)
-                return makeErrorResponse(requestId, "UNAUTHENTICATED", "Invalid actuator credential.");
-
-            const double requested = value.as<double>();
-            if (!isfinite(requested))
-                return makeErrorResponse(requestId, "INVALID_VALUE", "Output must be finite.");
-            const bool binary = resolved.declaredValueType == "binary";
-            const double minimum = binary ? 0.0 : (resolved.hasMinimum ? resolved.minimum : 0.0);
-            const double maximum = binary ? 1.0 : (resolved.hasMaximum ? resolved.maximum : 1.0);
-            if (requested < minimum || requested > maximum || (binary && requested != 0.0 && requested != 1.0))
-                return makeErrorResponse(requestId, "INVALID_VALUE", "Output is outside the channel's supported range.");
-            NumericValue command;
-            command.valueType = binary ? ValueType::UInt32 : ValueType::Float32;
-            command.numericValue = binary ? (requested == 1.0 ? "1" : "0") : String(requested, 3);
-            if (!dispatchActuatorCommand(resolved, command))
-                return makeErrorResponse(requestId, "ACTUATOR_REJECTED", "Actuator driver rejected the command.");
-            JsonDocument response{prakiva::psramJsonAllocator()};
-            response["request_id"] = requestId;
-            response["protocol_version"] = PROTOCOL_VERSION;
-            response["status"] = "ok";
-            JsonObject data = response["data"].to<JsonObject>();
-            data["capability_id"] = capabilityId;
-            data["channel_id"] = channelId;
-            data["accepted"] = true;
-            data["applied_value"] = command.numericValue;
-            String output;
-            serializeJson(response, output);
-            return output;
-        }
-
         String makeInvokeActuatorResponse(const String &requestId, const JsonDocument &request)
         {
             JsonVariantConst cap = request["capability_id"];
@@ -486,17 +408,17 @@ namespace prakiva
             const CapabilityChannelResolution resolved = productCapabilityResolver().resolve(capId.c_str(), channelId.c_str());
             if (resolved.kind != "actuator" || !resolved.isOperational() || !resolved.component)
                 return makeErrorResponse(requestId, "ACTUATOR_NOT_OPERATIONAL", "Actuator channel is unavailable.");
-            auto *driver = resolved.component->asVirtualActuatorDriver();
-            if (!driver)
-                return makeErrorResponse(requestId, "NOT_TRIGGERABLE", "Only virtual actuator channels may be invoked.");
+            auto *driver = resolved.component->asActuatorDriver();
+            if (!driver || resolved.declaredValueType!="trigger")
+                return makeErrorResponse(requestId, "NOT_TRIGGERABLE", "Only procedure trigger channels may be invoked.");
             NumericValue state;
             if (!driver->get(state) || state.numericValue != "0")
-                return makeErrorResponse(requestId, "ACTUATOR_BUSY", "Virtual actuator is not idle.");
+                return makeErrorResponse(requestId, "ACTUATOR_BUSY", "Procedure actuator is not idle.");
             NumericValue command;
             command.valueType = ValueType::UInt32;
             command.numericValue = "1";
             if (!dispatchActuatorCommand(resolved, command))
-                return makeErrorResponse(requestId, "ACTUATOR_REJECTED", "Virtual actuator rejected the invocation.");
+                return makeErrorResponse(requestId, "ACTUATOR_REJECTED", "Procedure actuator rejected the invocation.");
             JsonDocument response{prakiva::psramJsonAllocator()};
             response["request_id"] = requestId;
             response["protocol_version"] = PROTOCOL_VERSION;
@@ -510,7 +432,7 @@ namespace prakiva
             return output;
         }
 
-        // Read-only runtime state, sourced directly from the virtual actuator driver.
+        // Read-only runtime state, sourced directly from the procedure actuator driver.
         String makeActuatorExecutionStateResponse(const String &requestId, const JsonDocument &request)
         {
             JsonVariantConst cap = request["capability_id"];
@@ -526,12 +448,12 @@ namespace prakiva
             const CapabilityChannelResolution resolved = productCapabilityResolver().resolve(capId.c_str(), channelId.c_str());
             if (resolved.kind != "actuator" || !resolved.isOperational() || !resolved.component)
                 return makeErrorResponse(requestId, "ACTUATOR_NOT_OPERATIONAL", "Actuator channel is unavailable.");
-            auto *driver = resolved.component->asVirtualActuatorDriver();
-            if (!driver)
-                return makeErrorResponse(requestId, "NOT_TRIGGERABLE", "Only virtual actuator channels have execution state.");
+            auto *driver = resolved.component->asActuatorDriver();
+            if (!driver || resolved.declaredValueType!="trigger")
+                return makeErrorResponse(requestId, "NOT_TRIGGERABLE", "Only procedure trigger channels have execution state.");
             NumericValue state;
             if (!driver->get(state) || (state.numericValue != "0" && state.numericValue != "1"))
-                return makeErrorResponse(requestId, "ACTUATOR_STATE_UNAVAILABLE", "Virtual actuator execution state is unavailable.");
+                return makeErrorResponse(requestId, "ACTUATOR_STATE_UNAVAILABLE", "Procedure actuator execution state is unavailable.");
             JsonDocument response{prakiva::psramJsonAllocator()};
             response["request_id"] = requestId;
             response["protocol_version"] = PROTOCOL_VERSION;
@@ -645,6 +567,8 @@ namespace prakiva
                 return makeErrorResponse(requestId, "UNAUTHENTICATED", "A valid owner session is required for this operation.");
 
             JsonVariantConst configuration = request["configuration"];
+            if(!request["expected_revision"].is<uint32_t>())return makeErrorResponse(requestId,"REVISION_REQUIRED","Read the controller configuration revision before applying changes.");
+            if(!configurationRevisionMatches(request["expected_revision"],configurationRevision()))return makeErrorResponse(requestId,"CONFIGURATION_CONFLICT","Configuration changed since it was read. Reconnect and review before applying.");
             if (!configuration.is<JsonObjectConst>())
                 return makeErrorResponse(requestId, "INVALID_REQUEST", "configuration must be a JSON object.");
 
@@ -653,12 +577,13 @@ namespace prakiva
             // and can exhaust the HTTP/loop task stack before an acknowledgement.
             logApplyMemory("before migration");
             String migrationError;
-            if(!migrateSensorSources(request["configuration"].as<JsonObject>(),migrationError) || !migrateUserComponents(request["configuration"].as<JsonObject>(),migrationError) || request.overflowed())
+            if(!migrateSensorSources(request["configuration"].as<JsonObject>(),migrationError) || !migrateUserComponents(request["configuration"].as<JsonObject>(),migrationError) || !migrateEndpoints(request["configuration"].as<JsonObject>(),migrationError) || !migrateChannels(request["configuration"].as<JsonObject>(),migrationError) || request.overflowed())
                 return makeErrorResponse(requestId,"SENSOR_SOURCE_MIGRATION_FAILED",migrationError.c_str());
             logApplyMemory("before validation");
             String validationMessage;
             String validationErrorCode;
-            if (!validateProductConfiguration(configuration.as<JsonObjectConst>(),
+            struct PreparedGuard { ~PreparedGuard(){discardPreparedProductConfiguration();} } preparedGuard;
+            if (!prepareProductConfiguration(configuration.as<JsonObjectConst>(),
                     validationMessage, &validationErrorCode))
                 return makeErrorResponse(requestId, validationErrorCode.c_str(),
                                          validationMessage.c_str());
@@ -680,12 +605,6 @@ namespace prakiva
                                          validationMessage.c_str());
 
             logApplyMemory("after live application");
-            // Reload active scheduler policies from the committed configuration.
-            // Actuator commands are dispatched through the resolved drivers.
-            if (!pendingConfigurationReboot() && scheduler.ready() && !scheduler.reloadPolicies())
-                return makeErrorResponse(requestId, "SCHEDULER_RELOAD_FAILED",
-                                         "Configuration was saved, but the scheduler could not reload its policy definitions.");
-
             logApplyMemory("after scheduler reload");
             JsonDocument response{prakiva::psramJsonAllocator()};
             response["request_id"] = requestId;
@@ -693,6 +612,9 @@ namespace prakiva
             response["status"] = "ok";
             JsonObject data = response["data"].to<JsonObject>();
             data["saved"] = true;
+            data["configuration_revision"]=configurationRevision();
+            data["active_configuration_revision"]=activeConfigurationRevision();
+            data["activation_state"]=configurationActivationState();
             data["reboot_required"] = pendingConfigurationReboot();
             data["storage"] = "littlefs";
             data["path"] = "/configuration.json";
@@ -722,6 +644,8 @@ namespace prakiva
                     JsonObject data = response["data"].to<JsonObject>();
                     data["storage"] = "littlefs";
                     data["configuration_exists"] = false;
+                    data["configuration_revision"]=configurationRevision();
+                    data["active_configuration_revision"]=activeConfigurationRevision();
                     data["configuration_timestamp"] = 0;
                     data["configuration"] = nullptr;
                     String output;
@@ -740,6 +664,9 @@ namespace prakiva
             JsonObject data = response["data"].to<JsonObject>();
             data["storage"] = "littlefs";
             data["configuration_exists"] = true;
+            data["configuration_revision"]=configurationRevision();
+            data["active_configuration_revision"]=activeConfigurationRevision();
+            data["activation_state"]=configurationActivationState();
             data["reboot_required"] = pendingConfigurationReboot();
             data["configuration_timestamp"] = configurationTimestamp;
 
@@ -1165,8 +1092,7 @@ namespace prakiva
 
         if (parseError)
         {
-            Serial.printf(
-                "[API] JSON parse failed: %s; body length: %u bytes\n",
+            PRAKIVA_LOGE("API", "JSON parse failed: %s; body length: %u bytes",
                 parseError.c_str(),
                 static_cast<unsigned>(requestJson.length()));
 
@@ -1253,18 +1179,16 @@ namespace prakiva
             if (operation == "set_system_timing") {
                 if (!request["controller_cycle_seconds"].is<uint32_t>())
                     return makeErrorResponse(requestId, "INVALID_REQUEST", "controller_cycle_seconds is required.");
+                if(request["controller_cycle_seconds"].as<uint32_t>()<MIN_CONTROLLER_CYCLE_SECONDS||request["controller_cycle_seconds"].as<uint32_t>()>MAX_CONTROLLER_CYCLE_SECONDS)
+                    return makeErrorResponse(requestId,"INVALID_REQUEST","Controller cycle must be between 1 and 60 seconds.");
                 String error;
-                // Legacy clients may send only the cycle duration. New clients send both
-                // HTTP intervals; require them as a pair to avoid partial updates.
-                const bool hasSensor = !request["remote_sensor_interval_seconds"].isUnbound();
-                const bool hasActuator = !request["remote_actuator_interval_seconds"].isUnbound();
-                if (hasSensor != hasActuator ||
-                    (hasSensor && (!request["remote_sensor_interval_seconds"].is<uint32_t>() ||
-                                   !request["remote_actuator_interval_seconds"].is<uint32_t>())))
-                    return makeErrorResponse(requestId, "INVALID_REQUEST", "Both remote HTTP intervals must be positive integer seconds.");
-                if (hasSensor && !setRemoteHttpIntervals(request["remote_sensor_interval_seconds"].as<uint32_t>(),
-                    request["remote_actuator_interval_seconds"].as<uint32_t>(), error))
-                    return makeErrorResponse(requestId, "INVALID_REQUEST", error.c_str());
+                if(!request["remote_sensor_interval_seconds"].isUnbound()||!request["remote_actuator_interval_seconds"].isUnbound())return makeErrorResponse(requestId,"TIMING_CONTRACT_CHANGED","Use OUT and IN endpoint flood-control settings.");
+                const bool hasOut = !request["out_endpoint_flood_control_seconds"].isUnbound();
+                const bool hasIn = !request["in_endpoint_flood_control_seconds"].isUnbound();
+                if (hasOut != hasIn || (hasOut && (!request["out_endpoint_flood_control_seconds"].is<uint32_t>() || !request["in_endpoint_flood_control_seconds"].is<uint32_t>())))
+                    return makeErrorResponse(requestId,"INVALID_REQUEST","Supply both endpoint flood controls as integer seconds.");
+                if (hasOut && !setEndpointFloodControls(request["out_endpoint_flood_control_seconds"].as<uint32_t>(), request["in_endpoint_flood_control_seconds"].as<uint32_t>(), error))
+                    return makeErrorResponse(requestId,"INVALID_REQUEST",error.c_str());
                 if (!setControllerCycleSeconds(request["controller_cycle_seconds"].as<uint32_t>(), error))
                     return makeErrorResponse(requestId, "INVALID_REQUEST", error.c_str());
             }
@@ -1339,7 +1263,7 @@ namespace prakiva
         }
 
         if (operation == "set_slave_actuator")
-            return makeSlaveActuatorResponse(requestId, request);
+            return makeErrorResponse(requestId, "OPERATION_RETIRED", "Use the authenticated incoming endpoint path; actuator policies consume its cache.");
 
         if (operation == "get_actuator_execution_state")
         {
@@ -1402,7 +1326,7 @@ namespace prakiva
             const char *id = request["resource_id"] | "";
             if (!id[0]) return makeErrorResponse(requestId, "INVALID_REQUEST", "resource_id is required.");
             uint32_t sequence = 0;
-            const char *error = resourceManager.submitCommand(id, request["value"], sequence);
+            const char *error = resourceManager.submitCommand(id, request["value"], sequence, request["arguments"]);
             if (error) return makeErrorResponse(requestId, error, "Resource command not accepted.");
             JsonDocument response{prakiva::psramJsonAllocator()};
             response["request_id"] = requestId;
@@ -1414,26 +1338,38 @@ namespace prakiva
         }
 
         if (operation == "prepare_configuration") {
+            PRAKIVA_LOGD("CONFIG", "received request (%u bytes)",static_cast<unsigned>(requestJson.length()));
             String authError;
             if(!requireOwnerSession(requestId,request,authError))return authError;
             if(!request["configuration"].is<JsonObjectConst>())return makeErrorResponse(requestId,"INVALID_REQUEST","configuration must be an object");
             JsonObject candidate=request["configuration"].as<JsonObject>();
             String error,code;
-            if(!migrateSensorSources(candidate,error) || !migrateUserComponents(candidate,error) || request.overflowed() ||
-               !validateProductConfiguration(candidate,error,&code))
-                return makeErrorResponse(requestId,code.isEmpty()?"INVALID_CONFIGURATION":code.c_str(),error.c_str());
+            const char *stage="sensor source normalization";
+            bool valid=migrateSensorSources(candidate,error);
+            if(valid){stage="component normalization";valid=migrateUserComponents(candidate,error);}
+            if(valid){stage="endpoint normalization";valid=migrateEndpoints(candidate,error);}
+            if(valid){stage="channel normalization";valid=migrateChannels(candidate,error);}
+            if(valid&&request.overflowed()){valid=false;code="CONFIGURATION_ALLOCATION_FAILED";error="Configuration normalization ran out of memory";}
+            if(valid){stage="runtime preparation";valid=prepareProductConfiguration(candidate,error,&code);}
+            if(!valid) {
+                if(code.isEmpty())code="INVALID_CONFIGURATION";
+                if(error.isEmpty())error="Configuration preparation failed without a detailed reason";
+                // Report the validation stage, never the configuration or its secrets.
+                PRAKIVA_LOGW("CONFIG", "%s: %s: %s",stage,code.c_str(),error.c_str());
+                return makeErrorResponse(requestId,code.c_str(),error.c_str());
+            }
+            discardPreparedProductConfiguration();
+            PRAKIVA_LOGD("CONFIG", "validation passed (%u configuration bytes)",static_cast<unsigned>(measureJson(candidate)));
             JsonDocument response{prakiva::psramJsonAllocator()};
             response["request_id"]=requestId;response["protocol_version"]=PROTOCOL_VERSION;response["status"]="ok";
-            response["data"].to<JsonObject>();
+            response["data"]["base_revision"]=configurationRevision();
+            response["data"]["reboot_required"]=configurationRequiresReboot(candidate);
+            response["data"]["configuration_bytes"]=measureJson(candidate);
+            response["data"]["max_record_bytes"]=MAX_CONFIGURATION_RECORD_BYTES;
             if(response.overflowed())return makeErrorResponse(requestId,"INTERNAL_ERROR","Configuration preparation allocation failed");
             String output;
-            if(!output.reserve(measureJson(response)+measureJson(candidate)+32))
+            if(!serializeConfigurationResponse(response.as<JsonObjectConst>(),candidate,output))
                 return makeErrorResponse(requestId,"INTERNAL_ERROR","Prepared configuration response allocation failed");
-            serializeJson(response,output);
-            output.remove(output.length()-2);
-            output+=",\"configuration\":";
-            serializeJson(candidate,output);
-            output+="}}";
             return output;
         }
         if (operation == "get_functions") {
@@ -1455,6 +1391,26 @@ namespace prakiva
             appendSystemDiagnostics(response["data"].to<JsonObject>());
             if (response.overflowed()) return makeErrorResponse(requestId, "INTERNAL_ERROR", "Diagnostic allocation failed.");
             String output; serializeJson(response, output); return output;
+        }
+        if(operation=="get_events") {
+            String authError;if(!requireOwnerSession(requestId,request,authError))return authError;
+            JsonDocument response{psramJsonAllocator()},events{psramJsonAllocator()};
+            if(!copyEventImage(events))return makeErrorResponse(requestId,"SNAPSHOT_UNAVAILABLE","No completed event snapshot is available");
+            response["request_id"]=requestId;response["protocol_version"]=PROTOCOL_VERSION;response["status"]="ok";
+            response["data"]["events"].set(events);response["data"]["image_id"]=controlImageId();
+            response["data"]["reboot_required"]=pendingConfigurationReboot();
+            response["data"]["activation_state"]=configurationActivationState();
+            if(response.overflowed())return makeErrorResponse(requestId,"INTERNAL_ERROR","Event response allocation failed");
+            String output;serializeJson(response,output);return output;
+        }
+        if (operation == "get_procedures" || operation == "start_procedure" || operation == "cancel_procedure") {
+            String authError;if(!requireOwnerSession(requestId,request,authError))return authError;
+            const char *id=request["procedure_id"]|"";uint32_t invocation=0;
+            if(operation!="get_procedures"&&(!request["procedure_id"].is<const char*>()||request["procedure_id"].as<JsonString>().size()!=strlen(id)||!*id||strlen(id)>64))return makeErrorResponse(requestId,"INVALID_REQUEST","procedure_id is required");
+            if(operation=="start_procedure"){if(const char *error=startProcedure(id,invocation))return makeErrorResponse(requestId,error,!strcmp(error,"REBOOT_REQUIRED")?"Reboot the controller to activate the applied topology before running procedures":!strcmp(error,"OTA_BUSY")?"Wait for the firmware upgrade to finish":!strcmp(error,"PROCEDURE_BUSY")||!strcmp(error,"CHANNEL_BUSY")?"The procedure or one of its channels is busy; this request was not queued":!strcmp(error,"SNAPSHOT_UNAVAILABLE")?"No completed process image is available; inspect startup diagnostics":"Procedure could not start; inspect its state and channel ownership");}
+            if(operation=="cancel_procedure"&&!cancelProcedure(id))return makeErrorResponse(requestId,"PROCEDURE_NOT_RUNNING","No running procedure with this ID");
+            JsonDocument response{psramJsonAllocator()};response["request_id"]=requestId;response["protocol_version"]=PROTOCOL_VERSION;response["status"]="ok";JsonObject data=response["data"].to<JsonObject>();appendProcedures(data);data["accepted"]=true;if(invocation)data["invocation_id"]=invocation;
+            String output;serializeJson(response,output);return output;
         }
         if (operation == "get_resources" || operation == "get_resource")
         {

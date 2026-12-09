@@ -5,9 +5,10 @@
 #include "components/drivers/prakiva_dummy_actuator_driver.h"
 #include "components/drivers/prakiva_pwm_actuator_driver.h"
 #include "components/drivers/prakiva_binary_actuator_driver.h"
-#include "components/drivers/prakiva_dummy_virtual_actuator.h"
+#include "product/prakiva_product_procedures.h"
 #include "components/drivers/prakiva_resource_sensor_driver.h"
 #include "components/drivers/prakiva_remote_http_actuator_driver.h"
+#include "components/drivers/prakiva_procedure_actuator_driver.h"
 
 namespace prakiva
 {
@@ -22,11 +23,12 @@ IComponent *makePwmActuatorDriver() { return new PwmActuatorDriver(); }
 IComponent *makeBinaryActuatorDriver() { return new BinaryActuatorDriver(); }
 IComponent *makeResourceSensorDriver() { return new ResourceSensorDriver(); }
 IComponent *makeRemoteHttpActuatorDriver() { return new RemoteHttpActuatorDriver(); }
-IComponent *makeDummyVirtualActuator() { return new DummyVirtualActuator(); }
+IComponent *makeProcedureActuator() { return new ProcedureActuatorDriver(); }
 } // namespace
 
 bool registerPlatformDrivers(ComponentRegistry &registry)
 {
+    if (!registry.registerFactory("ProcedureActuatorDriver", makeProcedureActuator)) return false;
     if (!registry.registerFactory("Dht11TemperatureDriver", makeDht11TemperatureDriver)) return false;
     if (!registry.registerFactory("Dht11HumidityDriver", makeDht11HumidityDriver)) return false;
     if (!registry.registerFactory("Ds18b20SensorDriver", makeDs18b20SensorDriver)) return false;
@@ -34,7 +36,7 @@ bool registerPlatformDrivers(ComponentRegistry &registry)
     if (!registry.registerFactory("DummyActuatorDriver", makeDummyActuatorDriver)) return false;
     if (!registry.registerFactory("PwmActuatorDriver", makePwmActuatorDriver)) return false;
     if (!registry.registerFactory("BinaryActuatorDriver", makeBinaryActuatorDriver)) return false;
-    if (!registry.registerFactory("DummyVirtualActuator", makeDummyVirtualActuator)) return false;
+    if (!registerProductProcedures()) return false;
     if (!registry.registerFactory("ResourceSensorDriver", makeResourceSensorDriver)) return false;
     if (!registry.registerFactory("RemoteHttpActuatorDriver", makeRemoteHttpActuatorDriver)) return false;
     return true;

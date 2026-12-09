@@ -26,6 +26,11 @@ struct CapabilityReadResult
     bool available = false;
     NumericValue actuatorValue;
     SensorValue sensorValue;
+    SensorValue rawSensorValue;
+    String sampleId;
+    uint64_t sampleAgeMs=0;
+    uint32_t freshnessLimitMs=0;
+    bool sampleAgeKnown=false;
 };
 
 struct CapabilityWriteResult

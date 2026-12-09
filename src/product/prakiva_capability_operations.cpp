@@ -1,6 +1,7 @@
 #include <stdlib.h>
 #include <math.h>
 #include <limits.h>
+#include <esp_timer.h>
 
 #include "product/prakiva_capability_operations.h"
 
@@ -53,6 +54,11 @@ CapabilityReadResult readCapabilityChannel(const char *capabilityId, const char 
         if (snapshot)
         {
             result.sensorValue = snapshot->reading;
+            result.rawSensorValue=snapshot->rawReading;
+            result.sampleId=snapshot->sampleId;result.sampleAgeKnown=snapshot->freshnessKnown;
+            const uint64_t now=uint64_t(esp_timer_get_time())/1000ULL;
+            result.sampleAgeMs=now>=snapshot->sampleAtMs?now-snapshot->sampleAtMs:0;
+            result.freshnessLimitMs=snapshot->freshnessLimitMs;
             result.available = snapshot->readSucceeded;
         }
         else
@@ -165,33 +171,10 @@ CapabilityWriteResult writeCapabilityChannel(
         }
     }
 
-    // Validate against the public channel declaration, not driver-specific rules.
-    if (resolution.declaredValueType == "binary")
-    {
-        if ((value.valueType != ValueType::Int32 && value.valueType != ValueType::UInt32) ||
-            (value.numericValue != "0" && value.numericValue != "1"))
-        {
-            result.status = CapabilityOperationStatus::InvalidValue;
-            return result;
-        }
-    }
-    else if (resolution.declaredValueType == "analog")
-    {
-        if (value.valueType != ValueType::Int32 &&
-            value.valueType != ValueType::UInt32 &&
-            value.valueType != ValueType::Float32 &&
-            value.valueType != ValueType::Float64)
-        {
-            result.status = CapabilityOperationStatus::InvalidValue;
-            return result;
-        }
-
-        if ((resolution.hasMinimum && numeric < resolution.minimum) ||
-            (resolution.hasMaximum && numeric > resolution.maximum))
-        {
-            result.status = CapabilityOperationStatus::OutOfRange;
-            return result;
-        }
+    // Non-trigger channel commands are normalized finite floats. The dispatcher clips
+    // and maps to the driver's physical range; callers never pass physical units here.
+    if (resolution.declaredValueType == "binary" || resolution.declaredValueType == "analog") {
+        if(value.valueType!=ValueType::Float32&&value.valueType!=ValueType::Float64){result.status=CapabilityOperationStatus::InvalidValue;return result;}
     }
     else if (resolution.declaredValueType == "trigger")
     {
@@ -218,6 +201,7 @@ CapabilityWriteResult writeCapabilityChannel(
 
     result.writeApplied = true;
     result.appliedValue = value;
+    if(resolution.declaredValueType!="trigger"){double clipped=numeric<0?0:numeric>1?1:numeric;if(resolution.declaredValueType=="binary")clipped=clipped>0?1:0;char text[48];snprintf(text,sizeof(text),"%.17g",clipped);result.appliedValue.numericValue=text;result.appliedValue.valueType=ValueType::Float64;}
     result.readbackAvailable = driver->get(result.currentValue);
     // A successful driver set is a successful write operation. Readback is
     // reported independently because some actuators may not support it reliably.

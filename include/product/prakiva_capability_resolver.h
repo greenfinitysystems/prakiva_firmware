@@ -7,6 +7,7 @@
 
 namespace prakiva
 {
+struct ProductDefinition;
 
 enum class CapabilityResolutionStatus : uint8_t
 {
@@ -51,8 +52,7 @@ public:
     static constexpr size_t MAX_CHANNELS = 64;
 
     bool initialize(
-        const String &capabilitiesJson,
-        const String &runtimeManifestJson,
+        const ProductDefinition &definition,
         ComponentRegistry &registry);
 
     CapabilityChannelResolution resolve(
@@ -66,12 +66,12 @@ public:
 private:
     struct Entry
     {
-        String capabilityId;
-        String channelId;
-        String kind;
-        String endpoint;
-        String componentId;
-        String declaredValueType;
+        const char *capabilityId = "";
+        const char *channelId = "";
+        const char *kind = "";
+        const char *endpoint = "";
+        const char *componentId = "";
+        const char *declaredValueType = "";
         bool hasMinimum = false;
         bool hasMaximum = false;
         double minimum = 0.0;

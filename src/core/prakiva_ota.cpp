@@ -1,3 +1,6 @@
+#include "core/prakiva_log.h"
+#include "scripting/prakiva_procedures.h"
+#include "core/prakiva_psram_allocator.h"
 #include <atomic>
 #include "core/prakiva_ota.h"
 #include "core/prakiva_ota_security.h"
@@ -122,13 +125,13 @@ namespace prakiva
         if (trial) {
             healthState = "PENDING_STARTUP";
             if (!armTrialDeadline()) {
-                Serial.println("[OTA] Trial watchdog arm failed; restarting");
+                PRAKIVA_LOGE("OTA", "Trial watchdog arm failed; restarting");
                 esp_restart();
             }
-            Serial.println("[OTA] Trial boot: pending verification");
-            Serial.printf("[OTA] Trial watchdog armed: %lu ms\n", (unsigned long)TRIAL_DEADLINE_MS);
+            PRAKIVA_LOGI("OTA", "Trial boot: pending verification");
+            PRAKIVA_LOGI("OTA", "Trial watchdog armed: %lu ms", (unsigned long)TRIAL_DEADLINE_MS);
 #if defined(PRAKIVA_OTA_TEST_HANG_STARTUP) && PRAKIVA_OTA_TEST_HANG_STARTUP
-            Serial.println("[OTA] TEST: startup stalled");
+            PRAKIVA_LOGI("OTA", "TEST: startup stalled");
             for (;;) delay(1000);
 #endif
         }
@@ -140,15 +143,15 @@ namespace prakiva
 #endif
         if (!healthy) {
             healthState = "ROLLBACK_REQUESTED";
-            Serial.println("[OTA] Startup health failed; requesting rollback"); Serial.flush();
+            PRAKIVA_LOGE("OTA", "Startup health failed; requesting rollback"); Serial.flush();
             esp_err_t result = esp_ota_mark_app_invalid_rollback_and_reboot();
-            Serial.printf("[OTA] Rollback returned: %d\n", (int)result);
+            PRAKIVA_LOGE("OTA", "Rollback returned: %d", (int)result);
             healthState = "ROLLBACK_FAILED";
             return;
         }
         startupHealthy = true; healthStart = millis(); healthState = "OBSERVING";
 #if defined(PRAKIVA_OTA_TEST_HANG_OBSERVATION) && PRAKIVA_OTA_TEST_HANG_OBSERVATION
-        Serial.println("[OTA] TEST: observation stalled");
+        PRAKIVA_LOGI("OTA", "TEST: observation stalled");
         for (;;) delay(1000);
 #endif
     }
@@ -159,10 +162,10 @@ namespace prakiva
         if (result == ESP_OK) {
             disarmTrialDeadline();
             trial = false; healthState = "VALID";
-            Serial.println("[OTA] Trial watchdog disarmed");
-            Serial.println("[OTA] Trial accepted");
+            PRAKIVA_LOGI("OTA", "Trial watchdog disarmed");
+            PRAKIVA_LOGI("OTA", "Trial accepted");
         }
-        else { healthState = "VALIDATION_FAILED"; Serial.printf("[OTA] Validation failed: %d\n", (int)result); }
+        else { healthState = "VALIDATION_FAILED"; PRAKIVA_LOGE("OTA", "Validation failed: %d", (int)result); }
     }
     const char *commitOta(const String &token) {
         pollOta();
@@ -185,12 +188,13 @@ namespace prakiva
         if (receivingExpired || stagedExpired) {
             cleanup(Stage::Idle, "OTA_EXPIRED");
             expected = received = 0;
-            Serial.println("[OTA] Transaction expired");
+            PRAKIVA_LOGW("OTA", "Transaction expired");
         }
     }
     const char *beginOta(const String &token, const String &manifest, const String &signature) {
         pollOta();
         if (!isOwnerSessionValid(token)) return "UNAUTHENTICATED";
+        if (proceduresBusy()) return "PROCEDURE_BUSY";
         if (!productionEnabled) return "OTA_DISABLED";
         if (stage == Stage::Receiving || stage == Stage::Staged || activationPending || trial || controllerRebootPending()) return "OTA_BUSY";
         size_t size=0; String sha;
@@ -231,7 +235,7 @@ namespace prakiva
         esp_err_t result=esp_ota_end(handle); opened=false;
         if (result != ESP_OK) return fail("OTA_IMAGE_INVALID");
         if (const char *error=verifyStagedIdentity(stagedPartition, expected, verifiedManifest)) return fail(error);
-        Serial.println("[OTA] Staged firmware identity verified");
+        PRAKIVA_LOGI("OTA", "Staged firmware identity verified");
         stagedOwner=token; lastActivity=millis();
         cleanup(Stage::Staged, ""); return nullptr;
     }
@@ -253,8 +257,8 @@ namespace prakiva
         data["firmware_version"] = getDeviceInfo().firmwareVersion;
         data["firmware_build"] = getDeviceInfo().firmwareBuild;
         data["hardware_family"] = getDeviceInfo().hardwareFamily;
-        JsonDocument spec;
-        JsonDocument filter;
+        JsonDocument spec{psramJsonAllocator()};
+        JsonDocument filter{psramJsonAllocator()};
         filter["specification"]["product_id"] = true;
         filter["specification"]["hardware_revision"] = true;
         DeserializationError error = deserializeJson(spec, PRAKIVA_AQUARIUM_PRODUCT_SPEC,
@@ -303,10 +307,8 @@ namespace prakiva
 
     void logOtaStatus()
     {
-        JsonDocument status;
-        appendOtaStatus(status.to<JsonObject>());
-        Serial.print("[OTA] ");
-        serializeJson(status, Serial);
-        Serial.println();
+        const auto &identity=getDeviceInfo();
+        PRAKIVA_LOGI("BOOT", "Firmware %s (%s); hardware=%s",identity.firmwareVersion,identity.firmwareBuild,identity.hardwareFamily);
+        PRAKIVA_LOGD("OTA", "enabled=%d health=%s trial_watchdog=%d",productionEnabled,healthState,trialDeadline!=nullptr);
     }
 }

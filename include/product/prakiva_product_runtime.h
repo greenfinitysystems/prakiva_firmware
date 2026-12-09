@@ -4,7 +4,7 @@
 #include <ArduinoJson.h>
 
 #include "components/core/prakiva_component_registry.h"
-#include "product/prakiva_product_projections.h"
+#include "product/prakiva_product_definition.h"
 #include "product/prakiva_resource_registry.h"
 #include "product/prakiva_capability_resolver.h"
 
@@ -17,7 +17,7 @@ bool beginProductRuntime();
 
 ComponentRegistry &productComponentRegistry();
 const ResourceRegistry &productResourceRegistry();
-const ProductProjectionSet &activeProductProjections();
+const ProductDefinition &activeProductDefinition();
 bool productRuntimeReady();
 bool productComponentsReady();
 CapabilityResolver &productCapabilityResolver();
@@ -29,5 +29,10 @@ bool validateProductConfiguration(JsonObjectConst configuration, String &errorMe
 bool configurationRequiresReboot(JsonObjectConst configuration);
 bool pendingConfigurationReboot();
 bool applyProductConfiguration(JsonObjectConst configuration, String &errorMessage);
+bool prepareProductConfiguration(JsonObjectConst configuration, String &errorMessage, String *errorCode = nullptr);
+void discardPreparedProductConfiguration();
+uint32_t activeConfigurationRevision();
+void markConfigurationStartupHealthy(bool healthy);
+const char *configurationActivationState();
 
 } // namespace prakiva

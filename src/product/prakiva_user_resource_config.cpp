@@ -1,5 +1,6 @@
 #include "core/prakiva_psram_allocator.h"
 #include "product/prakiva_user_resource_config.h"
+#include "product/prakiva_endpoint_contract.h"
 namespace prakiva {
 namespace {
 bool identifier(const String &s) {
@@ -45,26 +46,16 @@ bool validateUserResourceConfiguration(JsonObjectConst config, JsonVariantConst 
         if (!identifier(id) || resources.isProductResource(id.c_str()) || declared(id.c_str(),false)) return fail(error,id,"invalid or conflicting identifier");
         JsonObjectConst r=pair.value().as<JsonObjectConst>();
         if (r.isNull()) return fail(error,id,"expected object");
-        for (JsonPairConst field:r) {
-            String k=field.key().c_str();
-            if(k!="direction" && k!="protocol" && k!="endpoint_uri" && k!="request" && k!="returns" && k!="command_field") return fail(error,id,"unknown declaration field");
-        }
+        std::string contractError;
+        if(!validateEndpointDeclaration(r,contractError))return fail(error,id,contractError.c_str());
         String direction=r["direction"] | "", protocol=r["protocol"] | "", uri=r["endpoint_uri"] | "";
         if(direction!="in" && direction!="out") return fail(error,id,"direction must be in or out");
         bool supported=false;
         for(JsonVariantConst p:caps["supported_protocols"].as<JsonArrayConst>()) if(protocol==p.as<String>()) supported=true;
         if(!supported) return fail(error,id,"unsupported protocol");
-        if(!uri.startsWith("http://") || uri.length()<=7 || uri.length()>256) return fail(error,id,"invalid HTTP endpoint URI");
-        for(size_t i=0;i<uri.length();++i) if(static_cast<unsigned char>(uri[i])<=32) return fail(error,id,"invalid URI whitespace");
-        JsonVariantConst ret=r["returns"];
         if(direction=="in") {
-            JsonObjectConst outputs=ret.as<JsonObjectConst>();
-            if(outputs.isNull() || !outputs.size() || outputs.size()>16 || !r["command_field"].isUnbound()) return fail(error,id,"IN requires 1 to 16 named returns and no command field");
-            for(JsonPairConst output:outputs) {
-                String t=output.value() | "";
-                if(!identifier(output.key().c_str()) || (t!="float" && t!="int" && t!="bool" && t!="string")) return fail(error,id,"invalid return name or type");
-            }
-        } else if(!ret.isUnbound()) return fail(error,id,"OUT must not declare returns");
+            for(JsonPairConst other:entries)if(String(other.key().c_str())!=id&&String(other.value()["direction"]|"")=="in"&&String(other.value()["path"]|"")==String(r["path"]|""))return fail(error,id,"incoming path already declared");
+        }
         String command;
         if(!r["command_field"].isUnbound()) {
             command=r["command_field"] | "";
@@ -73,7 +64,7 @@ bool validateUserResourceConfiguration(JsonObjectConst config, JsonVariantConst 
         if(r["request"].isUnbound()) continue;
         JsonObjectConst req=r["request"].as<JsonObjectConst>();
         if(req.isNull() || measureJson(req)>2048) return fail(error,id,"invalid request or exceeds 2048 bytes");
-        for(JsonPairConst f:req) { String k=f.key().c_str(); if(k!="include_controller_time" && k!="additional_json" && k!="sensor_mappings") return fail(error,id,"unknown request field"); }
+        for(JsonPairConst f:req) { String k=f.key().c_str(); if(k!="include_controller_time" && k!="additional_json" && k!="sensor_mappings" && k!="headers") return fail(error,id,"unknown request field"); }
         if(!req["include_controller_time"].isUnbound() && !req["include_controller_time"].is<bool>()) return fail(error,id,"invalid controller time flag");
         JsonVariantConst extra=req["additional_json"];
         if(!extra.isUnbound() && !extra.is<JsonObjectConst>()) return fail(error,id,"additional_json must be an object");

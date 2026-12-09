@@ -1,6 +1,8 @@
 Import("env")
 
 from pathlib import Path
+import json
+import sys
 
 project_dir = Path(env.subst("$PROJECT_DIR"))
 build_dir = Path(env.subst("$BUILD_DIR"))
@@ -11,9 +13,14 @@ generated_header = generated_include / "product" / "prakiva_product_specificatio
 if not spec_path.is_file():
     raise RuntimeError("Product Specification JSON not found: %s" % spec_path)
 
-# Preserve the JSON file byte-for-byte inside the C++ string literal. The
-# checksum therefore identifies the exact developer-maintained source file.
-spec_text = spec_path.read_bytes().decode("utf-8")
+# Normalize once at build time; firmware never expands profiles or reads includes.
+sys.path.insert(0, str(project_dir / "scripts"))
+from product_spec import expand_product
+expanded = expand_product(spec_path)
+spec_text = json.dumps(expanded, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+expanded_path = project_dir / ".pio" / "product-spec.expanded.json"
+expanded_path.parent.mkdir(parents=True, exist_ok=True)
+expanded_path.write_text(spec_text, encoding="utf-8")
 delimiter = "PRKVSPEC"
 if ")" + delimiter + '"' in spec_text:
     raise RuntimeError("Product Specification contains the reserved raw-string delimiter")
@@ -25,6 +32,8 @@ header_text = (
     "namespace prakiva\n{\n"
     "inline constexpr const char PRAKIVA_AQUARIUM_PRODUCT_SPEC[] = R\"" + delimiter + "("
     + spec_text + ")" + delimiter + "\";\n"
+    "inline constexpr int PRAKIVA_RTC_SDA_GPIO = " + str(next(r["gpio"] for r in expanded["resources"] if r["id"] == expanded["services"]["rtc"]["sda"])) + ";\n"
+    "inline constexpr int PRAKIVA_RTC_SCL_GPIO = " + str(next(r["gpio"] for r in expanded["resources"] if r["id"] == expanded["services"]["rtc"]["scl"])) + ";\n"
     "} // namespace prakiva\n"
 )
 
@@ -36,7 +45,7 @@ env.Prepend(CPPPATH=[str(generated_include)])
 print("[PRODUCT SPEC BUILD] Embedded %s (%u bytes)" % (spec_path.name, len(spec_text.encode("utf-8"))))
 
 # Generate the canonical firmware identity from release metadata and product spec.
-import json, re
+import re
 identity = json.loads((project_dir / "firmware_identity.json").read_text(encoding="utf-8"))
 spec = json.loads(spec_text)["specification"]
 fields = [(spec["product_id"],64), (spec["hardware_revision"],32),

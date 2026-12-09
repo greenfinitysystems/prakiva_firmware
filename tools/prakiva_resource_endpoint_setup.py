@@ -38,7 +38,9 @@ def main():
         return obj['data']
 
     token = api('authenticate_owner', user_id=a.user, password=getpass.getpass('Owner password: '))['session_token']
-    original = api('get_configuration').get('configuration')
+    original_record = api('get_configuration')
+    expected_revision = original_record.get('configuration_revision', 0)
+    original = original_record.get('configuration')
     if not isinstance(original, dict):
         raise RuntimeError('Save a normal app configuration first; this test will not create a replacement configuration.')
     config = copy.deepcopy(original)
@@ -50,7 +52,7 @@ def main():
         return
     with a.backup.open('x', encoding='utf-8') as f:
         json.dump(original, f, indent=2)
-    api('set_configuration', configuration=config)
+    api('set_configuration', expected_revision=expected_revision, configuration=config)
     if api('get_configuration')['configuration'] != config:
         raise RuntimeError('Persisted configuration differs from submitted configuration')
     print('PASS: configuration persisted; inspect serial registry counts after reboot.')

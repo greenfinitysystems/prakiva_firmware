@@ -44,7 +44,7 @@ def main():
     assert len(active) == data['registered_count'] == data['product_count'] + data['user_count']
     assert len({r['id'] for r in rows}) == len(rows)
     print('PASS: registry counts and unique IDs', data['registered_count'])
-    for name, direction in [('bench_resource_in', 'in'), ('bench_resource_out', 'out')]:
+    for name, direction in [('bench_resource_in', 'out'), ('bench_resource_out', 'out')]:
         row = next(r for r in rows if r['id'] == name)
         assert row['origin'] == 'user' and row['registered'] and row['persisted']
         assert row['direction'] == direction and row['protocol'] in ('http-get', 'http-post')
@@ -52,17 +52,17 @@ def main():
         assert {k:v for k,v in detail.items() if k != 'runtime'} == {k:v for k,v in row.items() if k != 'runtime'}
         assert row['status'] == 'REGISTERED'
         runtime = row['runtime']
-        assert 1 <= runtime['interval_seconds'] <= 3600
-        if direction == 'in':
+        assert 1 <= runtime['flood_control_seconds'] <= 3600
+        if name == 'bench_resource_in':
             assert runtime['execution_enabled'] is True
-            assert runtime['state'] in ('NOT_STARTED', 'OFFLINE', 'HTTP_ERROR', 'DEPENDENCY_UNAVAILABLE', 'INVALID_RESPONSE', 'AVAILABLE')
+            assert runtime['state'] in ('NOT_STARTED', 'OFFLINE', 'HTTP_ERROR', 'DEPENDENCY_UNAVAILABLE', 'INVALID_RESPONSE', 'AVAILABLE', 'QUEUED', 'RUNNING', 'STALE')
             assert isinstance(runtime['valid'], bool)
             if runtime['valid']:
                 assert isinstance(runtime['values']['value'], (int, float))
                 assert isinstance(runtime['values']['valid'], bool)
             else:
-                assert runtime['values'] is None
-            print('IN runtime:', runtime)
+                assert runtime['values'] is None or isinstance(runtime['values'], dict)
+            print('OUT source runtime:', runtime)
         else:
             assert runtime['execution_enabled'] is True
             assert runtime['command_status'] in ('NONE', 'QUEUED', 'RUNNING', 'SUCCEEDED', 'FAILED')

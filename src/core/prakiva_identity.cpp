@@ -1,3 +1,4 @@
+#include "core/prakiva_log.h"
 
 #include "core/prakiva_identity.h"
 
@@ -70,7 +71,7 @@ namespace prakiva
             if (written == 0 || storedId != deviceId)
             {
                 memset(deviceId, 0, sizeof(deviceId));
-                Serial.println("[IDENTITY] ERROR: Storage failed");
+                PRAKIVA_LOGE("IDENTITY", "Storage failed");
                 return false;
             }
 
@@ -90,7 +91,7 @@ namespace prakiva
 
         if (!preferences.begin(NVS_NAMESPACE, false))
         {
-            Serial.println("[IDENTITY] ERROR: Cannot open NVS");
+            PRAKIVA_LOGE("IDENTITY", "Cannot open NVS");
             return false;
         }
 
@@ -108,7 +109,7 @@ namespace prakiva
 
         if (!isValidDeviceId(storedId))
         {
-            Serial.println("[IDENTITY] ERROR: Device ID is corrupt");
+            PRAKIVA_LOGE("IDENTITY", "Device ID is corrupt");
             return false;
         }
 

@@ -1,3 +1,5 @@
+#include "core/prakiva_log.h"
+#include "core/prakiva_psram_allocator.h"
 #include "core/prakiva_calibration_service.h"
 #include "product/prakiva_product_runtime.h"
 #include <LittleFS.h>
@@ -15,11 +17,11 @@ bool numeric(JsonVariantConst v) {
 }
 CalibrationService calibration;
 int CalibrationService::find(const String &id) const {
-    for(size_t i=0;i<count_;++i) if(entries_[i].componentId==id) return static_cast<int>(i);
+    for(size_t i=0;i<count_;++i) if(entries_->values[i].componentId==id) return static_cast<int>(i);
     return -1;
 }
 bool CalibrationService::persist(const Entry *entries,size_t count,String &error) const {
-    JsonDocument doc;
+    JsonDocument doc{psramJsonAllocator()};
     doc["schema_version"]=1;
     JsonArray sensors=doc["sensors"].to<JsonArray>();
     for(size_t i=0;i<count;++i) {
@@ -34,6 +36,7 @@ bool CalibrationService::persist(const Entry *entries,size_t count,String &error
             p["reference"]=entries[i].points[j].reference;
         }
     }
+    if(doc.overflowed()) {error="Insufficient PSRAM for calibration";return false;}
     LittleFS.remove(TEMP);
     File f=LittleFS.open(TEMP,"w");
     if(!f) {error="Unable to open calibration temporary file";return false;}
@@ -51,16 +54,19 @@ bool CalibrationService::persist(const Entry *entries,size_t count,String &error
     return true;
 }
 bool CalibrationService::begin() {
-    count_=0;ready_=true;
+    count_=0;ready_=false;
+    if(!entries_) entries_=makePsramObject<Entries>();
+    if(!entries_) {PRAKIVA_LOGE("CALIBRATION", "PSRAM allocation failed");return false;}
+    ready_=true;
     if(!LittleFS.exists(PATH) && LittleFS.exists(BACKUP)) LittleFS.rename(BACKUP,PATH);
     if(!LittleFS.exists(PATH)) return true;
     File f=LittleFS.open(PATH,"r");
-    if(!f) {Serial.println("[CALIBRATION] Storage read failed");ready_=false;return false;}
-    JsonDocument doc;
+    if(!f) {PRAKIVA_LOGE("CALIBRATION", "Storage read failed");ready_=false;return false;}
+    JsonDocument doc{psramJsonAllocator()};
     DeserializationError parse=deserializeJson(doc,f);
     f.close();
     if(parse || doc["schema_version"].as<int>()!=1 || !doc["sensors"].is<JsonArray>()) {
-        Serial.println("[CALIBRATION] Invalid stored document; calibration disabled");ready_=false;count_=0;return false;
+        PRAKIVA_LOGE("CALIBRATION", "Invalid stored document; calibration disabled");ready_=false;count_=0;return false;
     }
     JsonArrayConst sensors=doc["sensors"].as<JsonArrayConst>();
     bool removed=false;
@@ -68,7 +74,7 @@ bool CalibrationService::begin() {
         const char *id=item["component_id"]|"";auto *component=productComponentRegistry().find(id);
         if(!component||!component->asSensorDriver()){removed=true;continue;}
         if(count_>=MAX_SENSORS){ready_=false;return false;}
-        Entry &entry=entries_[count_];
+        Entry &entry=entries_->values[count_];
         entry.componentId=item["component_id"].as<String>();
         entry.minimum=item["minimum"].as<double>();
         entry.maximum=item["maximum"].as<double>();
@@ -82,8 +88,8 @@ bool CalibrationService::begin() {
         if(!entry.curve.prepare(entry.minimum,entry.maximum,entry.points,entry.count)) {ready_=false;count_=0;return false;}
         ++count_;
     }
-    if(removed){String error;if(!persist(entries_,count_,error)){Serial.println("[CALIBRATION] Retired sensor cleanup failed: "+error);ready_=false;return false;}}
-    Serial.printf("[CALIBRATION] Loaded %u sensor calibration records\n",static_cast<unsigned>(count_));
+    if(removed){String error;if(!persist(entries_->values,count_,error)){PRAKIVA_LOGE("CALIBRATION", "Retired sensor cleanup failed: %s",error.c_str());ready_=false;return false;}}
+    PRAKIVA_LOGD("CALIBRATION", "Loaded %u sensor calibration records",static_cast<unsigned>(count_));
     return true;
 }
 bool CalibrationService::get(const String &id,JsonObject data,String &error) const {
@@ -93,7 +99,7 @@ bool CalibrationService::get(const String &id,JsonObject data,String &error) con
     data["calibrated"]=index>=0;
     JsonArray points=data["points"].to<JsonArray>();
     if(index>=0) {
-        const Entry &e=entries_[index];
+        const Entry &e=entries_->values[index];
         data["minimum"]=e.minimum;data["maximum"]=e.maximum;
         for(size_t i=0;i<e.count;++i) {
             JsonObject p=points.add<JsonObject>();p["raw"]=e.points[i].raw;p["reference"]=e.points[i].reference;
@@ -116,13 +122,13 @@ bool CalibrationService::set(const String &id,double minimum,double maximum,Json
     CalibrationCurve candidate;
     if(!candidate.prepare(minimum,maximum,parsed,n)) {error="Invalid calibration points or sensor bounds";return false;}
     // Never overwrite a live calibration until the durable commit succeeds.
-    Entry &target=entries_[index<0?count_:static_cast<size_t>(index)];
+    Entry &target=entries_->values[index<0?count_:static_cast<size_t>(index)];
     Entry backup=target;
     target.componentId=id;target.minimum=minimum;target.maximum=maximum;target.count=n;
     for(size_t i=0;i<n;++i) target.points[i]=parsed[i];
     target.curve=candidate;
     size_t newCount=count_+(index<0?1:0);
-    if(!persist(entries_,newCount,error)) {target=backup;return false;}
+    if(!persist(entries_->values,newCount,error)) {target=backup;return false;}
     count_=newCount;
     return true;
 }
@@ -131,9 +137,9 @@ bool CalibrationService::clear(const String &id,String &error) {
     int index=find(id);
     if(index<0) return true;
     // Temporarily remove by swapping the final entry; rollback if commit fails.
-    Entry old=entries_[index];Entry last=entries_[count_-1];
-    if(static_cast<size_t>(index)!=count_-1) entries_[index]=last;
-    if(!persist(entries_,count_-1,error)) {entries_[index]=old;entries_[count_-1]=last;return false;}
+    Entry old=entries_->values[index];Entry last=entries_->values[count_-1];
+    if(static_cast<size_t>(index)!=count_-1) entries_->values[index]=last;
+    if(!persist(entries_->values,count_-1,error)) {entries_->values[index]=old;entries_->values[count_-1]=last;return false;}
     --count_;return true;
 }
 bool CalibrationService::correct(const String &id,const SensorValue &raw,SensorValue &out) const {
@@ -144,7 +150,7 @@ bool CalibrationService::correct(const String &id,const SensorValue &raw,SensorV
     const char *start=raw.value.numericValue.c_str();char *end=nullptr;
     double x=strtod(start,&end);
     if(start==end || *end!='\0' || !isfinite(x)) return false;
-    const Entry &e=entries_[index];
+    const Entry &e=entries_->values[index];
     if(x<e.minimum || x>e.maximum) return false;
     double y=e.curve.correct(x);
     if(!isfinite(y)) return false;

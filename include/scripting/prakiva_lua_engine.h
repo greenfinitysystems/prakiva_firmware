@@ -28,8 +28,12 @@ struct ScriptHost {
     bool (*read)(void *, unsigned, const char *, ScriptValue &) = nullptr;
     uint64_t (*now)() = nullptr;
     void *(*resize)(void *, size_t) = nullptr;
+    const char *(*readError)(void *) = nullptr;
+    bool (*command)(void *, const char *, const char *, double) = nullptr;
+    const char *(*action)(void *, const char *, const char *) = nullptr;
 };
-// Sequential owner only. No host pointers, acquisition or write APIs enter Lua.
+// Sequential owner only. Functions expose only frozen reads. Procedure mode adds
+// explicit bounded command/yield callbacks; no raw host pointers or acquisition APIs enter Lua.
 class LuaFunctionEngine {
 public:
     explicit LuaFunctionEngine(ScriptHost host);
@@ -42,6 +46,10 @@ public:
     bool evaluate(unsigned slot, const ScriptField *fields, size_t count, ScriptResult &result);
     size_t heapBytes() const { return _heap; }
     size_t peakBytes() const { return _peak; }
+    bool startProcedure(unsigned slot, char *error, size_t size);
+    // 1 = yielded, 0 = completed without values, -1 = failed. Each resume is bounded.
+    int resumeProcedure(uint32_t &waitMs, char *error, size_t size);
+    void cancelProcedure();
 private:
     lua_State *_vm = nullptr;
     ScriptHost _host;
@@ -59,6 +67,15 @@ private:
     static int builtin(lua_State *);
     static void hook(lua_State *, struct lua_Debug *);
     static LuaFunctionEngine *owner(lua_State *);
-    void pushObject(unsigned handle);
+    void pushObject(lua_State *, unsigned handle);
+    lua_State *_thread = nullptr;
+    int _threadRef = -2;
+    bool _procedure = false;
+    uint32_t _waitMs = 0;
+    static int procedureStart(lua_State *);
+    static int procedureSet(lua_State *);
+    static int procedureWait(lua_State *);
+    static int procedureFail(lua_State *);
+    static int procedureInvoke(lua_State *);
 };
 }

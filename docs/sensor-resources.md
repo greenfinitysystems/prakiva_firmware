@@ -47,7 +47,7 @@ resource sensor remains unbound. See [user-components.md](user-components.md) fo
 `get_capabilities.sensor_sources` contains every sensor's component/capability/channel IDs,
 driver and optional `default_source`. `function_capabilities.local_resources` advertises
 native IDs, return fields and `kind:local|simulator`. User functions contribute the
-`function:` namespace from `configuration.functions`; endpoints contribute IN declarations
+`function:` namespace from `configuration.functions`; endpoints in either direction contribute their declared cached business fields
 from `configuration.user_resources`. The app combines these into one source selector.
 
 ## Runtime

@@ -41,9 +41,8 @@ struct ProductSpecResult
 // Parses and validates the canonical manufacturer specification, creates its
 // component instances, and produces the active discovery/runtime JSON views.
 ProductSpecResult processProductSpecification(
-    const char *specificationJson,
+    JsonDocument &source,
     ComponentRegistry &registry,
-    String &capabilitiesJson,
-    String &runtimeManifestJson);
+    JsonDocument &product);
 
 } // namespace prakiva

@@ -1,3 +1,6 @@
+#include "core/prakiva_log.h"
+#include "product/prakiva_channel_contract.h"
+#include "product/prakiva_endpoint_contract.h"
 #include "product/prakiva_user_components.h"
 #include "scripting/prakiva_sensor_source_migration.h"
 #include "core/prakiva_psram_allocator.h"
@@ -17,8 +20,9 @@ namespace prakiva
         constexpr char BACKUP_PATH[] = "/configuration.bak";
         // The app editor document can contain multiple curves and saved profiles.
         // Keep a bounded 48 KB configuration record within the LittleFS partition.
-        constexpr size_t MAX_CONFIGURATION_BYTES = 48 * 1024;
+        constexpr size_t MAX_CONFIGURATION_BYTES = MAX_CONFIGURATION_RECORD_BYTES;
         bool storageReady = false;
+        uint32_t currentRevision = 0;
 
         bool readJsonFile(const char *path, JsonDocument &document)
         {
@@ -60,10 +64,10 @@ namespace prakiva
         // It is reused as a LittleFS data partition; no partition offsets or OTA slots change.
         // Never auto-format on a mount failure: preserve existing configuration data
         // and report the storage error for explicit recovery.
-        storageReady = LittleFS.begin(false, "/littlefs", 10, "spiffs");
+        storageReady = LittleFS.begin(false, "/littlefs", 10, STORAGE_PARTITION_LABEL);
         if (!storageReady)
         {
-            Serial.println("[STORAGE] LittleFS mount failed");
+            PRAKIVA_LOGE("STORAGE", "LittleFS mount failed");
             return false;
         }
 
@@ -78,15 +82,21 @@ namespace prakiva
         {
             LittleFS.remove(CONFIG_PATH);
             if (LittleFS.rename(BACKUP_PATH, CONFIG_PATH))
-                Serial.println("[STORAGE] Recovered configuration from backup");
+                PRAKIVA_LOGW("STORAGE", "Recovered configuration from backup");
         }
         else if (!activeValid && LittleFS.exists(CONFIG_PATH))
         {
-            Serial.println("[STORAGE] Warning: active configuration is invalid and no backup is available");
+            PRAKIVA_LOGW("STORAGE", "active configuration is invalid and no backup is available");
         }
 
+        if(LittleFS.exists(CONFIG_PATH)) {
+            JsonDocument active{psramJsonAllocator()};
+            if(readJsonFile(CONFIG_PATH,active))currentRevision=active["configuration_revision"]|0U;
+        }
         return true;
     }
+
+    uint32_t configurationRevision(){return currentRevision;}
 
     bool isStorageReady()
     {
@@ -118,7 +128,10 @@ namespace prakiva
         // Stream the timestamped record directly to LittleFS. This avoids making
         // a second full JsonDocument and a full serialized String while the HTTP
         // request document is still resident in RAM.
-        constexpr char RECORD_PREFIX[] = "{\"configuration_timestamp\":";
+        if(currentRevision==UINT32_MAX){errorCode="REVISION_EXHAUSTED";errorMessage="Configuration revision exhausted";return false;}
+        const uint32_t nextRevision=currentRevision+1;
+        char recordPrefix[96];
+        const int prefixLength=snprintf(recordPrefix,sizeof(recordPrefix),"{\"configuration_revision\":%lu,\"configuration_timestamp\":",static_cast<unsigned long>(nextRevision));
         constexpr char CONFIGURATION_PREFIX[] = ",\"configuration\":";
         char timestampText[11] = {};
         const int timestampLength = snprintf(
@@ -135,7 +148,7 @@ namespace prakiva
 
         const size_t configurationBytes = measureJson(configuration);
         const size_t expectedBytes =
-            (sizeof(RECORD_PREFIX) - 1) +
+            static_cast<size_t>(prefixLength) +
             static_cast<size_t>(timestampLength) +
             (sizeof(CONFIGURATION_PREFIX) - 1) +
             configurationBytes + 1; // closing brace
@@ -156,7 +169,7 @@ namespace prakiva
         }
 
         size_t written = 0;
-        written += temp.print(RECORD_PREFIX);
+        written += temp.print(recordPrefix);
         written += temp.print(timestampText);
         written += temp.print(CONFIGURATION_PREFIX);
         written += serializeJson(configuration, temp);
@@ -181,7 +194,8 @@ namespace prakiva
             temporaryValid =
                 readJsonFile(TEMP_PATH, verification) &&
                 isValidConfigurationRecord(verification) &&
-                verification["configuration_timestamp"].as<uint32_t>() == configurationTimestamp;
+                verification["configuration_timestamp"].as<uint32_t>() == configurationTimestamp &&
+                verification["configuration_revision"].as<uint32_t>() == nextRevision;
         }
         if (!temporaryValid)
         {
@@ -230,10 +244,10 @@ namespace prakiva
             return false;
         }
 
+        currentRevision=nextRevision;
         errorCode = "";
         errorMessage = "";
-        Serial.printf(
-            "[CONFIGURATION] Saved %u bytes; timestamp=%lu\n",
+        PRAKIVA_LOGI("CONFIG", "Saved %u bytes; timestamp=%lu",
             static_cast<unsigned>(expectedBytes),
             static_cast<unsigned long>(configurationTimestamp));
         return true;
@@ -279,7 +293,7 @@ namespace prakiva
             return false;
         }
 
-        if(!migrateSensorSources(record["configuration"].as<JsonObject>(),errorMessage) || !migrateUserComponents(record["configuration"].as<JsonObject>(),errorMessage)) {
+        if(!migrateSensorSources(record["configuration"].as<JsonObject>(),errorMessage) || !migrateUserComponents(record["configuration"].as<JsonObject>(),errorMessage) || !migrateEndpoints(record["configuration"].as<JsonObject>(),errorMessage) || !migrateChannels(record["configuration"].as<JsonObject>(),errorMessage)) {
             errorCode="SENSOR_SOURCE_MIGRATION_FAILED";return false;
         }
         const size_t jsonSize = measureJson(storedConfiguration);

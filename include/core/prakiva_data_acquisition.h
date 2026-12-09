@@ -18,9 +18,15 @@ struct SensorSnapshotEntry {
     SensorValue reading;
     SensorValue rawReading;
     bool readSucceeded = false;
+    String sampleId;
+    uint64_t sampleAtMs=0;
+    uint32_t freshnessLimitMs=0;
+    bool freshnessKnown=false;
 };
 
 struct SensorSnapshot {
+    uint64_t imageId=0;
+    uint64_t monotonicMilliseconds=0;
     SystemDateTimeValue datetime;
     SensorSnapshotEntry sensors[MAX_COMPONENT_INSTANCES];
     size_t sensorCount = 0;
@@ -33,9 +39,12 @@ public:
 };
 extern DataAcquisitionService data_acquisition;
 bool copySensorSnapshot(SensorSnapshot &out);
+bool dataAcquisitionReady();
+// Live schedule clock for calendar observation; does not publish/acquire sensors.
 bool copySnapshotDateTime(SystemDateTimeValue &out);
 void updateDataAcquisition();
 size_t sensorSnapshotCount();
 bool copySensorSnapshotAt(size_t index, SensorSnapshotEntry &out);
 bool copySensorSnapshotEntry(const char *componentId, SensorSnapshotEntry &out);
+String nextAcquisitionSampleId();
 }

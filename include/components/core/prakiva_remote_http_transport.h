@@ -13,5 +13,6 @@ struct RemoteHttpResult {
 RemoteHttpResult executeRemoteHttpRequest(
     const String &protocol, const String &url, const String &requestConfig,
     bool timeValid, uint32_t unixTime,
-    const char *commandField = nullptr, const double *commandValue = nullptr);
+    const char *commandField = nullptr, const double *commandValue = nullptr,
+    const String &argumentsJson = "{}", const String &argumentSchemaJson = "{}");
 }

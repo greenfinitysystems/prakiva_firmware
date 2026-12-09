@@ -1,3 +1,4 @@
+#include "core/prakiva_log.h"
 #include "components/drivers/prakiva_dummy_actuator_driver.h"
 #include <Arduino.h>
 #include <cmath>
@@ -22,7 +23,7 @@ bool DummyActuatorDriver::set(const NumericValue &value) {
     if (end == value.numericValue.c_str() || *end != '\0' || !std::isfinite(n)) return false;
     if (value.numericValue != _last.numericValue || value.valueType != _last.valueType) {
         _last = value;
-        Serial.printf("[NULL_ACTUATOR] commanded=%s type=%s (no hardware action)\n",
+        PRAKIVA_LOGD("ACTUATOR", "commanded=%s type=%s (no hardware action)",
                       _last.numericValue.c_str(), valueTypeName(_last.valueType));
     }
     return true;

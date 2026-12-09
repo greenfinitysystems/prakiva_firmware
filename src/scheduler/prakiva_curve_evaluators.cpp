@@ -23,7 +23,7 @@ struct CurvePoint
 struct CurveRuntimeState
 {
     uint8_t hasLast = 0;
-    float lastOutput = 0.0f;
+    double lastOutput = 0.0;
 };
 
 bool readCurve(JsonVariantConst data, CurvePoint *points, size_t &count,
@@ -147,7 +147,7 @@ bool evaluateBinaryStep(const CurvePoint *points, size_t count, double x, double
     return true;
 }
 
-PolicyEvaluationResult makeResult(bool valid, float output,
+PolicyEvaluationResult makeResult(bool valid, double output,
                                   const EvaluatorState &previousState)
 {
     PolicyEvaluationResult result;
@@ -160,11 +160,12 @@ PolicyEvaluationResult makeResult(bool valid, float output,
     if (previousState.version == 1 && previousState.size == sizeof(CurveRuntimeState))
         memcpy(&state, previousState.bytes, sizeof(state));
 
-    if (!state.hasLast || fabsf(output - state.lastOutput) > OUTPUT_EPSILON)
+    if (!state.hasLast || fabs(output - state.lastOutput) > OUTPUT_EPSILON) {
         result.hasOutcome = true;
+        state.hasLast = 1;
+        state.lastOutput = output;
+    }
     result.outcome = output;
-    state.hasLast = 1;
-    state.lastOutput = output;
     result.nextState.clear();
     result.nextState.version = 1;
     result.nextState.size = sizeof(CurveRuntimeState);
@@ -184,6 +185,10 @@ bool getTimeOfDay(const PolicyEvaluationContext &context, double &hours)
 }
 } // namespace
 
+bool validateCurvePolicy(JsonVariantConst policyData) {
+    CurvePoint points[MAX_CURVE_POINTS];size_t count=0;double minimum=0,maximum=0;
+    return readCurve(policyData,points,count,minimum,maximum);
+}
 const char *AnalogCurveEvaluator::policyType() const { return POLICY_ANALOG_CURVE; }
 
 PolicyEvaluationResult AnalogCurveEvaluator::evaluate(
@@ -197,7 +202,7 @@ PolicyEvaluationResult AnalogCurveEvaluator::evaluate(
         !getTimeOfDay(context, x) ||
         !evaluatePeriodicAnalog(points, count, x, value))
         return makeResult(false, 0.0f, previousState);
-    const float normalized = static_cast<float>(clamp01((value - minimum) / (maximum - minimum)));
+    const double normalized = clamp01((value - minimum) / (maximum - minimum));
     return makeResult(true, normalized, previousState);
 }
 

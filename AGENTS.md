@@ -1,14 +1,75 @@
+## Storage and loop diagnostics (2026-12-09)
+
+Read firmware `docs/system-diagnostics.md`. System diagnostics report LittleFS byte
+capacity/usage, NVS available entries (not invented free bytes), and app-slot roles,
+capacity and metadata image length. Unknown counters remain null. Do not hash/verify
+firmware, initialize/erase NVS or mount/format storage when collecting diagnostics;
+skip inactive-slot metadata while OTA is active. Main-loop timing uses fixed RAM and
+64-bit elapsed time, retaining the peak iteration/uptime/stage breakdown and latest
+100-ms-or-longer iteration. It includes waits and yields, excludes setup(), and is
+not a CPU-usage or controller-cycle measurement. App Refresh is on demand. Keep the
+wire parser, unit conversions and both repositories' diagnostics checks synchronized.
+
+## Sampled events (2026-12-09)
+
+Read firmware `docs/events.md` (from the app: `../prakiva_firmware/docs/events.md`).
+`configuration.events` contains at most 24 threshold/rearm, IN-received, cycle-interval
+or weekly schedule declarations. Evaluate once after the complete dependency-ordered
+sensor/function snapshot and before policies. Flags are shared, read-only and last one
+CC; do not implement consumable events, occurrence queues or procedure emission.
+`event_control` binds flip and optional flop to normalized channel values; flop wins.
+State destinations latch desired commands; trigger destinations skip busy requests and
+never replay them. Preserve unchanged event/latch RAM state across Apply. Sources and
+references are checked against proposed declarations. Existing threshold rules retain
+failure/grace/safe behavior; new threshold policies use reusable events. OUT periodic
+acquisition is queued only at CC boundaries; cache reads remain passive. Keep worker
+pacing, IN flood control and procedure servicing asynchronous. Topology still requires
+an explicit reboot. Resources owns event editing; dashboard details are read-only and
+fetch on demand. Update both firmware and app, validation and backup/draft paths together.
+
+## Shared product v3 and procedures (2026-12-08)
+
+This supersedes older dual-projection, legacy-slot and unavailable-procedure notes below.
+The prototype intentionally requires matching app/firmware; no old public product contract
+is supported. Read firmware `docs/product-definition.md` and `docs/procedures.md`.
+One immutable PSRAM `ProductDefinition` serves runtime and discovery. Channels bind once
+through `binding.component_id`; no mappings/destination copies or derived declaration lists
+are sent. App selectors read components/bindings. Procedures use bounded Lua resumes,
+explicit channel ownership, wait/set/fail and permissioned OUT invoke; no returns or live
+acquisition. Apply/OTA reject while active; safe cleanup retains ownership until accepted.
+Native C++ and user Lua procedures share this runtime; read firmware `docs/native-procedures.md`.
+Product-native declarations are read-only, excluded from user configuration/backups and
+cannot be overridden. ProcedureActuatorDriver is the only trigger adapter; the
+virtual-actuator interface/private dependency bindings are retired.
+A fresh app run must require enrolled biometrics before reusing a saved session.
+After authentication, a memory-only device/token unlock allows ordinary Home/theme
+navigation without another prompt or configuration resynchronization. Logout, token
+replacement and server invalidation revoke that unlock. Password fallback remains available;
+never force enrollment. Cached inactive login pages must not auto-prompt.
+
+## Stabilization contract
+
+Serial logging: read `docs/logging.md`. Use `PRAKIVA_LOGE/W/I/D` with fixed tags and literal formats; never direct Serial printing or payload/credential dumps. Normal profile is INFO; `esp32-s3-devkitc-1-dev` enables DEBUG. Disabled log arguments must have no required side effects. Preserve API errors, persistent boot records and watchdog output independently of serial filtering.
+
+Memory policy: see `docs/memory.md`. Use explicit PSRAM allocation for bulk JSON/state; check failures before publishing/persisting. Keep ISR/cache-disabled/flash staging and task-stack constraints intact. `tools/validate.py` includes memory-service fault tests.
+
+Read `docs/stabilization.md` before changing control/configuration paths. Configuration contract v2 requires expected_revision, prepares Lua/policies before persistence and reports saved/active revisions. Scheduler and Lua share one completed image. Sensor replies include coherent raw values and monotonic sample metadata. Preserve explicit threshold failure grace/safe settings (legacy absence holds), asynchronous safe recovery/reassertion and deferred safe commands on policy removal. Never restore over a concurrent update. Validate using firmware tools/validate.py --with-app or app npm.cmd run validate. Pinned dependencies and CI peer settings are documented there.
+
+## Current channel command contract (2026-12-07)
+
+Read `docs/actuator-channels.md`; it supersedes older slave/Follow endpoint descriptions below. `channel_command_version:1` uses per-channel normalized float commands, clipping to 0-1 and binary positive-ON; physical scaling occurs once in the dispatcher. `resource_value` selects declared float endpoint/function fields with normalized safe fallback. Bool/int sources need explicit Lua conversion. Preserve actuator function execution roots, proposed-declaration deletion/type guards, graph edges and migration parity. Built-in sensor sources and actuator destinations are published read-only; retain locked legacy sensor overrides. User OUT bindings stay component/channel mapped. Procedures are supported; preserve their ownership and cleanup contract. Keep both repositories and backup migrations synchronized.
+
 # PRAKIVA firmware
 
 Read `../AGENTS.md` for architecture, wire contracts and resource-binding verification status. Preserve existing working-tree edits.
 
 ## Target, dependencies and layout
 - ESP32-S3 DevKitC-1, N16R8 hardware (16 MB flash, 8 MB OPI PSRAM); Arduino C++ with PlatformIO environment `esp32-s3-devkitc-1`, `espressif32` platform, QIO flash and `qio_opi` memory. `BOARD_HAS_PSRAM` and `PRAKIVA_OTA_ENABLED=1` are enabled.
-- `platformio.ini` declares ArduinoJson, RTClib, Adafruit NeoPixel, Adafruit DHT, OneWire and DallasTemperature. Platform and libraries are not version-pinned; inspect installed versions before upgrades.
+- `platformio.ini` declares ArduinoJson, RTClib, Adafruit NeoPixel, OneWire and DallasTemperature. DHT11 uses the platform's bounded elapsed-time reader; preserve the pulse/frame deadlines and interrupt restoration. Platform, framework packages and libraries are version-pinned to the tested installation; upgrade deliberately and rerun full validation.
 - `src/main.cpp`: startup sequencing and cooperative loop. `src/core/` + `include/core/`: Wi-Fi/protocol, storage, identity/auth, clock, acquisition/history/calibration, diagnostics and OTA.
-- The active `ProductProjectionSet` in `prakiva_product_projections.h` contains only capabilities/runtime JSON, regenerated at boot. The old on-disk projection cache and mock/simple product loader are retired. Large projection documents use the existing PSRAM allocator.
+- The active `ProductDefinition` in `prakiva_product_definition.h` owns the immutable canonical PSRAM document, rebuilt at boot. The old on-disk projection cache and mock/simple product loader are retired. Large projection documents use the existing PSRAM allocator.
 - `src/product/` + `include/product/`: product projections, resource registry/manager, component initialization and capability dispatch. `src/components/core/` defines interfaces/registry; `drivers/` implements hardware, dummy, virtual and remote drivers. `src/scheduler/` + `include/scheduler/`: policy loading/evaluation.
-- `product_specs/aquarium_controller.json` is canonical for product `prakiva_aquarium_rev1`, revision `1.0`, resources, components, mappings and capabilities. `scripts/embed_product_spec.py` embeds exact UTF-8 bytes and generates identity from `firmware_identity.json`. Never edit `.pio/build/.../generated_include/` headers.
+- `product_specs/aquarium_controller.json` is canonical for product `prakiva_aquarium_rev1`, revision `1.0`, resources, components and capabilities. Authoring schema v3 uses channel profiles and single bindings; `scripts/product_spec.py` validates/expands it and its compact `.legacy.json` catalogue. `scripts/embed_product_spec.py` embeds minified expanded JSON and generates identity from `firmware_identity.json`. Read `docs/product-definition.md`; run `tools/check_product_spec.py` after schema changes. Never edit `.pio/build/.../generated_include/` headers.
 - `tools/`: Python resource simulator, API/hardware integration checks, OTA checks and release signer. Read each tool's arguments before execution; several change controller state. `lib/` currently contains only its placeholder README.
 
 ## Pinout and behavior
@@ -18,7 +79,7 @@ GPIO numbers below are ESP32 GPIOs, not connector positions. Keep product resour
 | --- | --- | --- |
 | White / red / green / blue lighting | 4 / 5 / 6 / 7 | PWM, 5 kHz, 8-bit, input 0–100%, starts at zero |
 | Fan / CO2 / heater / chiller / filter group | 14 / 15 / 16 / 17 / 18 | Active-high binary, starts LOW; spec records LED-only testing without relay/mains |
-| DS3231 RTC SDA / SCL | 8 / 9 | `Wire.begin(8, 9)` in `prakiva_time.cpp`; active despite stale resource descriptions saying reserved |
+| DS3231 RTC SDA / SCL | 8 / 9 | `Wire.begin(8, 9)` in `prakiva_time.cpp`; service pins generated from product services.rtc references |
 | DS18B20 water temperature | 10 | OneWire, first probe, asynchronous 12-bit conversion (750 ms), 2 s sample interval |
 | DHT11 temperature + humidity | 11 | Shared driver bus/cache, minimum 2200 ms between acquisitions |
 | Onboard addressable status LED | 48 | NeoPixel, owned by indicator service |
@@ -29,6 +90,8 @@ GPIO numbers below are ESP32 GPIOs, not connector positions. Keep product resour
 Do not infer physical driver support from a GPIO declaration alone. Check component driver assignments; other test/dummy/virtual components remain in the product. GPIO is 3.3 V logic; confirm external sensor voltage, pull-ups and output interface hardware before connecting loads.
 
 ## Runtime constraints
+- Lua `status.endpoints.<id>` exposes only received/valid/busy/state, copied atomically with cached business values. Preserve nonblocking snapshot reads, endpoint dependency permissions and read-only access. Action-only endpoint dependencies allow status inspection but never make them data sources. Run both host scripting and endpoint checks; see docs/scripting.md.
+- Read `docs/endpoints.md` before editing endpoint contracts. IN/OUT names describe the caller; `returns` business fields make either direction a source. Only OUT owns network workers; IN uses authenticated local HTTP routes and atomic caches. Cache reads never send requests. All OUT attempts share system spacing and fair turns; IN has early admission and 429/Retry-After. Per-endpoint cooldown may only strengthen the system floor. Use 64-bit monotonic cache freshness. Preserve one pending invocation, bounded bodies/headers, declared arguments, endpoint-only credentials, Follow endpoint safe fallback, and proposed-declaration policy validation. Migrate unversioned endpoints/slave receivers and supported senders to contract_version 2. Changed/removed IN routes retire immediately while topology still waits for explicit reboot. Verify actual production endpoint code with `tools/check_endpoints.py` and shared sibling app fixtures.
 - User-defined topology is in `docs/user-components.md`: 8 sensors + 8 actuators, 32 total instances. Compose built-ins plus proposed declarations for validation; never use resident workers as declaration authority. Topology applies on separate reboot, with safe retirement of removed/rebound OUT destinations. Preserve legacy configured IDs and remap retained history columns.
 - The current sensor source contract is `docs/sensor-resources.md`: ordinary sensors select local/function/endpoint resources through `sensor_sources`. `IVirtualSensorDriver` and parameter editors are retired; keep legacy handling confined to migration.
 - `src/scripting/` and `include/scripting/` implement Lua Functions; `scripts/prepare_lua.py` prepares SHA-256-pinned Lua 5.5.1 under ignored `.pio/runtime-sources/`. Read `docs/scripting.md` before changing script contracts, budgets or acquisition integration. Never expose live driver/service handles to Lua. Unused functions remain dormant; function slots resolve through a combined dependency graph and existing calibration/history path. Verify the production engine with `tools/check_functions.py` after a PlatformIO build.

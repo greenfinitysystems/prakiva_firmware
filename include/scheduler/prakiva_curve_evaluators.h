@@ -4,6 +4,7 @@
 
 namespace prakiva
 {
+bool validateCurvePolicy(JsonVariantConst policyData);
 
 class AnalogCurveEvaluator final : public IPolicyEvaluator
 {

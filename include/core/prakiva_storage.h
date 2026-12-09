@@ -2,9 +2,12 @@
 
 #include <Arduino.h>
 #include <ArduinoJson.h>
+#include "core/prakiva_configuration_contract.h"
 
 namespace prakiva
 {
+    constexpr const char STORAGE_PARTITION_LABEL[]="spiffs";
+    uint32_t configurationRevision();
     bool beginStorage();
     bool isStorageReady();
     bool saveConfiguration(JsonVariantConst configuration, uint32_t configurationTimestamp, String &errorCode, String &errorMessage);

@@ -10,6 +10,8 @@ namespace prakiva
     {
     public:
         ISensorDriver *asSensorDriver() override { return this; }
+        // Progress nonblocking hardware work without publishing a new sample.
+        virtual void update() {}
         // Acquires one measurement. A successful call does not necessarily
         // mean the measurement is valid; inspect SensorValue::valid/status.
         virtual bool get(SensorValue &reading) = 0;

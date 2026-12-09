@@ -1,3 +1,5 @@
+#include "core/prakiva_log.h"
+#include "scripting/prakiva_procedures.h"
 #include "core/prakiva_network_monitor.h"
 #include "scripting/prakiva_functions.h"
 #include <Arduino.h>
@@ -6,6 +8,7 @@
 #include "core/prakiva_reboot.h"
 
 #include "core/prakiva_config.h"
+#include "core/prakiva_cycle_settings.h"
 #include "core/prakiva_identity.h"
 #include "core/prakiva_ota.h"
 #include "core/prakiva_wifi.h"
@@ -65,13 +68,13 @@ namespace prakiva
             return;
         if (factoryResetPending)
         {
-            Serial.println("[FACTORY RESET] Starting destructive erase");
+            PRAKIVA_LOGI("RESET", "Starting destructive erase");
             Serial.flush();
             // Preserve the immutable device identity before erasing the NVS partition.
             const String identity = getDeviceId();
             if (identity.length() != 32)
             {
-                Serial.println("[FACTORY RESET] ABORT: invalid device identity");
+                PRAKIVA_LOGW("RESET", "ABORT: invalid device identity");
                 factoryResetPending = false;
                 return;
             }
@@ -81,7 +84,7 @@ namespace prakiva
             LittleFS.end();
             if (!LittleFS.format())
             {
-                Serial.println("[FACTORY RESET] FAILED: LittleFS format");
+                PRAKIVA_LOGE("RESET", "LittleFS format failed");
                 factoryResetPending = false;
                 ESP.restart();
                 return;
@@ -90,28 +93,29 @@ namespace prakiva
             const esp_err_t initialized = erased == ESP_OK ? nvs_flash_init() : erased;
             if (initialized != ESP_OK)
             {
-                Serial.printf("[FACTORY RESET] FAILED: NVS erase/init (%d)\n", (int)initialized);
+                PRAKIVA_LOGE("RESET", "NVS erase/init failed (%d)", (int)initialized);
                 ESP.restart();
                 return;
             }
             Preferences identityStore;
             if (!identityStore.begin("prakiva", false))
             {
-                Serial.println("[FACTORY RESET] FAILED: identity namespace");
+                PRAKIVA_LOGE("RESET", "Cannot open identity namespace");
                 ESP.restart();
                 return;
             }
             const bool restored = identityStore.putString("device_id", identity) > 0 &&
                                   identityStore.getString("device_id", "") == identity;
             identityStore.end();
-            Serial.println(restored ? "[FACTORY RESET] Complete; rebooting unclaimed" : "[FACTORY RESET] FAILED: identity restore; rebooting");
+            if(restored)PRAKIVA_LOGI("RESET", "Complete; rebooting unclaimed");
+            else PRAKIVA_LOGE("RESET", "Identity restore failed; rebooting");
             Serial.flush();
             ESP.restart();
             return;
         }
         if (rebootPending)
         {
-            Serial.println("[SYSTEM] Reboot requested; restarting");
+            PRAKIVA_LOGI("SYSTEM", "Reboot requested; restarting");
             Serial.flush();
             ESP.restart();
         }
@@ -123,10 +127,8 @@ void setup()
     Serial.begin(SERIAL_BAUD_RATE);
     delay(500);
 
-    Serial.println();
-    Serial.println("Prakiva controller");
+    PRAKIVA_LOGI("BOOT", "PRAKIVA starting; developer=%d log_level=%d", PRAKIVA_DEVELOPER_BUILD, PRAKIVA_LOG_LEVEL);
     prakiva::beginSystemDiagnostics();
-    Serial.println("==================");
     prakiva::beginOtaHealth();
     prakiva::logOtaStatus();
     prakiva::beginIndicator();
@@ -138,17 +140,17 @@ void setup()
     if (storageOk)
     {
         if (!prakiva::beginBootLog())
-            Serial.println("[BOOT LOG] Unable to persist startup record");
+            PRAKIVA_LOGE("BOOT", "Unable to persist startup record");
     }
     else
     {
-        Serial.println("[STORAGE] Initialization FAILED; boot log unavailable");
+        PRAKIVA_LOGE("STORAGE", "Initialization failed; boot log unavailable");
         prakiva::setIndicatorFault(prakiva::IndicatorFault::StorageInitialization);
     }
 
     if (!prakiva::beginIdentity())
     {
-        Serial.println("[IDENTITY] Initialization FAILED");
+        PRAKIVA_LOGE("IDENTITY", "Initialization failed");
         prakiva::bootLogFailure("identity", "Device identity initialization failed");
         prakiva::setIndicatorFault(prakiva::IndicatorFault::IdentityInitialization);
         prakiva::completeOtaStartup(false);
@@ -159,7 +161,7 @@ void setup()
 
     if (!prakiva::beginConfig())
     {
-        Serial.println("[CONFIG] Initialization FAILED");
+        PRAKIVA_LOGE("CONFIG", "Initialization failed");
         prakiva::bootLogFailure("configuration", "NVS setup configuration initialization failed");
         prakiva::setIndicatorFault(prakiva::IndicatorFault::ConfigurationInitialization);
         prakiva::completeOtaStartup(false);
@@ -170,7 +172,7 @@ void setup()
 
     if (!prakiva::beginTime())
     {
-        Serial.println("[TIME] Initialization FAILED; continuing without time settings");
+        PRAKIVA_LOGE("TIME", "Initialization failed; continuing without time settings");
         prakiva::bootLogWarning("time", "Time initialization failed; continuing");
     }
 
@@ -181,20 +183,16 @@ void setup()
 
     if (!prakiva::beginAlerts())
     {
-        Serial.println("[ALERTS] Mailbox unavailable; alerts will not be retained");
+        PRAKIVA_LOGW("ALERTS", "Mailbox unavailable; alerts will not be retained");
         prakiva::bootLogWarning("alerts", "Persistent alert mailbox unavailable");
     }
 
     else
         prakiva::bootLogInfo("alerts", "Persistent alert mailbox initialized");
 
-    // LittleFS.remove("/configuration.json");
-    // LittleFS.remove("/configuration.bak");
-    // LittleFS.remove("/configuration.tmp");
-
     if (!prakiva::beginProductRuntime())
     {
-        Serial.println("[PRODUCT RUNTIME] Initialization FAILED");
+        PRAKIVA_LOGE("PRODUCT", "Initialization failed");
         prakiva::bootLogFailure("product_runtime", "Product runtime initialization failed");
         prakiva::completeOtaStartup(false);
         return;
@@ -204,7 +202,7 @@ void setup()
     const bool calibrationOk = prakiva::calibration.begin();
     if (!calibrationOk)
     {
-        Serial.println("[CALIBRATION] Initialization FAILED; continuing without calibration");
+        PRAKIVA_LOGE("CALIBRATION", "Initialization failed; continuing without calibration");
         prakiva::bootLogWarning("calibration", "Calibration initialization failed");
     }
 
@@ -214,27 +212,30 @@ void setup()
     const bool acquisitionOk = prakiva::data_acquisition.begin(prakiva::productComponentRegistry());
     if (!acquisitionOk)
     {
-        Serial.println("[DATA ACQUISITION] Initialization FAILED");
+        PRAKIVA_LOGE("SENSORS", "Initialization failed");
         prakiva::bootLogWarning("data_acquisition", "Data acquisition initialization failed");
     }
     else
         prakiva::bootLogInfo("data_acquisition", "Sensor acquisition initialized");
 
-    // Endpoint state is initialized after acquisition; IN workers operate independently.
+    // Endpoint state is initialized after acquisition; OUT workers operate independently; IN routes publish caches.
     const bool resourcesOk = prakiva::resourceManager.begin(prakiva::productResourceRegistry());
     if (!resourcesOk) {
-        Serial.println("[RESOURCE MANAGER] Initialization FAILED; endpoints unavailable");
+        PRAKIVA_LOGE("ENDPOINTS", "Initialization failed; endpoints unavailable");
         prakiva::bootLogWarning("resource_manager", "Endpoint runtime initialization failed");
     } else {
         prakiva::bootLogInfo("resource_manager", "Endpoint runtime initialized; IN execution enabled");
     }
 
     String functionError;
-    if(!prakiva::beginFunctions(functionError)) prakiva::bootLogWarning("functions",functionError);
-    const bool historyOk = prakiva::history.begin(prakiva::productComponentRegistry(), prakiva::activeProductProjections().runtimeManifestJson);
+    const bool functionsOk=prakiva::beginFunctions(functionError);
+    if(!functionsOk){PRAKIVA_LOGE("LUA", "Function initialization failed: %s",functionError.c_str());prakiva::bootLogWarning("functions",functionError);}
+    String procedureError;const bool proceduresOk=prakiva::beginProcedures(procedureError);
+    if(!proceduresOk){PRAKIVA_LOGE("LUA", "Procedure initialization failed: %s",procedureError.c_str());prakiva::bootLogFailure("procedures",procedureError);}
+    const bool historyOk = prakiva::history.begin(prakiva::productComponentRegistry(), prakiva::activeProductDefinition().document.as<JsonObjectConst>());
     if (!historyOk)
     {
-        Serial.println("[HISTORY] Initialization FAILED; controller will continue without history");
+        PRAKIVA_LOGE("HISTORY", "Initialization failed; controller will continue without history");
         prakiva::bootLogWarning("history", "History initialization failed");
     }
 
@@ -244,7 +245,7 @@ void setup()
     const bool schedulerOk = prakiva::scheduler.init();
     if (!schedulerOk)
     {
-        Serial.println("[SCHEDULER] Initialization FAILED; controller will continue without policy execution");
+        PRAKIVA_LOGE("SCHEDULER", "Initialization failed; controller will continue without policy execution");
         prakiva::bootLogWarning("scheduler", "Scheduler initialization failed");
     }
 
@@ -253,7 +254,7 @@ void setup()
 
     if (!prakiva::beginWifiApi())
     {
-        Serial.println("[WIFI] Initialization FAILED");
+        PRAKIVA_LOGE("WIFI", "Initialization failed");
         prakiva::bootLogFailure("wifi_api", "Wi-Fi API initialization failed");
         prakiva::completeOtaStartup(false);
         return;
@@ -261,10 +262,14 @@ void setup()
     prakiva::bootLogInfo("wifi_api", "Wi-Fi API initialized; network connectivity may still be pending");
     prakiva::finishBootLog();
     const bool policiesOk = prakiva::scheduler.startupPoliciesHealthy();
-    Serial.printf("[OTA] Startup checks: storage=%d acquisition=%d scheduler=%d policies=%d calibration=%d history=%d\n",
+    prakiva::markConfigurationStartupHealthy(storageOk&&acquisitionOk&&functionsOk&&proceduresOk&&schedulerOk&&policiesOk);
+    PRAKIVA_LOGD("BOOT", "Startup checks: storage=%d acquisition=%d scheduler=%d policies=%d calibration=%d history=%d",
                   storageOk, acquisitionOk, schedulerOk, policiesOk, calibrationOk, historyOk);
-    prakiva::completeOtaStartup(storageOk && acquisitionOk && schedulerOk &&
+    prakiva::completeOtaStartup(storageOk && acquisitionOk && schedulerOk && functionsOk && proceduresOk &&
                                 policiesOk && calibrationOk && historyOk);
+    if(storageOk&&acquisitionOk&&functionsOk&&proceduresOk&&schedulerOk&&policiesOk&&calibrationOk&&historyOk&&resourcesOk)
+        PRAKIVA_LOGI("BOOT", "Ready; controller_cycle_seconds=%lu", (unsigned long)prakiva::controllerCycleSeconds());
+    else PRAKIVA_LOGW("BOOT", "Started with unavailable services; inspect system diagnostics and startup log");
 }
 
 // Progress actuator-owned operations independently of policy evaluation.
@@ -287,18 +292,33 @@ static void updateActuators()
 void loop()
 {
     const uint64_t loopStart = esp_timer_get_time();
+    prakiva::beginLoopTiming(loopStart);
     updateActuators();
+    prakiva::markLoopStage(prakiva::LoopStage::Actuators);
+    prakiva::updateProcedures();
+    prakiva::markLoopStage(prakiva::LoopStage::Procedures);
     prakiva::data_acquisition.get();
+    prakiva::markLoopStage(prakiva::LoopStage::Acquisition);
     prakiva::history.record();
+    prakiva::markLoopStage(prakiva::LoopStage::HistoryRecord);
     prakiva::history.flush();
+    prakiva::markLoopStage(prakiva::LoopStage::HistoryFlush);
     prakiva::scheduler.step();
+    prakiva::markLoopStage(prakiva::LoopStage::Scheduler);
     prakiva::recordControlDuration(esp_timer_get_time() - loopStart);
     prakiva::handleWifiApi();
+    prakiva::markLoopStage(prakiva::LoopStage::WifiApi);
     prakiva::updateNetworkMonitor();
+    prakiva::markLoopStage(prakiva::LoopStage::NetworkMonitor);
     prakiva::processPendingControllerReboot();
+    prakiva::markLoopStage(prakiva::LoopStage::Reboot);
     prakiva::updateIndicator();
+    prakiva::markLoopStage(prakiva::LoopStage::Indicator);
     prakiva::pollOtaHealth();
+    prakiva::markLoopStage(prakiva::LoopStage::OtaHealth);
     delay(2);
-    prakiva::recordLoopDuration(esp_timer_get_time() - loopStart);
+    prakiva::markLoopStage(prakiva::LoopStage::Yield);
     prakiva::printSystemDiagnosticsPeriodically();
+    prakiva::markLoopStage(prakiva::LoopStage::Diagnostics);
+    prakiva::recordLoopDuration(esp_timer_get_time() - loopStart);
 }

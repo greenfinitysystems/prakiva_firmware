@@ -1,9 +1,13 @@
+#include "core/prakiva_log.h"
 #include "core/prakiva_psram_allocator.h"
 #include "core/prakiva_wifi.h"
 #include <Arduino.h>
 #include <WiFi.h>
 #include <WiFiUdp.h>
 #include <WebServer.h>
+#include <esp_heap_caps.h>
+#include "product/prakiva_resource_manager.h"
+#include "product/prakiva_endpoint_contract.h"
 #include <Preferences.h>
 #include "core/prakiva_identity.h"
 #include "core/prakiva_protocol.h"
@@ -31,6 +35,77 @@ namespace prakiva
 
         const IPAddress AP_IP(192, 168, 10, 1), AP_GATEWAY(192, 168, 10, 1), AP_SUBNET(255, 255, 255, 0);
         WebServer server(HTTP_PORT);
+
+        // Bound incoming JSON while it is streamed. Do not let WebServer allocate
+        // an arbitrary Content-Length before the endpoint can reject it.
+        class IncomingEndpointHandler final:public RequestHandler {
+            String body;
+            bool rawBody=false;
+            bool admitted=false;
+            int rejected=0;
+            uint32_t retry=0;
+            void reject(WebServer &http,int code,const char *reason) {
+                rejected=code;
+                if(code==429)http.sendHeader("Retry-After",String((retry+999)/1000));
+                JsonDocument error{psramJsonAllocator()};error["error"]=reason;
+                String json;serializeJson(error,json);http.setContentLength(json.length());http.send(code,"application/json",json);
+            }
+        public:
+            bool canHandle(WebServer &http,HTTPMethod,const String &uri)override {
+                if(resourceManager.incomingDeclaration(uri.c_str()).isNull())return false;
+                body="";rawBody=false;admitted=false;rejected=0;retry=0;
+                http.client().setTimeout(200);
+                const int code=resourceManager.admitIncoming(uri.c_str(),retry);
+                if(code){reject(http,code,code==429?"FLOOD_CONTROL":code==410?"ENDPOINT_RETIRED":"ENDPOINT_UNAVAILABLE");http.client().setTimeout(1);http.client().stop();}
+                else admitted=true;
+                return true;
+            }
+            bool canRaw(WebServer &http,const String &)override {
+                http.client().setTimeout(200);return true;
+            }
+            bool canUpload(WebServer &,const String &)override{return true;}
+            void upload(WebServer &http,const String &,HTTPUpload &)override {
+                if(!rejected)reject(http,415,"JSON_REQUIRED");
+                http.client().setTimeout(1);http.client().stop();
+            }
+            void raw(WebServer &http,const String &uri,HTTPRaw &chunk)override {
+                if(chunk.status==RAW_START) {
+                    rawBody=true;body="";
+                    JsonObjectConst declaration=resourceManager.incomingDeclaration(uri.c_str());
+                    if(!rejected&&!endpointSecretMatches(declaration["secret_key"]|"",http.header("X-Endpoint-Key").c_str()))reject(http,401,"UNAUTHENTICATED");
+                    if(!rejected&&(http.method()!=HTTP_POST||String(declaration["protocol"]|"")!="http-post"))reject(http,405,"METHOD_NOT_ALLOWED");
+                    String contentType=http.header("Content-Type");contentType.toLowerCase();
+                    if(!rejected&&!contentType.startsWith("application/json"))reject(http,415,"JSON_REQUIRED");
+                    if(!rejected&&(http.clientContentLength()<0||http.clientContentLength()>int(ENDPOINT_BODY_LIMIT)))reject(http,413,"PAYLOAD_TOO_LARGE");
+                    if(!rejected&&!http.header("Transfer-Encoding").isEmpty())reject(http,411,"CONTENT_LENGTH_REQUIRED");
+                    if(rejected){http.client().setTimeout(1);http.client().stop();}
+                } else if(chunk.status==RAW_WRITE&&!rejected) {
+                    if(body.length()+chunk.currentSize>ENDPOINT_BODY_LIMIT||!body.concat(reinterpret_cast<const char *>(chunk.buf),chunk.currentSize)) {reject(http,413,"PAYLOAD_TOO_LARGE");http.client().setTimeout(1);http.client().stop();}
+                } else if(chunk.status==RAW_ABORTED)body="";
+            }
+            bool handle(WebServer &http,HTTPMethod method,const String &uri)override {
+                if(rejected)return true;
+                JsonObjectConst declaration=resourceManager.incomingDeclaration(uri.c_str());
+                const char *protocol=method==HTTP_POST?"http-post":method==HTTP_GET?"http-get":"unsupported";
+                if(method==HTTP_GET) {
+                    JsonDocument query{psramJsonAllocator()};query.to<JsonObject>();
+                    if(http.args()>16){reject(http,400,"TOO_MANY_ARGUMENTS");return true;}
+                    for(int i=0;i<http.args();++i) {
+                        String name=http.argName(i),value=http.arg(i);
+                        if(value.length()>128||!query[name].isUnbound()){reject(http,400,"INVALID_ARGUMENTS");return true;}
+                        if(String(declaration["returns"][name]|"")=="string")query[name]=value;
+                        else {JsonDocument scalar{psramJsonAllocator()};if(deserializeJson(scalar,value)){reject(http,400,"INVALID_ARGUMENTS");return true;}query[name].set(scalar.as<JsonVariantConst>());}
+                    }
+                    body="";serializeJson(query,body);
+                } else if(method==HTTP_POST&&!rawBody) {reject(http,415,"JSON_REQUIRED");return true;}
+                if(body.isEmpty())body="{}";
+                JsonDocument response{psramJsonAllocator()};
+                const int code=resourceManager.receive(uri.c_str(),protocol,http.header("X-Endpoint-Key").c_str(),body,response,retry,admitted);
+                if(code==429)http.sendHeader("Retry-After",String((retry+999)/1000));
+                String json;serializeJson(response,json);http.send(code,"application/json",json);body="";return true;
+            }
+        };
+
         WiFiUDP discoveryUdp;
         bool wifiApiReady = false, apActive = false, pendingSwitch = false, configuredSta = false;
         String savedType = "AP", savedSsid = FACTORY_SSID, savedPassword = FACTORY_PASSWORD;
@@ -97,13 +172,13 @@ namespace prakiva
             if (!WiFi.softAP(ssid.c_str(), password.c_str(), 1, false, 4))
             {
                 setStatus("configuration_error");
-                Serial.println("[WIFI] AP start failed");
+                PRAKIVA_LOGE("WIFI", "AP start failed");
                 return;
             }
             apActive = true;
             configuredSta = false;
             setStatus("recovery_ap");
-            Serial.printf("[WIFI] AP started: %s at %s\n", ssid.c_str(), WiFi.softAPIP().toString().c_str());
+            PRAKIVA_LOGI("WIFI", "AP started: %s at %s", ssid.c_str(), WiFi.softAPIP().toString().c_str());
         }
         bool trySta(const String &ssid, const String &password, uint32_t timeout)
         {
@@ -120,16 +195,6 @@ namespace prakiva
             String body = "{\"status\":\"ok\",\"wifi_status\":\"" + statusText + "\"}";
             server.send(200, "application/json", body);
         }
-        // void handleProtocol()
-        // {
-        //     if (!server.hasArg("plain"))
-        //     {
-        //         server.send(400, "application/json", "{\"status\":\"error\",\"error\":{\"code\":\"MISSING_BODY\",\"message\":\"A JSON request body is required.\"}}");
-        //         return;
-        //     }
-        //     String response = handleProtocolRequest(server.arg("plain"));
-        //     server.send(200, "application/json", response);
-        // }
         void handleProtocol()
         {
             if (!server.hasArg("plain"))
@@ -149,14 +214,22 @@ namespace prakiva
             if (largeRequest) prakiva::logApplyMemory("HTTP response sent");
         }
         // Bounded multipart chunks; commit only after the complete HTTP request.
-        uint8_t otaBuffer[OTA_CHUNK_MAX];
+        // Flash-write staging stays internal, but occupies RAM only during an upload.
+        uint8_t *otaBuffer = nullptr;
+        bool otaNoMemory = false;
+        void releaseOtaBuffer() { heap_caps_free(otaBuffer); otaBuffer = nullptr; }
         size_t otaLength = 0;
         bool otaComplete = false, otaAccept = false;
         void receiveOtaChunk() {
             HTTPUpload &upload = server.upload();
             if (upload.status == UPLOAD_FILE_START) {
+                releaseOtaBuffer(); otaNoMemory = false;
                 otaLength = 0; otaComplete = false;
                 otaAccept = upload.name == "chunk" && isOwnerSessionValid(server.header("X-Session-Token"));
+                if (otaAccept) {
+                    otaBuffer = static_cast<uint8_t *>(heap_caps_malloc(OTA_CHUNK_MAX, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
+                    otaNoMemory = !otaBuffer; otaAccept = !otaNoMemory;
+                }
             } else if (upload.status == UPLOAD_FILE_WRITE) {
                 if (!otaAccept || upload.currentSize > OTA_CHUNK_MAX-otaLength) { otaAccept=false; return; }
                 memcpy(otaBuffer+otaLength, upload.buf, upload.currentSize); otaLength += upload.currentSize;
@@ -164,6 +237,7 @@ namespace prakiva
                 otaComplete = otaAccept && otaLength == upload.totalSize;
             } else if (upload.status == UPLOAD_FILE_ABORTED) {
                 otaComplete = otaAccept = false; otaLength=0;
+                releaseOtaBuffer();
             }
         }
         void handleOtaChunk() {
@@ -172,9 +246,10 @@ namespace prakiva
             bool valid = offsetText.length() > 0 && offsetText.length() <= 7;
             for (size_t i=0;i<offsetText.length();++i) if (offsetText[i]<'0' || offsetText[i]>'9') valid=false;
             const char *error = !isOwnerSessionValid(token) ? "UNAUTHENTICATED" :
-                (!otaComplete || !valid ? "OTA_INVALID_CHUNK" : writeOtaChunk(token, offsetText.toInt(), otaBuffer, otaLength));
+                (otaNoMemory ? "OTA_NO_MEMORY" : !otaComplete || !valid ? "OTA_INVALID_CHUNK" : writeOtaChunk(token, offsetText.toInt(), otaBuffer, otaLength));
+            releaseOtaBuffer(); otaNoMemory = false;
             otaComplete = otaAccept = false; otaLength=0;
-            JsonDocument response;
+            JsonDocument response{psramJsonAllocator()};
             response["status"] = error ? "error" : "ok";
             if (error) response["error"]["code"] = error;
             else appendOtaStatus(response["data"].to<JsonObject>());
@@ -225,7 +300,7 @@ namespace prakiva
             configuredSta = true;
             setStatus("connecting");
             nextRetryAt = millis() + RETRY_INTERVAL_MS;
-            Serial.println("[WIFI] Switching to station mode");
+            PRAKIVA_LOGI("WIFI", "Switching to station mode");
         }
     } // namespace
 
@@ -248,11 +323,11 @@ namespace prakiva
             {
                 configuredSta = true;
                 setStatus("connected");
-                Serial.printf("[WIFI] Connected, IP: %s\n", WiFi.localIP().toString().c_str());
+                PRAKIVA_LOGI("WIFI", "Connected, IP: %s", WiFi.localIP().toString().c_str());
             }
             else
             {
-                Serial.println("[WIFI] Boot attempts exhausted; starting factory recovery AP");
+                PRAKIVA_LOGW("WIFI", "Boot attempts exhausted; starting factory recovery AP");
                 startAp(FACTORY_SSID, FACTORY_PASSWORD);
             }
         }
@@ -260,15 +335,15 @@ namespace prakiva
             startAp(savedSsid, savedPassword);
         server.on("/health", HTTP_GET, handleHealth);
         server.on("/api/v1", HTTP_POST, handleProtocol);
-        server.onNotFound([]()
-                          { server.send(404, "application/json", "{\"status\":\"error\",\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"Endpoint not found.\"}}"); });
-        const char *otaHeaders[] = {"X-Session-Token", "X-OTA-Offset"};
-        server.collectHeaders(otaHeaders, 2);
+        server.onNotFound([](){server.send(404,"application/json","{\"error\":\"NOT_FOUND\"}");});
+        const char *otaHeaders[] = {"X-Session-Token", "X-OTA-Offset", "X-Endpoint-Key", "Content-Type", "Transfer-Encoding"};
+        server.collectHeaders(otaHeaders, 5);
         server.on("/api/v1/ota/upload", HTTP_POST, handleOtaChunk, receiveOtaChunk);
+        server.addHandler(new IncomingEndpointHandler());
         server.begin();
         if (!discoveryUdp.begin(DISCOVERY_PORT))
         {
-            Serial.println("[DISCOVERY] UDP begin failed");
+            PRAKIVA_LOGE("DISCOVERY", "UDP begin failed");
             setIndicatorFault(IndicatorFault::DiscoveryInitialization);
             return false;
         }
@@ -354,7 +429,7 @@ namespace prakiva
         }
         if (WiFi.status() != WL_CONNECTED)
         {
-            Serial.printf("[WIFI] Candidate network failed: %s\n", ssid.c_str());
+            PRAKIVA_LOGE("WIFI", "Candidate network failed: %s", ssid.c_str());
             // Do not persist the failed candidate. Restore a known way to reach the device.
             startAp(FACTORY_SSID, FACTORY_PASSWORD);
             errorCode = "WIFI_CONNECTION_FAILED";
@@ -363,7 +438,7 @@ namespace prakiva
         }
         if (!persistConfig("STA", ssid, password))
         {
-            Serial.println("[WIFI] Connected to candidate, but persistence verification failed");
+            PRAKIVA_LOGE("WIFI", "Connected to candidate, but persistence verification failed");
             startAp(FACTORY_SSID, FACTORY_PASSWORD);
             errorCode = "STORAGE_FAILURE";
             errorMessage = "Wi-Fi connection succeeded, but settings could not be verified in storage. Factory recovery WiFi has been started.";

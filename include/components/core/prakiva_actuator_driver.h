@@ -15,8 +15,12 @@ namespace prakiva
         virtual bool get(NumericValue &value) = 0;
         virtual bool set(const NumericValue &value) = 0;
         // Called once per controller loop. Physical actuators need no periodic work;
-        // virtual actuators may override this to advance nonblocking operations.
+        // asynchronous transport drivers may override this for nonblocking service.
+        // All procedure execution is advanced by the shared procedure runtime.
         virtual void update() {}
+        // Asynchronous drivers may lose a previously queued command after acceptance.
+        // Ask the scheduler to reassert its current intent once safe recovery completes.
+        virtual bool needsCommandRefresh() { return false; }
         // Convenience semantic operation used by binary and trigger actuators:
         // true=start/on, false=off/stop-request according to the public type.
         bool setState(bool state)

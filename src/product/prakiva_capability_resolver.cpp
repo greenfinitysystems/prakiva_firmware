@@ -2,34 +2,24 @@
 #include <ArduinoJson.h>
 
 #include "product/prakiva_capability_resolver.h"
+#include "product/prakiva_product_definition.h"
+#include <cstring>
 
 namespace prakiva
 {
 
 bool CapabilityResolver::initialize(
-    const String &capabilitiesJson,
-    const String &runtimeManifestJson,
+    const ProductDefinition &definition,
     ComponentRegistry &registry)
 {
     _count = 0;
     _mappedCount = 0;
     _ready = false;
 
-    JsonDocument capabilitiesDoc{prakiva::psramJsonAllocator()};
-    JsonDocument manifestDoc{prakiva::psramJsonAllocator()};
-
-    if (deserializeJson(capabilitiesDoc, capabilitiesJson) ||
-        deserializeJson(manifestDoc, runtimeManifestJson))
-        return false;
-
-    JsonArrayConst capabilities =
-        capabilitiesDoc["capabilities"].as<JsonArrayConst>();
-    JsonArrayConst components =
-        manifestDoc["components"].as<JsonArrayConst>();
-    JsonArrayConst mappings =
-        manifestDoc["mappings"].as<JsonArrayConst>();
-
-    if (capabilities.isNull() || components.isNull() || mappings.isNull())
+    const auto product=definition.document.as<JsonObjectConst>();
+    JsonArrayConst capabilities=product["capabilities"].as<JsonArrayConst>();
+    JsonArrayConst components=product["components"].as<JsonArrayConst>();
+    if (capabilities.isNull() || components.isNull())
         return false;
 
     // Index every declared public channel, including channels that do not
@@ -51,12 +41,13 @@ bool CapabilityResolver::initialize(
 
             for (size_t i = 0; i < _count; ++i)
             {
-                if (_entries[i].capabilityId == capabilityId &&
-                    _entries[i].channelId == channelId)
+                if (!strcmp(_entries[i].capabilityId,capabilityId) &&
+                    !strcmp(_entries[i].channelId,channelId))
                     return false;
             }
 
             Entry &entry = _entries[_count++];
+            entry = Entry{};
             entry.capabilityId = capabilityId;
             entry.channelId = channelId;
             entry.kind = kind;
@@ -74,59 +65,16 @@ bool CapabilityResolver::initialize(
         }
     }
 
-    // Resolve private mappings to registry-owned component instances.
-    for (JsonVariantConst mapping : mappings)
-    {
-        const char *capabilityId = mapping["capability_id"] | "";
-        const char *channelId = mapping["channel_id"] | "";
-        const char *componentId = mapping["component_id"] | "";
-        const char *endpoint = mapping["endpoint"] | "";
-
-        if (!capabilityId[0] || !channelId[0] ||
-            !componentId[0] || !endpoint[0])
-            return false;
-
-        Entry *target = nullptr;
-        for (size_t i = 0; i < _count; ++i)
-        {
-            if (_entries[i].capabilityId == capabilityId &&
-                _entries[i].channelId == channelId)
-            {
-                target = &_entries[i];
-                break;
-            }
-        }
-
-        if (!target || target->mapped)
-            return false;
-
-        // The endpoint contract must agree with the declared capability kind.
-        if ((target->kind == "sensor" && String(endpoint) != "get") ||
-            (target->kind == "actuator" && String(endpoint) != "get_set") ||
-            (target->kind != "sensor" && target->kind != "actuator"))
-            return false;
-
-        bool componentDeclared = false;
-        for (JsonVariantConst component : components)
-        {
-            if (String(component["id"] | "") == componentId)
-            {
-                componentDeclared = true;
-                break;
-            }
-        }
-        if (!componentDeclared)
-            return false;
-
+    for (JsonObjectConst capability : capabilities) for (JsonObjectConst channel : capability["channels"].as<JsonArrayConst>()) {
+        const char *componentId = channel["binding"]["component_id"] | "";
         IComponent *instance = registry.find(componentId);
-        if (!instance)
-            return false;
-
-        target->componentId = componentId;
-        target->endpoint = endpoint;
-        target->component = instance;
-        target->mapped = true;
-        ++_mappedCount;
+        bool declared = false;
+        for (JsonObjectConst component : components) if (String(component["id"] | "") == componentId) declared = true;
+        if (!instance || !declared) return false;
+        for (size_t i=0; i<_count; ++i) if (!strcmp(_entries[i].capabilityId,capability["id"]|"") && !strcmp(_entries[i].channelId,channel["id"]|"")) {
+            auto &entry = _entries[i]; entry.componentId = componentId; entry.component = instance;
+            entry.endpoint = !strcmp(entry.kind,"sensor") ? "get" : "get_set"; entry.mapped = true; ++_mappedCount;
+        }
     }
 
     _ready = true;
@@ -145,8 +93,8 @@ CapabilityChannelResolution CapabilityResolver::resolve(
     for (size_t i = 0; i < _count; ++i)
     {
         const Entry &entry = _entries[i];
-        if (entry.capabilityId != capabilityId ||
-            entry.channelId != channelId)
+        if (strcmp(entry.capabilityId, capabilityId) ||
+            strcmp(entry.channelId, channelId))
             continue;
 
         result.capabilityId = entry.capabilityId;

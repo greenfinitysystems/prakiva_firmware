@@ -39,7 +39,7 @@ struct PolicyEvaluationResult
     bool hasOutcome = false;
 
     // Normalised actuator value, inclusive range [0.0, 1.0].
-    float outcome = 0.0f;
+    double outcome = 0.0;
 
     // Complete replacement state for the next evaluation.
     EvaluatorState nextState;
@@ -49,6 +49,7 @@ struct PolicyEvaluationContext
 {
     const SensorSnapshot &inputs;
     uint64_t monotonicMilliseconds = 0;
+    JsonObjectConst endpoints;
 };
 
 class IPolicyEvaluator

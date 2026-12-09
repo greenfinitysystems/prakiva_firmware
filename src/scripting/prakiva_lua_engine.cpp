@@ -41,7 +41,7 @@ bool LuaFunctionEngine::compile(unsigned slot, const char *source, char *error, 
         snprintf(error, size, "Function source or runtime exceeds capacity"); return false;
     }
     int top = lua_gettop(_vm);
-    if (luaL_loadbufferx(_vm, source, strlen(source), "function", "t") != LUA_OK) {
+    if (luaL_loadbufferx(_vm, source, strlen(source), _host.command ? "procedure" : "function", "t") != LUA_OK) {
         snprintf(error, size, "%s", lua_tostring(_vm, -1)); lua_settop(_vm, top); return false;
     }
     // Keep compiled closures rooted in fixed stack positions rather than allocating a registry.
@@ -131,9 +131,9 @@ int LuaFunctionEngine::builtin(lua_State *L) {
     if(!isfinite(value))return luaL_error(L,"Calculation produced a non-finite result");
     lua_pushnumber(L,value);return 1;
 }
-void LuaFunctionEngine::pushObject(unsigned handle) {
-    *static_cast<unsigned *>(lua_newuserdatauv(_vm, sizeof(unsigned), 0)) = handle;
-    luaL_getmetatable(_vm, "prakiva.image"); lua_setmetatable(_vm, -2);
+void LuaFunctionEngine::pushObject(lua_State *L, unsigned handle) {
+    *static_cast<unsigned *>(lua_newuserdatauv(L, sizeof(unsigned), 0)) = handle;
+    luaL_getmetatable(L, "prakiva.image"); lua_setmetatable(L, -2);
 }
 int LuaFunctionEngine::member(lua_State *L) {
     auto &self = *owner(L);
@@ -145,8 +145,16 @@ int LuaFunctionEngine::member(lua_State *L) {
     if(keyLength>96 || strlen(key)!=keyLength) return luaL_error(L,"Invalid snapshot key");
     const unsigned handle=*static_cast<unsigned *>(lua_touserdata(L,1));
     if(handle==0 && (!strcmp(key,"math") || !strcmp(key,"stats") || !strcmp(key,"platform"))) {
-        self.pushObject(!strcmp(key,"math")?MATH_HANDLE:!strcmp(key,"stats")?STATS_HANDLE:PLATFORM_HANDLE);return 1;
+        self.pushObject(L, !strcmp(key,"math")?MATH_HANDLE:!strcmp(key,"stats")?STATS_HANDLE:PLATFORM_HANDLE);return 1;
     }
+    if (self._procedure && handle == UINT32_MAX-3) {
+        if (!strcmp(key,"set")) {lua_pushcfunction(L,procedureSet);return 1;}
+        if (!strcmp(key,"wait")) {lua_pushcfunction(L,procedureWait);return 1;}
+        if (!strcmp(key,"fail")) {lua_pushcfunction(L,procedureFail);return 1;}
+        if (!strcmp(key,"invoke")) {lua_pushcfunction(L,procedureInvoke);return 1;}
+        return luaL_error(L,"Unknown procedure operation");
+    }
+    if (self._procedure && handle==0 && !strcmp(key,"procedure")) {self.pushObject(L,UINT32_MAX-3);return 1;}
     if(handle>=PLATFORM_HANDLE) {
         const char *collection=handle==MATH_HANDLE?"math":handle==STATS_HANDLE?"stats":"platform";
         if(handle==MATH_HANDLE && !strcmp(key,"pi")){lua_pushnumber(L,3.14159265358979323846);return 1;}
@@ -156,10 +164,13 @@ int LuaFunctionEngine::member(lua_State *L) {
         return luaL_error(L,"Built-in operation unavailable: %s",key);
     }
     ScriptValue value;
-    if (!self._host.read(self._host.context, *static_cast<unsigned *>(lua_touserdata(L, 1)), key, value))
+    if (!self._host.read(self._host.context, *static_cast<unsigned *>(lua_touserdata(L, 1)), key, value)) {
+        const char *detail=self._host.readError?self._host.readError(self._host.context):nullptr;
+        if(detail&&*detail)return luaL_error(L,"%s",detail);
         return luaL_error(L, "Missing, invalid or undeclared snapshot field: %s", key);
+    }
     switch (value.type) {
-        case ScriptType::Object: self.pushObject(value.object); break;
+        case ScriptType::Object: self.pushObject(L, value.object); break;
         case ScriptType::Bool: lua_pushboolean(L, value.boolean); break;
         case ScriptType::Int: lua_pushinteger(L, static_cast<lua_Integer>(value.number)); break;
         case ScriptType::Float: lua_pushnumber(L, value.number); break;
@@ -175,7 +186,7 @@ void LuaFunctionEngine::hook(lua_State *L, lua_Debug *debug) {
         lua_Debug frame;
         if (lua_getstack(L, 24, &frame)) luaL_error(L, "Function call depth exceeded");
     }
-    if (self._instructions >= 10000 || self._cycleInstructions >= 30000 ||
+    if (self._instructions >= (self._procedure ? 2048u : 10000u) || self._cycleInstructions >= 30000 ||
         self._host.now() > self._deadline || self._host.now() > self._cycleDeadline)
         luaL_error(L, "Function execution budget exceeded");
 }
@@ -186,7 +197,7 @@ int LuaFunctionEngine::run(lua_State *L) {
     lua_pushcfunction(L, deny); lua_setfield(L, -2, "__newindex");
     lua_pushboolean(L, false); lua_setfield(L, -2, "__metatable"); lua_pop(L, 1);
     lua_pushvalue(L, 1);
-    self.pushObject(0); lua_setupvalue(L, -2, 1);
+    self.pushObject(L, 0); lua_setupvalue(L, -2, 1);
     lua_sethook(L, hook, LUA_MASKCOUNT | LUA_MASKCALL | LUA_MASKRET, STEP);
     lua_call(L, 0, 1);
     lua_sethook(L, nullptr, 0, 0);
@@ -240,4 +251,87 @@ bool LuaFunctionEngine::evaluate(unsigned slot, const ScriptField *fields, size_
     result.durationUs = static_cast<uint32_t>(_host.now() - start);
     return result.valid;
 }
+int LuaFunctionEngine::procedureSet(lua_State *L) {
+    auto &self=*owner(L);
+    if(lua_gettop(L)!=3||lua_type(L,1)!=LUA_TSTRING||lua_type(L,2)!=LUA_TSTRING||lua_type(L,3)!=LUA_TNUMBER)return luaL_error(L,"set expects capability, channel and a numeric command");
+    size_t a=0,b=0;const char *cap=luaL_checklstring(L,1,&a),*channel=luaL_checklstring(L,2,&b);
+    const double value=luaL_checknumber(L,3);
+    if(a>64||b>64||strlen(cap)!=a||strlen(channel)!=b||!isfinite(value)||!self._host.command||!self._host.command(self._host.context,cap,channel,value))
+        return luaL_error(L,"Channel is undeclared, unavailable or rejected the command");
+    return 0;
+}
+int LuaFunctionEngine::procedureWait(lua_State *L) {
+    if(lua_gettop(L)!=1||lua_type(L,1)!=LUA_TNUMBER)return luaL_error(L,"wait expects a numeric duration in milliseconds");
+    auto &self=*owner(L);lua_Integer delay=luaL_checkinteger(L,1);
+    if(delay<0||delay>86400000)return luaL_error(L,"Wait must be 0-86400000 milliseconds");
+    self._waitMs=static_cast<uint32_t>(delay);return lua_yield(L,0);
+}
+int LuaFunctionEngine::procedureFail(lua_State *L) {
+    if(lua_gettop(L)!=1||lua_type(L,1)!=LUA_TSTRING)return luaL_error(L,"fail expects a reason string");
+    size_t size=0;const char *message=luaL_checklstring(L,1,&size);
+    if(size>128||strlen(message)!=size)return luaL_error(L,"Failure reason must be at most 128 bytes without NUL");
+    return luaL_error(L,"%s",message);
+}
+int LuaFunctionEngine::procedureInvoke(lua_State *L) {
+    if(lua_gettop(L)!=2||lua_type(L,1)!=LUA_TSTRING)return luaL_error(L,"invoke expects an endpoint ID and an argument table");
+    auto &self=*owner(L);size_t length=0;const char *id=luaL_checklstring(L,1,&length);
+    if(length>64||strlen(id)!=length||!lua_istable(L,2)||lua_getmetatable(L,2))return luaL_error(L,"Invoke requires an endpoint ID and a plain table of named scalar arguments");
+    char json[2049];size_t used=0;
+    auto append=[&](char c){if(used==sizeof(json)-1)luaL_error(L,"Endpoint arguments exceed 2048 bytes");json[used++]=c;};
+    auto quoted=[&](const char *text,size_t n){if(n>128||strlen(text)!=n)luaL_error(L,"Endpoint strings must be at most 128 bytes without NUL");append('"');for(size_t i=0;i<n;++i){unsigned char c=text[i];if(c=='"'||c=='\\'){append('\\');append(char(c));}else if(c<32){char escaped[7];snprintf(escaped,sizeof(escaped),"\\u%04x",unsigned(c));for(const char *p=escaped;*p;++p)append(*p);}else append(char(c));}append('"');};
+    append('{');unsigned count=0;lua_pushnil(L);
+    while(lua_next(L,2)){
+        if(++count>16||lua_type(L,-2)!=LUA_TSTRING)return luaL_error(L,"Endpoint arguments require at most 16 named fields");
+        size_t n=0;const char *key=lua_tolstring(L,-2,&n);if(n>64)return luaL_error(L,"Endpoint argument name too long");
+        if(count>1) append(',');
+        quoted(key,n);append(':');
+        const int type=lua_type(L,-1);
+        if(type==LUA_TSTRING){const char *value=lua_tolstring(L,-1,&n);quoted(value,n);}
+        else if(type==LUA_TBOOLEAN){const char *value=lua_toboolean(L,-1)?"true":"false";for(const char *p=value;*p;++p)append(*p);}
+        else if(type==LUA_TNUMBER){const double value=lua_tonumber(L,-1);if(!isfinite(value))return luaL_error(L,"Endpoint arguments must be finite");char number[48];snprintf(number,sizeof(number),"%.17g",value);for(const char *p=number;*p;++p)append(*p);}
+        else return luaL_error(L,"Endpoint arguments must be scalar values");
+        lua_pop(L,1);
+    }
+    append('}');json[used]=0;const char *error=self._host.action?self._host.action(self._host.context,id,json):"ENDPOINT_ACTION_UNAVAILABLE";
+    lua_pushboolean(L,!error);lua_pushstring(L,error?error:"ACCEPTED");return 2;
+}
+int LuaFunctionEngine::procedureStart(lua_State *L) {
+    auto &self=*owner(L);const unsigned slot=static_cast<unsigned>(lua_tointeger(L,1));
+    luaL_newmetatable(L,"prakiva.image");
+    lua_pushcfunction(L,member);lua_setfield(L,-2,"__index");
+    lua_pushcfunction(L,deny);lua_setfield(L,-2,"__newindex");
+    lua_pushboolean(L,false);lua_setfield(L,-2,"__metatable");lua_pop(L,1);
+    self._thread=lua_newthread(L);
+    *static_cast<LuaFunctionEngine **>(lua_getextraspace(self._thread))=&self;
+    self._threadRef=luaL_ref(L,LUA_REGISTRYINDEX);
+    // The compiled closure is passed as argument 2, not looked up in this C stack.
+    lua_pushvalue(L,2);lua_xmove(L,self._thread,1);
+    self.pushObject(self._thread,0);lua_setupvalue(self._thread,-2,1);
+    (void)slot;return 0;
+}
+bool LuaFunctionEngine::startProcedure(unsigned slot,char *error,size_t size) {
+    if(!_vm||slot>=MAX_FUNCTIONS||_refs[slot]==LUA_NOREF||_thread){snprintf(error,size,"Procedure runtime unavailable");return false;}
+    _procedure=true;int top=lua_gettop(_vm);lua_pushcfunction(_vm,procedureStart);lua_pushinteger(_vm,slot);lua_pushvalue(_vm,_refs[slot]);
+    const int code=lua_pcall(_vm,2,0,0);
+    if(code!=LUA_OK){snprintf(error,size,"%s",lua_tostring(_vm,-1)?lua_tostring(_vm,-1):"Procedure allocation failed");cancelProcedure();}
+    lua_settop(_vm,top);return code==LUA_OK;
+}
+int LuaFunctionEngine::resumeProcedure(uint32_t &waitMs,char *error,size_t size) {
+    if(!_thread){snprintf(error,size,"Procedure is not running");return -1;}
+    _instructions=_cycleInstructions=0;_deadline=_cycleDeadline=_host.now()+2000;_waitMs=0;
+    lua_sethook(_thread,hook,LUA_MASKCOUNT|LUA_MASKCALL|LUA_MASKRET,STEP);
+    int results=0;int code=lua_resume(_thread,_vm,0,&results);lua_sethook(_thread,nullptr,0,0);
+    if((code!=LUA_OK&&code!=LUA_YIELD)||_host.now()>_deadline||(code==LUA_OK&&results!=0)) {
+        snprintf(error,size,"%s",code!=LUA_OK&&code!=LUA_YIELD&&lua_tostring(_thread,-1)?lua_tostring(_thread,-1):"Procedure budget exceeded or returned values");return -1;
+    }
+    waitMs=_waitMs;return code==LUA_YIELD?1:0;
+}
+void LuaFunctionEngine::cancelProcedure() {
+    if(!_vm)return;
+    if(_thread)lua_resetthread(_thread);
+    if(_threadRef!=LUA_NOREF)luaL_unref(_vm,LUA_REGISTRYINDEX,_threadRef);
+    _threadRef=LUA_NOREF;_thread=nullptr;
+    lua_gc(_vm,LUA_GCCOLLECT);
+}
+
 }

@@ -7,7 +7,7 @@
 namespace prakiva {
 class HistoryService {
 public:
-    bool begin(ComponentRegistry &registry, const String &runtimeManifestJson);
+    bool begin(ComponentRegistry &registry, JsonObjectConst manifest);
     void record();
     void flush();
     bool appendSensorHistory(const char *componentId, size_t limit, JsonArray output);

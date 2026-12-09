@@ -22,7 +22,7 @@ Functions are independent saved Lua definitions with named scalar returns. They 
 }
 ```
 
-Declare every sensor, actuator, IN endpoint and function accessed by a script. IDs refer to proposed configuration declarations, never to a worker that merely remains loaded pending reboot. Dependencies also prevent deleting a referenced object. Functions and function-backed sensor dependencies share cycle validation and topological execution order. Declare upstream function IDs in dependencies, sensor IDs in sensor_dependencies, actuator IDs in actuator_dependencies, IN endpoint IDs in resource_dependencies. Local resource aliases need no endpoint dependency. Dependency declarations are not lists of consumers.
+Declare every sensor, actuator, information-source endpoint and function accessed by a script. IDs refer to proposed configuration declarations, never to a worker that merely remains loaded pending reboot. Dependencies also prevent deleting a referenced object. Functions and function-backed sensor dependencies share cycle validation and topological execution order. Declare upstream function IDs in dependencies, sensor IDs in sensor_dependencies, actuator IDs in actuator_dependencies, information-source endpoint IDs in resource_dependencies. Local resource aliases need no endpoint dependency. Dependency declarations are not lists of consumers.
 
 Sensor validity remains readable even when its value is unavailable, so scripts can choose their own fallback. Declared function dependencies must have valid same-image results. Missing, invalid, undeclared values cause an error when accessed; they never silently turn into zero. Read-only userdata protects both namespace objects and the global environment. No os, io, package, load, debug, coroutine or standard random state is exposed.
 
@@ -36,12 +36,49 @@ Function/return IDs use [A-Za-z_][A-Za-z0-9_]{0,63}. Limits: 16 functions, 4096 
 | sensors.<component_id>.valid / timestamp / unit | Validity, acquisition UTC Unix seconds (zero unknown), unit |
 | actuators.<component_id>.value / state / valid | Captured numeric readback, nonzero boolean state, readback validity |
 | resources.<endpoint_id>.<field> | Cached valid endpoint scalar |
+| status.endpoints.<endpoint_id>.received / valid / busy / state | Frozen endpoint runtime status, even without usable business data |
 | resources["local:<component_id>"].value / valid / timestamp | Raw native acquisition alias |
 | functions.<id>.<field> | Validated declared upstream result from this image |
 | clock.valid | Whether controller time is valid |
 | clock.unix | Process-image capture time, UTC Unix seconds |
 | clock.year / month / day / hour / minute / second | Captured fields in the controller scheduling offset |
 | clock.weekday | Monday=1 through Sunday=7 |
+
+### Endpoint status
+
+The read-only `status` namespace starts with `status.endpoints`. Sensor and actuator
+status already exposed in their existing views remains unchanged; no other `status`
+collections are implemented yet. Declare each endpoint under `resource_dependencies`.
+This authorizes both its status and its available business fields, and prevents deleting
+it while referenced. Action-only endpoints may be declared for status access, but cannot
+be selected as numeric data sources. Existing declarations and scripts need no migration.
+
+| Field | Meaning |
+| --- | --- |
+| `received` | At least one validated business-data sample received by this endpoint runtime since boot; remains true after expiry, failures or retirement |
+| `valid` | Business values are present and usable in this same process image, including freshness |
+| `busy` | An endpoint operation is pending/in progress; a previous fresh sample may still be valid |
+| `state` | Diagnostic runtime state, such as `NOT_STARTED`, `STALE` or `RETIRED`; use `valid` for control decisions |
+
+Status and business fields are copied under the same endpoint lock. Lua reads only the
+frozen copy; checking status never performs HTTP, acquisition or script execution. Before
+the first valid sample, `received` and `valid` are false. Invalid requests do not count as
+received samples. Action-only calls never produce business samples, so those two flags
+remain false even after successful calls; inspect `state`/`busy` for operation diagnostics.
+An unavailable runtime or a contended nonblocking snapshot read reports `UNAVAILABLE`
+with all flags false for that image. No credentials, headers or request bodies are exposed.
+
+```lua
+-- Endpoint dependency: heater_1. Named return: command (float).
+if not status.endpoints.heater_1.valid then
+    return { command = 0.0 }
+end
+return { command = resources.heater_1.value and 1.0 or 0.0 }
+```
+
+This example assumes a boolean business field named `value`. Unlike a nil check on
+`resources.heater_1`, checking status is supported before the first sample and after
+expiry. Directly reading missing/invalid/undeclared business fields still raises an error.
 
 Use bracket notation for IDs that are Lua keywords. Clock fields other than valid are absent when the clock is invalid. A sensor's acquisition timestamp may precede clock.unix because the image can contain cached readings. All functions in one image see the same frozen clock and input copies. Local resource staging reuses JSON nodes; cached sensor/actuator IDs and units are owned copies, not pointers into a temporary manifest. Each Lua image still receives its own frozen copy. Endpoint workers continue independently; frozen copies do not imply simultaneous remote sampling. Reading any input never triggers acquisition.
 
@@ -87,10 +124,16 @@ The immutable BUILTINS registry in src/scripting/prakiva_lua_engine.cpp is the s
 
 Production Lua 5.5.1 is SHA-256-pinned by scripts/prepare_lua.py; core and auxiliary sources compile without standard-library loading. A persistent VM is limited to 128 KiB (PSRAM preferred), 10,000 instructions/10 ms per function, and 30,000 instructions/30 ms per image, with cooperative hooks every 128 instructions. Parser/native recursion is bounded by LUAI_MAXCCALLS=40 and Lua call depth by 24 frames. GC runs after each invocation. Bounded C++ helpers still count toward the wall-clock budget.
 
-Manage scripts in Settings > Resources > Functions. Accept Changes updates the page, Save stages the per-controller draft, Apply sends it and verifies persisted declarations. Dashboard dialogs are read-only, fetch status on demand, and show a body Refresh button beneath the fetched-snapshot subtitle. Unused functions stay DORMANT; get_functions never executes a script. Status includes image_id, snapshot_timestamp, reboot_required, memory metrics and per-function state/error/duration/validated values.
+Manage scripts in Settings > Resources > Functions. Accept Changes updates the page, Save stages the per-controller draft, Apply sends it and verifies persisted declarations. Dashboard dialogs are read-only, fetch status on demand, and show a body Refresh button beneath the fetched-snapshot subtitle. Sensor sources and resource_value channel policies are execution roots. Their function/sensor dependencies run from the same frozen image; unused functions stay DORMANT; get_functions never executes a script. Status includes image_id, snapshot_timestamp, reboot_required, memory metrics and per-function state/error/duration/validated values.
 
 Topology changes are explicitly reboot-owned; see user-components.md. Pending topology skips live source/function/policy activation, except safe retirement of old actuator destinations. With unchanged topology, source/function/policy changes apply live without reboot or owner-session loss. Failed Apply retains local drafts. prepare_configuration canonicalizes migrations and validates candidates without persistence or side effects. Legacy function access is migrated conservatively into explicit dependencies; review and narrow them in the editor when needed.
 
 ## Device acceptance
 
 Build/flash normal firmware and update/sync the app. Reconnect to refresh discovery. Create an unused constant function and expect DORMANT. Create a user sensor, bind it to the function return, select a widget, Save/Apply, then reboot separately for the new component. Expect the value and OK status after a cycle. Edit only the function and Apply: expect live change. Check dependency chaining, invalid-input fallback, deletion rejection and restored IDs/history after reboot. Run tools/check_functions.py and the sibling app's tools/check-resource-bindings.mjs before deployment; compilation and host checks do not replace device acceptance.
+
+## Channel command consumers
+
+See [actuator-channels.md](actuator-channels.md). A declared float return can supply a channel command (normalized 0-1). Binary positive means ON; analog maps to the driver range. Use an explicit Lua conversion for bool/int sources, and declare all endpoint and other input dependencies. Functions remain read-only and cannot send commands or perform acquisition. A function used only by a channel policy is active; status refresh alone never executes an unused function.
+
+See [stabilization.md](stabilization.md) for the shared control image, dependency-path errors and last-success diagnostics. Historical last_valid_values never replace invalid current function results.

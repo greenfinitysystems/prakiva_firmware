@@ -12,6 +12,8 @@ public:
     const char *c_str() const{return value_.c_str();}
     bool isEmpty() const{return value_.empty();}
     size_t length() const{return value_.size();}
+    bool operator!=(const char *other) const{return value_!=other;}
+    bool operator==(const char *other) const{return value_==other;}
     double toDouble() const{return std::strtod(value_.c_str(),nullptr);}
 };
 uint32_t millis();

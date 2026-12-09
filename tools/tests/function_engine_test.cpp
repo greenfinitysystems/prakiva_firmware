@@ -5,6 +5,7 @@
 #include "scripting/prakiva_process_image.h"
 #include "scripting/prakiva_sensor_source_migration.h"
 #include "product/prakiva_user_components.h"
+#include "product/prakiva_channel_contract.h"
 #include "core/prakiva_history_columns.h"
 #include "core/prakiva_json.h"
 #include "scheduler/prakiva_actuator_target.h"
@@ -19,6 +20,11 @@ using namespace prakiva;
 uint64_t now() {return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();}
 void *resize(void *ptr,size_t n) {if(!n){free(ptr);return nullptr;}return realloc(ptr,n);}
 bool read(void *,unsigned object,const char *key,ScriptValue &v) {
+    if(object==0 && !strcmp(key,"status")){v.type=ScriptType::Object;v.object=5;return true;}
+    if(object==5 && !strcmp(key,"endpoints")){v.type=ScriptType::Object;v.object=6;return true;}
+    if(object==6 && !strcmp(key,"incoming")){v.type=ScriptType::Object;v.object=7;return true;}
+    if(object==7 && (!strcmp(key,"valid")||!strcmp(key,"received")||!strcmp(key,"busy"))){v.type=ScriptType::Bool;v.boolean=false;return true;}
+    if(object==7 && !strcmp(key,"state")){v.type=ScriptType::String;strcpy(v.text,"IDLE");return true;}
     if(object==0 && !strcmp(key,"resources")){v.type=ScriptType::Object;v.object=3;return true;}
     if(object==3 && !strcmp(key,"local:ph_sensor_driver")){v.type=ScriptType::Object;v.object=4;return true;}
     if(object==4 && !strcmp(key,"value")){v.type=ScriptType::Float;v.number=7.25;return true;}
@@ -35,7 +41,41 @@ public:
     void deallocate(void *ptr)override{free(ptr);}
     void *reallocate(void *ptr,size_t size)override{++calls;return realloc(ptr,size);}
 };
+bool commandRead(void *context,unsigned object,const char *key,ScriptValue &value) {
+    if(object==0&&!strcmp(key,"resources")){value.type=ScriptType::Object;value.object=1;return true;}
+    if(object==1&&!strcmp(key,"feed")){value.type=ScriptType::Object;value.object=2;return true;}
+    if(object==2&&!strcmp(key,"value")){auto input=static_cast<JsonDocument *>(context)->as<JsonVariantConst>();value.type=input.is<bool>()?ScriptType::Bool:ScriptType::Float;value.boolean=input.as<bool>();value.number=input.as<double>();return true;}
+    return false;
+}
 int main() {
+    assert(sampleUsable(true,true,100,100,15));assert(!sampleUsable(true,true,115,100,15));
+    assert(sampleUsable(true,true,uint64_t(1)<<40,0,0));assert(sampleUsable(true,false,uint64_t(1)<<40,0,15));
+    assert(!sampleUsable(false,false,100,0,0));assert(!sampleUsable(true,true,(uint64_t(1)<<32)+100,0,15));
+    assert(snapshotChildScope(0,0,"status")==5);
+    assert(snapshotChildScope(5,5,"endpoints")==6);
+    assert(snapshotChildScope(6,6,"incoming")==0);
+    assert(!snapshotEndpointAccess(6,"incoming",false));assert(snapshotEndpointAccess(6,"incoming",true));
+    assert(!snapshotEndpointAccess(6,"local:incoming",false));assert(snapshotEndpointAccess(3,"local:incoming",false));
+    {
+        std::ifstream file("tools/tests/channel-contract-cases.json");std::stringstream bytes;bytes<<file.rdbuf();JsonDocument cases;assert(!deserializeJson(cases,bytes.str()));
+        for(JsonObjectConst test:cases.as<JsonArrayConst>()) {
+            JsonDocument config;config.set(test["input"]);std::string error;
+            if(test["valid"]==false){assert(!migrateChannelCommands(config.as<JsonObject>(),test["product"],error));assert(error.find("range is too small")!=std::string::npos);continue;}
+            assert(migrateChannelCommands(config.as<JsonObject>(),test["product"],error));
+            if(config.as<JsonVariantConst>()!=test["expected"]){std::string actual;serializeJson(config,actual);fprintf(stderr,"Channel migration mismatch in %s: %s\n",test["name"]|"",actual.c_str());return 1;}
+            std::string first;serializeJson(config,first);assert(migrateChannelCommands(config.as<JsonObject>(),test["product"],error));std::string second;serializeJson(config,second);assert(first==second);
+            JsonDocument input;LuaFunctionEngine engine({&input,commandRead,now,resize});char message[129]{};
+            JsonObjectConst definition=config["functions"].as<JsonObjectConst>().begin()->value();
+            assert(engine.compile(0,definition["source"],message,sizeof(message)));
+            ScriptField field;strcpy(field.name,"command");
+            for(JsonObjectConst sample:test["samples"].as<JsonArrayConst>()){input.set(sample["value"]);engine.beginImage();ScriptResult result;assert(engine.evaluate(0,&field,1,result));assert(fabs(result.values[0].number-sample["command"].as<double>())<1e-9);}
+            // A full library fails explicitly instead of silently replacing user functions.
+            config.set(test["input"]);for(unsigned i=0;i<16;++i)config["functions"][std::string("existing_")+std::to_string(i)]["source"]="return {value=1}";
+            assert(!migrateChannelCommands(config.as<JsonObject>(),test["product"],error));
+        }
+        puts("Channel migration: shared wire fixtures, idempotence, preserved physical behavior through real Lua adapters, and capacity rejection passed.");
+    }
+
     {
         JsonDocument config;
         {std::string id="native_sensor_with_a_long_identifier",unit="degrees";cacheSensorMetadata(config,id,unit);cacheActuatorMetadata(config,id);id[0]='X';unit[0]='Y';assert(config["sensor_units"]["native_sensor_with_a_long_identifier"]=="degrees");id.assign(200,'x');unit.assign(200,'y');}
@@ -68,7 +108,7 @@ int main() {
         assert(deserializeJson(defaults,bytes)==DeserializationError::TooDeep);
         assert(!parseConfigurationJson(boot,bytes));
         assert(boot["functions"]["sample"]["returns"]["value"]=="float");
-        std::ifstream input("product_specs/aquarium_controller.json");std::stringstream source;source<<input.rdbuf();assert(!deserializeJson(product,source.str()));
+        std::ifstream input(".pio/product-spec.expanded.json");std::stringstream source;source<<input.rdbuf();assert(!deserializeJson(product,source.str()));
         std::string error;assert(migrateUserComponentsDocument(boot.as<JsonObject>(),product.as<JsonObjectConst>(),error));
         assert(composeUserComponentsDocument(boot.as<JsonObjectConst>(),product,error));
         for(int i=0;i<20;++i)nested=nested["profile"].to<JsonObject>();
@@ -79,13 +119,26 @@ int main() {
 
     {JsonDocument active,proposed;active["user_actuators"]["pump"]["name"]="Pump";active["remote_actuators"]["pump"]["resource_id"]="out";active["user_resources"]["out"]["endpoint_uri"]="http://old";proposed.set(active);proposed["user_actuators"]["pump"]["name"]="Renamed";assert(!userActuatorRetiring("pump",proposed.as<JsonObjectConst>(),active.as<JsonObjectConst>()));proposed["user_resources"]["out"]["endpoint_uri"]="http://new";assert(userActuatorRetiring("pump",proposed.as<JsonObjectConst>(),active.as<JsonObjectConst>()));proposed.set(active);proposed["user_actuators"].remove("pump");assert(userActuatorRetiring("pump",proposed.as<JsonObjectConst>(),active.as<JsonObjectConst>()));}
 
-    {double target=0;assert(actuatorTarget(.25,-20,20,false,target)&&target==-10);assert(actuatorTarget(1,10,20,false,target)&&target==20);assert(actuatorTarget(0,10,20,false,target)&&target==10);assert(actuatorTarget(.5,0,1,true,target)&&target==1);}
+    {
+        JsonDocument config,declarations;deserializeJson(declarations,R"([{"id":"native","source_editable":false,"default_source":{"resource_id":"local:native","return_field":"value"},"fixed_source":{"resource_id":"legacy","return_field":"value"}},{"id":"user","source_editable":true}])");std::string error;
+        assert(validateFixedSensorSources(config.as<JsonObjectConst>(),declarations.as<JsonArrayConst>(),error));
+
+        config["sensor_sources"]["native"]["resource_id"]="other";assert(!validateFixedSensorSources(config.as<JsonObjectConst>(),declarations.as<JsonArrayConst>(),error));
+        config["sensor_sources"]["native"].set(declarations[0]["default_source"]);config["sensor_sources"]["user"]["resource_id"]="other";assert(validateFixedSensorSources(config.as<JsonObjectConst>(),declarations.as<JsonArrayConst>(),error));
+    }
+    {double target=0;assert(actuatorTarget(.25,-20,20,false,target)&&target==-10);assert(actuatorTarget(1,10,20,false,target)&&target==20);assert(actuatorTarget(0,10,20,false,target)&&target==10);assert(actuatorTarget(.5,0,1,true,target)&&target==1);
+    assert(actuatorTarget(.000001,0,1,true,target)&&target==1);
+    assert(actuatorTarget(-10,0,100,false,target)&&target==0);
+    assert(actuatorTarget(20,-20,20,false,target)&&target==20);
+    assert(actuatorTarget(-.1,0,1,true,target)&&target==0);
+    assert(!actuatorTarget(NAN,0,1,false,target));assert(!actuatorTarget(INFINITY,0,1,false,target));
+    assert(!actuatorTarget(.5,1,1,false,target));}
     {JsonDocument active,proposed;active["user_resources"]["feed"]["endpoint_uri"]="http://a";proposed.set(active);proposed["functions"]["new"]["source"]="return {value=1}";assert(!userTopologyChanged(proposed.as<JsonObjectConst>(),active.as<JsonObjectConst>()));proposed["user_resources"].remove("feed");assert(userTopologyChanged(proposed.as<JsonObjectConst>(),active.as<JsonObjectConst>()));}
 
     {std::string row;assert(remapHistoryRow("timestamp,a,b","timestamp,b,c,a","100,1,2",row));assert(row=="100,2,,1");assert(!remapHistoryRow("timestamp,a,b","timestamp,a","100,1",row));assert(remapHistoryRow("timestamp,a,b","timestamp,b","100,,2",row));assert(row=="100,2");}
 
     {
-        std::ifstream input("product_specs/aquarium_controller.json");std::stringstream bytes;bytes<<input.rdbuf();
+        std::ifstream input(".pio/product-spec.expanded.json");std::stringstream bytes;bytes<<input.rdbuf();
         JsonDocument product;assert(!deserializeJson(product,bytes.str()));
         for(bool random:{false,true}) {
             JsonDocument config;config["unrelated"]=42;
@@ -123,13 +176,7 @@ int main() {
         assert(request["request_id"]=="apply-1");
         JsonDocument invalid;invalid["virtual_sensors"]["unknown"]["parameters"]["value"]=1;std::string error;
         assert(!migrateSensorSourcesDocument(invalid.as<JsonObject>(),product["components"],error));
-        JsonDocument userConfig;userConfig["sensor_sources"]["custom_remote_sensor_1_driver"]["resource_id"]="feed";userConfig["sensor_sources"]["custom_remote_sensor_1_driver"]["return_field"]="value";
-        assert(migrateUserComponentsDocument(userConfig.as<JsonObject>(),product.as<JsonObjectConst>(),error));
-        assert(userConfig["user_sensors"]["custom_remote_sensor_1_driver"]["capability_id"]=="custom_remote_sensor_1");
-        assert(userConfig["user_sensors"].size()==1);assert(userConfig["user_actuators"].isUnbound());
-        userConfig["user_sensors"].remove("custom_remote_sensor_1_driver");
-        userConfig["sensor_sources"].remove("custom_remote_sensor_1_driver");
-        assert(migrateUserComponentsDocument(userConfig.as<JsonObject>(),product.as<JsonObjectConst>(),error));assert(userConfig["user_sensors"].size()==0);
+        JsonDocument userConfig;
         auto sensor=userConfig["user_sensors"]["tank_level"].to<JsonObject>();sensor["capability_id"]="tank_level";sensor["name"]="Tank Level";sensor["unit"]="%";sensor["min"]=0;sensor["max"]=100;
         JsonDocument composed;composed.set(product);
         assert(composeUserComponentsDocument(userConfig.as<JsonObjectConst>(),composed,error));assert(composed["components"].size()==product["components"].size()+1);
@@ -142,6 +189,11 @@ int main() {
         composed.set(product);assert(composeUserComponentsDocument(userConfig.as<JsonObjectConst>(),composed,error));
         userConfig["user_resources"].remove("feed");composed.set(product);assert(!composeUserComponentsDocument(userConfig.as<JsonObjectConst>(),composed,error));
         userConfig["sensor_sources"].remove("tank_level");
+        userConfig["user_resources"]["action"]["direction"]="out";
+        userConfig["functions"]["watch"]["resource_dependencies"].to<JsonArray>().add("action");
+        composed.set(product);assert(composeUserComponentsDocument(userConfig.as<JsonObjectConst>(),composed,error));
+        userConfig["user_resources"].remove("action");composed.set(product);assert(!composeUserComponentsDocument(userConfig.as<JsonObjectConst>(),composed,error));
+        userConfig["functions"].remove("watch");
         userConfig["functions"]["dependent"]["sensor_dependencies"].to<JsonArray>().add("tank_level");
         composed.set(product);assert(composeUserComponentsDocument(userConfig.as<JsonObjectConst>(),composed,error));
         userConfig["user_sensors"].remove("tank_level");composed.set(product);assert(!composeUserComponentsDocument(userConfig.as<JsonObjectConst>(),composed,error));
@@ -159,8 +211,6 @@ int main() {
         }
         composed.set(product);assert(composeUserComponentsDocument(maximum.as<JsonObjectConst>(),composed,error));assert(composed["components"].size()==32);
         maximum["user_sensors"]["ninth"].set(maximum["user_sensors"]["user_sensors0"]);composed.set(product);assert(!composeUserComponentsDocument(maximum.as<JsonObjectConst>(),composed,error));
-        JsonDocument legacyBinary;legacyBinary["app_configuration"]["controls"]["custom_remote_actuator_1"]["channelPolicies"]["output"]="manual_binary";
-        assert(migrateUserComponentsDocument(legacyBinary.as<JsonObject>(),product.as<JsonObjectConst>(),error));assert(legacyBinary["user_actuators"]["custom_remote_actuator_1_driver"]["value_type"]=="binary");
         JsonDocument emptyLegacy;emptyLegacy["app_configuration"]["controls"]["custom_remote_sensor_1"]["sensorWidgets"].to<JsonObject>();emptyLegacy["sensor_sources"]["custom_remote_sensor_1_driver"]["resource_id"]="";
         assert(migrateUserComponentsDocument(emptyLegacy.as<JsonObject>(),product.as<JsonObjectConst>(),error));assert(emptyLegacy["user_sensors"].size()==0);
         printf("User topology: legacy ID preservation, empty-slot retirement, idempotence, composition, collision and range rejection passed.\n");
@@ -207,6 +257,15 @@ int main() {
         {"sensors=4 return {value=1}",false,0},
         {"math.abs=4 return {value=1}",false,0},
         {"return {value=sensors.missing.value}",false,0},
+        {"if not status.endpoints.incoming.valid then return {value=42} end return {value=resources.incoming.value}",true,42},
+        {"return {value=status.endpoints.incoming.received and 1 or 0}",true,0},
+        {"return {value=status.endpoints.incoming.busy and 1 or 0}",true,0},
+        {"return {value=status.endpoints.incoming.state == 'IDLE' and 1 or 0}",true,1},
+        {"status.endpoints.incoming.valid=true return {value=1}",false,0},
+        {"status.endpoints.incoming={} return {value=1}",false,0},
+        {"status.endpoints={} return {value=1}",false,0},
+        {"status={} return {value=1}",false,0},
+        {"return {value=status.endpoints.undeclared.valid and 1 or 0}",false,0},
         {"return {value=0/0}",false,0},
         {"return {value='1'}",false,0},
         {"return {['value\\0evil']=1}",false,0},

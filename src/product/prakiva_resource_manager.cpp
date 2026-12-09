@@ -1,5 +1,7 @@
+#include "core/prakiva_log.h"
 #include "core/prakiva_psram_allocator.h"
 #include "product/prakiva_resource_manager.h"
+#include "product/prakiva_endpoint_contract.h"
 #include "core/prakiva_cycle_settings.h"
 #include "core/prakiva_time.h"
 #include "core/prakiva_ota.h"
@@ -8,317 +10,273 @@
 #include <WiFi.h>
 #include <cmath>
 #include <cstring>
+#include <algorithm>
+#include <esp_timer.h>
 
 namespace prakiva {
 ResourceManager resourceManager;
-
 bool ResourceManager::begin(const ResourceRegistry &registry) {
-    if (_ready) return true; // Boot-only lifecycle.
-    _count = 0;
-    for (size_t i = registry.productCount(); i < registry.instanceCount(); ++i) {
-        JsonObjectConst declaration = registry.at(i);
-        const char *id = declaration["id"] | "";
-        const char *direction = declaration["direction"] | "";
-        if (!id[0] || _count >= MAX_RESOURCE_INSTANCES ||
-            (strcmp(direction, "in") != 0 && strcmp(direction, "out") != 0)) {
-            _count = 0;
-            return false;
-        }
-        Entry &entry = _entries[_count++];
-        entry.id = id;
-        entry.declaration = declaration;
-        entry.direction = strcmp(direction, "in") == 0 ? Direction::In : Direction::Out;
+    if(_ready)return true;
+    (void)outEndpointFloodSeconds();(void)inEndpointFloodSeconds(); // Initialize NVS-backed defaults before workers start.
+    if(!_entries) _entries=makePsramObject<Entries>();
+    if(!_entries) {PRAKIVA_LOGE("ENDPOINTS", "PSRAM allocation failed");return false;}
+    _gate=xSemaphoreCreateMutex();if(!_gate)return false;
+    _count=0;
+    for(size_t i=registry.productCount();i<registry.instanceCount();++i) {
+        JsonObjectConst declaration=registry.at(i);
+        if(_count>=MAX_RESOURCE_INSTANCES)return false;
+        Entry &entry=_entries->values[_count++];entry.owner=this;entry.declaration=declaration;
+        entry.id=declaration["id"]|"";
+        entry.direction=strcmp(declaration["direction"]|"","in")==0?Direction::In:Direction::Out;
+        entry.mutex=xSemaphoreCreateMutex();
+        if(!entry.mutex){entry.state="WORKER_ERROR";PRAKIVA_LOGE("ENDPOINTS", "%s: cannot allocate mutex",entry.id);continue;}
+        if(entry.direction==Direction::Out&&xTaskCreatePinnedToCore(taskEntry,"endpoint_out",8192,&entry,1,&entry.task,1)!=pdPASS){entry.state="WORKER_ERROR";PRAKIVA_LOGE("ENDPOINTS", "%s: cannot create OUT worker",entry.id);}
     }
-    // A slow endpoint must not delay another endpoint or the controller loop.
-    for (size_t i = 0; i < _count; ++i) {
-        Entry &e = _entries[i];
-        e.mutex = xSemaphoreCreateMutex();
-        if (!e.mutex || xTaskCreatePinnedToCore(taskEntry, e.direction == Direction::In ? "resource_in" : "resource_out", 8192, &e, 1, &e.task, 1) != pdPASS) {
-            if (e.mutex) { vSemaphoreDelete(e.mutex); e.mutex = nullptr; }
-            e.state = "WORKER_ERROR";
-            Serial.printf("[RESOURCE MANAGER] Worker creation failed: %s\n", e.id);
-        }
-    }
-    _ready = true;
-    Serial.printf("[RESOURCE MANAGER] Ready: endpoints=%u IN execution=enabled OUT execution=enabled\n", static_cast<unsigned>(_count));
+    _ready=true;
+    PRAKIVA_LOGI("ENDPOINTS", "Ready: %u endpoints; incoming routes and outgoing workers initialized",unsigned(_count));
     return true;
 }
-
-void ResourceManager::taskEntry(void *context) {
-    Entry &e = *static_cast<Entry *>(context);
-    if (e.direction == Direction::In) run(e); else runOut(e);
+void ResourceManager::taskEntry(void *context){runOut(*static_cast<Entry *>(context));}
+bool ResourceManager::fresh(const Entry &e)const {
+    return endpointFresh(e.valid,uint64_t(esp_timer_get_time())/1000ULL,e.receivedAtMs,e.declaration["stale_after_seconds"]|0U);
 }
-
-// One outstanding command per resource; never silently replace or retry it.
-const char *ResourceManager::submitCommand(const char *id, JsonVariantConst value, uint32_t &sequence) {
-    if (!_ready) return "RESOURCE_NOT_READY";
-    if (otaActivationPending() || otaTrialPending()) return "OTA_BUSY";
-    for (size_t i = 0; i < _count; ++i) {
-        Entry &e = _entries[i];
-        if (strcmp(e.id, id)) continue;
-        if (e.direction != Direction::Out) return "RESOURCE_DIRECTION_INVALID";
-        if (!e.task || !e.mutex) return "RESOURCE_NOT_READY";
-        const char *field = e.declaration["command_field"] | "";
-        if (*field ? (value.is<bool>() || !value.is<double>() || !std::isfinite(value.as<double>())) : !value.isUnbound())
-            return "INVALID_REQUEST";
-        if (xSemaphoreTake(e.mutex, 0) != pdTRUE) return "RESOURCE_BUSY";
-        if (e.busy) { xSemaphoreGive(e.mutex); return "RESOURCE_BUSY"; }
-        e.command = *field ? value.as<double>() : 0;
-        sequence = ++e.sequence;
-        e.busy = true;
-        e.commandStatus = "QUEUED";
-        e.state = "QUEUED";
-        xSemaphoreGive(e.mutex);
-        xTaskNotifyGive(e.task);
-        return nullptr;
+JsonObjectConst ResourceManager::incomingDeclaration(const char *path)const {
+    if(_ready&&path)for(size_t i=0;i<_count;++i)if(_entries->values[i].direction==Direction::In&&!strcmp(_entries->values[i].declaration["path"]|"",path))return _entries->values[i].declaration;
+    return JsonObjectConst();
+}
+const char *ResourceManager::submitCommand(const char *id,JsonVariantConst value,uint32_t &sequence,JsonVariantConst arguments) {
+    if(!_ready)return "RESOURCE_NOT_READY";
+    if(otaActivationPending()||otaTrialPending())return "OTA_BUSY";
+    for(size_t i=0;i<_count;++i) {
+        Entry &e=_entries->values[i];if(!id||strcmp(e.id,id))continue;
+        if(e.direction!=Direction::Out)return "RESOURCE_DIRECTION_INVALID";
+        if(!e.task||!e.mutex)return "RESOURCE_NOT_READY";
+        if(!arguments.isUnbound()&&!arguments.is<JsonObjectConst>())return "INVALID_ARGUMENTS";
+        if(!value.isUnbound()&&!arguments.isUnbound())return "INVALID_ARGUMENTS";
+        JsonDocument supplied{psramJsonAllocator()},merged{psramJsonAllocator()};
+        supplied.to<JsonObject>();
+        if(arguments.is<JsonObjectConst>())supplied.set(arguments);
+        if(!value.isUnbound()) {
+            const char *field=e.declaration["command_field"]|"";
+            if(!*field||(!value.is<double>()&&!value.is<bool>())||!std::isfinite(value.as<double>()))return "INVALID_ARGUMENTS";
+            const char *type=e.declaration["arguments"][field]|"";
+            if(!strcmp(type,"bool")) {double number=value.as<double>();if(number!=0&&number!=1)return "INVALID_ARGUMENTS";supplied[field]=number!=0;}
+            else if(!strcmp(type,"int")) {double number=value.as<double>();if(std::floor(number)!=number||std::abs(number)>9007199254740991.0)return "INVALID_ARGUMENTS";supplied[field]=static_cast<int64_t>(number);}
+            else supplied[field].set(value);
+        }
+        std::string error;
+        if(supplied.overflowed()||!endpointArguments(e.declaration,supplied.as<JsonObjectConst>(),merged,error)||measureJson(merged)>ENDPOINT_BODY_LIMIT)return "INVALID_ARGUMENTS";
+        if(xSemaphoreTake(e.mutex,0)!=pdTRUE)return "RESOURCE_BUSY";
+        if(e.busy){xSemaphoreGive(e.mutex);return "RESOURCE_BUSY";}
+        e.pendingArguments="";serializeJson(supplied,e.pendingArguments);
+        e.busy=true;e.automatic=false;e.state=e.commandStatus="QUEUED";sequence=++e.sequence;
+        xSemaphoreGive(e.mutex);xTaskNotifyGive(e.task);return nullptr;
     }
     return "RESOURCE_NOT_FOUND";
 }
-
-// Alert ownership follows the transport, not the number of bound components.
-static void reportTransition(const char *id, bool input, bool ok, const char *state,
-                             uint8_t &failures, bool &fault) {
-    if (!strcmp(state,"DEPENDENCY_UNAVAILABLE") || !strcmp(state,"OTA_BUSY")) { failures=0; return; }
-    if (ok) {
-        if (fault) queueAlert(input ? "HTTP_SENSOR_RECOVERED" : "HTTP_ACTUATOR_RECOVERED", id, "Resource communication recovered");
-        fault=false; failures=0;
-    } else if (!fault && ++failures>=3) {
-        fault=true;
-        queueAlert(input ? "HTTP_SENSOR_FAILED" : "HTTP_ACTUATOR_FAILED", id, "Three consecutive resource requests failed");
+bool ResourceManager::reserveOutgoing(Entry &e) {
+    if(xSemaphoreTake(_gate,0)!=pdTRUE)return false;
+    const uint32_t now=millis(),seconds=outEndpointFloodSeconds();
+    bool allowed=false;
+    if(!endpointCooldownRemaining(_sentOut,now,_lastOut,seconds*1000UL))for(size_t offset=0;offset<_count;++offset) {
+        const size_t index=(_nextOut+offset)%_count;Entry &candidate=_entries->values[index];
+        if(candidate.direction!=Direction::Out||!candidate.mutex||xSemaphoreTake(candidate.mutex,0)!=pdTRUE)continue;
+        const uint32_t own=std::max<uint32_t>(seconds,candidate.declaration["flood_control_seconds"]|0U)*1000UL;
+        const bool eligible=candidate.busy&&!strcmp(candidate.commandStatus,"QUEUED")&&!endpointCooldownRemaining(candidate.attempted,now,candidate.lastAttempt,own);
+        xSemaphoreGive(candidate.mutex);
+        if(!eligible)continue;
+        allowed=&candidate==&e;
+        if(allowed){_lastOut=now;_sentOut=true;_nextOut=(index+1)%_count;}
+        break;
     }
+    xSemaphoreGive(_gate);return allowed;
 }
 void ResourceManager::runOut(Entry &e) {
-    uint8_t failures=0; bool fault=false;
-    const String protocol = e.declaration["protocol"].as<String>();
-    const String url = e.declaration["endpoint_uri"].as<String>();
-    const char *field = e.declaration["command_field"] | "";
-    String request;
-    if (e.declaration["request"].isNull()) request = "{}";
-    else serializeJson(e.declaration["request"], request);
-    for (;;) {
-        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-        // Rate limit attempts, not callers. Recheck timing after each wait.
-        while (e.attempted) {
-            const uint32_t interval = remoteActuatorIntervalSeconds() * 1000UL;
-            const uint32_t elapsed = millis() - e.lastAttempt;
-            if (elapsed >= interval) break;
-            vTaskDelay(pdMS_TO_TICKS(interval - elapsed) + 1);
+    const String protocol=e.declaration["protocol"].as<String>(),url=e.declaration["endpoint_uri"].as<String>();
+    String request="{}",schema="{}";
+    if(!e.declaration["request"].isNull()){request="";serializeJson(e.declaration["request"],request);}
+    if(!e.declaration["arguments"].isNull()){schema="";serializeJson(e.declaration["arguments"],schema);}
+    uint8_t failures=0;bool fault=false;
+    for(;;) {
+        ulTaskNotifyTake(pdTRUE,pdMS_TO_TICKS(50));
+        xSemaphoreTake(e.mutex,portMAX_DELAY);
+        const bool work=e.busy;
+        xSemaphoreGive(e.mutex);
+        if(!work)continue;
+        if(!e.owner->reserveOutgoing(e))continue;
+        xSemaphoreTake(e.mutex,portMAX_DELAY);
+        const String arguments=e.pendingArguments;
+        e.attempted=true;e.lastAttempt=millis();e.lastPoll=e.lastAttempt;e.polled=true;++e.attempts;
+        e.state=e.commandStatus="RUNNING";
+        xSemaphoreGive(e.mutex);
+        RemoteHttpResult result;const char *state="OFFLINE";
+        if(otaActivationPending()||otaTrialPending())state="OTA_BUSY";
+        else if(WiFi.status()==WL_CONNECTED) {
+            uint32_t now=0;bool timeValid=getCurrentUnixTime(now);
+            result=executeRemoteHttpRequest(protocol,url,request,timeValid,now,nullptr,nullptr,arguments,schema);
+            state=result.dependencyUnavailable?"DEPENDENCY_UNAVAILABLE":"HTTP_ERROR";
         }
-        xSemaphoreTake(e.mutex, portMAX_DELAY);
-        const double command = e.command;
-        e.state = e.commandStatus = "RUNNING";
-        e.attempted = true;
-        e.lastAttempt = millis();
-        ++e.attempts;
-        e.httpCode = -1;
-        xSemaphoreGive(e.mutex);
-        RemoteHttpResult result;
-        const char *state = "OFFLINE";
-        // A queued external command must not start during OTA activation/trial.
-        if (otaActivationPending() || otaTrialPending()) state = "OTA_BUSY";
-        else if (WiFi.status() == WL_CONNECTED) {
-            uint32_t now = 0;
-            const bool timeValid = getCurrentUnixTime(now);
-            result = executeRemoteHttpRequest(protocol, url, request, timeValid, now, field, *field ? &command : nullptr);
-            state = result.dependencyUnavailable ? "DEPENDENCY_UNAVAILABLE" : "HTTP_ERROR";
-            if (result.httpCode == 200) state = "AVAILABLE";
-        }
-        const bool ok = result.httpCode == 200;
-        xSemaphoreTake(e.mutex, portMAX_DELAY);
-        e.state = state;
-        ++(ok ? e.successes : e.failures);
-        if (result.httpCode == -11) ++e.timeouts;
-        e.lastDuration = millis() - e.lastAttempt;
-        if (e.lastDuration > e.maxDuration) e.maxDuration = e.lastDuration;
-        e.commandStatus = ok ? "SUCCEEDED" : "FAILED";
-        e.httpCode = result.httpCode;
-        if (ok) { e.succeeded = true; e.lastSuccess = millis(); }
-        e.busy = false;
-        xSemaphoreGive(e.mutex);
-        reportTransition(e.id,false,ok,state,failures,fault);
-        Serial.printf("[RESOURCE OUT] %s | %s | HTTP=%d\n", e.id, state, result.httpCode);
-    }
-}
-
-void ResourceManager::run(Entry &e) {
-    uint8_t failures=0; bool fault=false;
-    const String protocol = e.declaration["protocol"].as<String>();
-    const String url = e.declaration["endpoint_uri"].as<String>();
-    String request;
-    if (e.declaration["request"].isNull()) request = "{}";
-    else serializeJson(e.declaration["request"], request);
-    for (;;) {
-        xSemaphoreTake(e.mutex, portMAX_DELAY);
-        e.busy = true;
-        e.attempted = true;
-        e.lastAttempt = millis();
-        ++e.attempts;
-        xSemaphoreGive(e.mutex);
-        RemoteHttpResult result;
-        const char *state = "OFFLINE";
-        JsonDocument next{prakiva::psramJsonAllocator()};
-        bool valid = false;
-        if (WiFi.status() == WL_CONNECTED) {
-            uint32_t now = 0;
-            const bool timeValid = getCurrentUnixTime(now);
-            result = executeRemoteHttpRequest(protocol, url, request, timeValid, now);
-            state = result.dependencyUnavailable ? "DEPENDENCY_UNAVAILABLE" : "HTTP_ERROR";
-            if (result.httpCode == 200) {
-                state = "INVALID_RESPONSE";
-                JsonDocument response{prakiva::psramJsonAllocator()};
-                if (result.responseBody.length() <= 4096 && !deserializeJson(response, result.responseBody) && response.is<JsonObject>()) {
-                    // Existing endpoints use status=ok and top-level value; named outputs
-                    // use the same top-level object. A declared status output is ordinary data.
-                    JsonObjectConst returns = e.declaration["returns"].as<JsonObjectConst>();
-                    valid = returns.size() > 0 && (!returns["status"].isUnbound() || response["status"].isUnbound() || response["status"] == "ok");
-                    for (JsonPairConst output : returns) {
-                        const char *name = output.key().c_str();
-                        const char *type = output.value().as<const char *>();
-                        JsonVariantConst v = response[name];
-                        bool matches = false;
-                        if (!strcmp(type, "float")) matches = !v.is<bool>() && v.is<double>() && std::isfinite(v.as<double>());
-                        else if (!strcmp(type, "int")) matches = !v.is<bool>() && v.is<int64_t>();
-                        else if (!strcmp(type, "bool")) matches = v.is<bool>();
-                        else if (!strcmp(type, "string")) matches = v.is<const char *>();
-                        if (!matches || !next[name].set(v)) { valid = false; break; }
-                    }
-                    if (next.overflowed()) valid = false;
-                    if (valid) state = "AVAILABLE";
-                }
+        const bool httpOk=result.httpCode>=200&&result.httpCode<300;
+        JsonDocument next{psramJsonAllocator()};bool dataOk=false;
+        const bool hasData=e.declaration["returns"].size()>0;
+        if(httpOk) {
+            state="AVAILABLE";
+            if(hasData) {
+                JsonDocument response{psramJsonAllocator()};
+                dataOk=result.responseBody.length()<=ENDPOINT_BODY_LIMIT&&!deserializeJson(response,result.responseBody,DeserializationOption::NestingLimit(10))&&response.is<JsonObject>()&&endpointValues(e.declaration["returns"],response.as<JsonObjectConst>(),next);
+                if(!dataOk)state="INVALID_RESPONSE";
             }
         }
-        xSemaphoreTake(e.mutex, portMAX_DELAY);
-        const bool changed = strcmp(e.state, state) != 0;
-        e.state = state;
-        e.httpCode = result.httpCode;
-        e.busy = false;
-        e.valid = valid;
-        ++(valid ? e.successes : e.failures);
-        if (result.httpCode == -11) ++e.timeouts;
-        e.lastDuration = millis() - e.lastAttempt;
-        if (e.lastDuration > e.maxDuration) e.maxDuration = e.lastDuration;
-        if (valid) {
-            e.values = std::move(next);
-            if (!getCurrentUnixTime(e.sampleTime)) e.sampleTime = 0;
-            e.lastSuccess = millis();
-            e.succeeded = true;
-        } else e.values.clear();
+        const bool success=httpOk&&(!hasData||dataOk);
+        xSemaphoreTake(e.mutex,portMAX_DELAY);
+        e.state=state;e.httpCode=result.httpCode;e.valid=dataOk;e.busy=false;
+        e.commandStatus=success?"SUCCEEDED":"FAILED";
+        if(!e.automatic){e.completedSequence=e.sequence;e.completedSuccess=success;}
+        ++(success?e.successes:e.failures);if(result.httpCode==-11)++e.timeouts;
+        e.lastDuration=millis()-e.lastAttempt;e.maxDuration=std::max(e.maxDuration,e.lastDuration);
+        if(success){e.succeeded=true;e.lastSuccess=millis();}
+        if(dataOk){e.receivedSample=true;e.values=std::move(next);e.receivedAtMs=uint64_t(esp_timer_get_time())/1000ULL;if(!getCurrentUnixTime(e.sampleTime))e.sampleTime=0;++e.sampleSequence;}
         xSemaphoreGive(e.mutex);
-        reportTransition(e.id,true,valid,state,failures,fault);
-        if (changed) Serial.printf("[RESOURCE IN] %s | %s | HTTP=%d\n", e.id, state, result.httpCode);
-        // Same completion-to-next-attempt timing semantics as legacy remote sensors.
-        vTaskDelay(pdMS_TO_TICKS(remoteSensorIntervalSeconds() * 1000UL));
+        if(success){if(fault)queueAlert("ENDPOINT_RECOVERED",e.id,"Endpoint communication recovered");fault=false;failures=0;}
+        else if(strcmp(state,"OTA_BUSY")&&strcmp(state,"DEPENDENCY_UNAVAILABLE")&&!fault&&++failures>=3){fault=true;queueAlert("ENDPOINT_FAILED",e.id,"Three consecutive endpoint exchanges failed");}
     }
 }
-
-bool ResourceManager::outBusy() const {
-    for (size_t i = 0; i < _count; ++i) {
-        const Entry &e = _entries[i];
-        if (e.direction != Direction::Out || !e.mutex) continue;
-        if (xSemaphoreTake(e.mutex, 0) != pdTRUE) return true;
-        const bool busy = e.busy;
+void ResourceManager::retireIncoming(JsonObjectConst configuration) {
+    for(size_t i=0;i<_count;++i) {
+        Entry &e=_entries->values[i];if(e.direction!=Direction::In||!e.mutex)continue;
+        JsonDocument active{psramJsonAllocator()};active.set(e.declaration);active.remove("id");
+        const bool changed=active.as<JsonVariantConst>()!=configuration["user_resources"][e.id];
+        xSemaphoreTake(e.mutex,portMAX_DELAY);e.retired=changed;
+        if(changed){e.valid=false;e.state="RETIRED";}
         xSemaphoreGive(e.mutex);
-        if (busy) return true;
     }
+}
+int ResourceManager::admitIncoming(const char *path,uint32_t &retryMs) {
+    retryMs=0;
+    for(size_t i=0;i<_count;++i) {
+        Entry &e=_entries->values[i];if(e.direction!=Direction::In||!path||strcmp(e.declaration["path"]|"",path))continue;
+        if(!e.mutex||!_gate)return 503;
+        if(otaActivationPending()||otaTrialPending())return 503;
+        if(e.retired)return 410;
+        if(xSemaphoreTake(_gate,0)!=pdTRUE)return 503;
+        const uint32_t now=millis();
+        retryMs=std::max(endpointCooldownRemaining(_receivedIn,now,_lastIn,inEndpointFloodSeconds()*1000UL),endpointCooldownRemaining(e.attempted,now,e.lastAttempt,std::max<uint32_t>(inEndpointFloodSeconds(),e.declaration["flood_control_seconds"]|0U)*1000UL));
+        if(retryMs){xSemaphoreGive(_gate);return 429;}
+        if(xSemaphoreTake(e.mutex,0)!=pdTRUE){xSemaphoreGive(_gate);return 503;}
+        _lastIn=now;_receivedIn=true;e.lastAttempt=now;e.attempted=true;++e.attempts;
+        xSemaphoreGive(e.mutex);xSemaphoreGive(_gate);return 0;
+    }
+    return 404;
+}
+int ResourceManager::receive(const char *path,const char *protocol,const char *key,const String &body,JsonDocument &response,uint32_t &retryMs,bool admitted) {
+    response.clear();retryMs=0;
+    const auto fail=[&](int code,const char *message){response["error"]=message;return code;};
+    for(size_t i=0;i<_count;++i) {
+        Entry &e=_entries->values[i];if(e.direction!=Direction::In||!path||strcmp(e.declaration["path"]|"",path))continue;
+        if(strcmp(e.declaration["protocol"]|"",protocol))return fail(405,"METHOD_NOT_ALLOWED");
+        if(!admitted){const int code=admitIncoming(path,retryMs);if(code)return fail(code,code==429?"FLOOD_CONTROL":code==410?"ENDPOINT_RETIRED":"ENDPOINT_UNAVAILABLE");}
+        if(e.retired)return fail(410,"ENDPOINT_RETIRED");
+        const uint32_t now=millis();
+        if(xSemaphoreTake(e.mutex,0)!=pdTRUE)return fail(503,"BUSY");
+        const auto reject=[&](int code,const char *reason){++e.failures;e.httpCode=code;e.lastDuration=millis()-e.lastAttempt;e.maxDuration=std::max(e.maxDuration,e.lastDuration);xSemaphoreGive(e.mutex);return fail(code,reason);};
+        if(!endpointSecretMatches(e.declaration["secret_key"]|"",key))return reject(401,"UNAUTHENTICATED");
+        if(body.length()>ENDPOINT_BODY_LIMIT)return reject(413,"PAYLOAD_TOO_LARGE");
+        JsonDocument input{psramJsonAllocator()},next{psramJsonAllocator()};
+        if(deserializeJson(input,body,DeserializationOption::NestingLimit(4))||!input.is<JsonObject>()||!endpointValues(e.declaration["returns"],input.as<JsonObjectConst>(),next,true))return reject(400,"INVALID_BUSINESS_DATA");
+        e.valid=e.declaration["returns"].size()>0;
+        if(e.valid){e.receivedSample=true;e.values=std::move(next);e.receivedAtMs=uint64_t(esp_timer_get_time())/1000ULL;++e.sampleSequence;if(!getCurrentUnixTime(e.sampleTime))e.sampleTime=0;}
+        e.lastSuccess=now;e.succeeded=true;++e.successes;e.state="AVAILABLE";e.httpCode=200;
+        ++e.acceptedIncoming; // Includes accepted action-only calls; not rejected requests.
+        e.lastDuration=millis()-e.lastAttempt;e.maxDuration=std::max(e.maxDuration,e.lastDuration);
+        response.set(e.declaration["response"].as<JsonObjectConst>());response["accepted"]=true;response["sample_sequence"]=e.sampleSequence;
+        xSemaphoreGive(e.mutex);return 200;
+    }
+    return fail(404,"NOT_FOUND");
+}
+bool ResourceManager::outBusy()const {
+    for(size_t i=0;i<_count;++i){const Entry &e=_entries->values[i];if(e.direction!=Direction::Out||!e.mutex)continue;
+        if(xSemaphoreTake(e.mutex,0)!=pdTRUE)return true;
+        bool busy=e.busy&&!e.automatic;xSemaphoreGive(e.mutex);if(busy)return true;}
     return false;
 }
-
-bool ResourceManager::readNumeric(const char *id, const char *field, double &value, uint32_t &timestamp) const {
-    if (!_ready || !id || !field) return false;
-    for (size_t i=0;i<_count;++i) {
-        const Entry &e=_entries[i];
-        if (strcmp(e.id,id) || e.direction!=Direction::In || !e.mutex) continue;
-        if (xSemaphoreTake(e.mutex,pdMS_TO_TICKS(20))!=pdTRUE) return false;
-        JsonVariantConst v=e.values[field];
-        bool ok=e.valid && (v.is<double>() || v.is<bool>());
-        if (ok) { value=v.is<bool>() ? (v.as<bool>() ? 1.0 : 0.0) : v.as<double>(); timestamp=e.sampleTime; }
-        xSemaphoreGive(e.mutex); return ok;
-    }
+bool ResourceManager::readNumeric(const char *id,const char *field,double &value,uint32_t &timestamp)const {
+    if(!_ready||!id||!field)return false;
+    for(size_t i=0;i<_count;++i){const Entry &e=_entries->values[i];if(strcmp(e.id,id)||!e.mutex)continue;
+        if(xSemaphoreTake(e.mutex,pdMS_TO_TICKS(20))!=pdTRUE)return false;
+        JsonVariantConst v=e.values[field];bool ok=fresh(e)&&(v.is<double>()||v.is<bool>());
+        if(ok){value=v.is<bool>()?(v.as<bool>()?1.0:0.0):v.as<double>();timestamp=e.sampleTime;}
+        xSemaphoreGive(e.mutex);return ok;}
     return false;
 }
-bool ResourceManager::commandCompleted(const char *id, uint32_t sequence, bool &success) const {
-    if (!_ready || !id) return false;
-    for (size_t i=0;i<_count;++i) {
-        const Entry &e=_entries[i];
-        if (strcmp(e.id,id) || e.direction!=Direction::Out || !e.mutex) continue;
-        if (xSemaphoreTake(e.mutex,pdMS_TO_TICKS(20))!=pdTRUE) return false;
-        bool done=e.sequence!=sequence || !e.busy;
-        success=e.sequence==sequence && !strcmp(e.commandStatus,"SUCCEEDED");
-        xSemaphoreGive(e.mutex); return done;
-    }
-    return false;
-}
-
-bool ResourceManager::copyValues(const char *id, JsonDocument &target, uint32_t *timestamp) const {
-    if (!_ready || !id) return false;
-    for (size_t i = 0; i < _count; ++i) {
-        const Entry &e = _entries[i];
-        if (strcmp(e.id, id) || !e.mutex) continue;
-        if (xSemaphoreTake(e.mutex, 0) != pdTRUE) return false;
-        const bool ok = e.valid && target.set(e.values.as<JsonVariantConst>());
-        if(ok && timestamp) *timestamp=e.sampleTime;
-        xSemaphoreGive(e.mutex);
-        return ok;
-    }
-    return false;
-}
-
-bool ResourceManager::appendStatus(const char *id, JsonObject target) const {
-    if (!_ready || !id) return false;
-    for (size_t i = 0; i < _count; ++i) {
-        const Entry &e = _entries[i];
-        if (strcmp(e.id, id)) continue;
-        const bool input = e.direction == Direction::In;
-        const uint32_t interval = input ? remoteSensorIntervalSeconds() : remoteActuatorIntervalSeconds();
-        if (e.mutex && xSemaphoreTake(e.mutex, pdMS_TO_TICKS(20)) != pdTRUE) return false;
-        target["state"] = e.state;
-        target["execution_enabled"] = e.task != nullptr;
-        target["busy"] = e.busy;
-        if (e.attempted) { target["last_attempt_ms"] = e.lastAttempt; target["last_http_code"] = e.httpCode; }
-        else { target["last_attempt_ms"] = nullptr; target["last_http_code"] = nullptr; }
-        if (e.succeeded) target["last_success_ms"] = e.lastSuccess;
-        else target["last_success_ms"] = nullptr;
-        target["interval_seconds"] = interval;
-        if (input) {
-            target["valid"] = e.valid;
-            if (e.valid) target["values"].set(e.values.as<JsonVariantConst>());
-            else target["values"] = nullptr;
-        } else {
-            target["command_status"] = e.commandStatus;
-            target["command_sequence"] = e.sequence;
+void ResourceManager::acquisitionCycle() {
+    if(!_ready)return;
+    for(size_t i=0;i<_count;++i){Entry &e=_entries->values[i];
+        if(e.direction!=Direction::Out||!e.mutex||xSemaphoreTake(e.mutex,0)!=pdTRUE)continue;
+        const uint32_t poll=e.declaration["poll_interval_seconds"]|0U;
+        if(!e.retired&&!e.busy&&poll&&(!e.polled||uint32_t(millis()-e.lastPoll)>=poll*1000UL)){
+            e.busy=true;e.automatic=true;e.pendingArguments="{}";e.commandStatus=e.state="QUEUED";
+            // Deadline is measured from this cycle; missed opportunities do not queue.
+            e.lastPoll=millis();e.polled=true;
         }
-        if (e.mutex) xSemaphoreGive(e.mutex);
-        return true;
+        xSemaphoreGive(e.mutex);
     }
+}
+bool ResourceManager::copyValues(const char *id,JsonDocument &target,uint32_t *timestamp,JsonObject status,JsonObject sample)const {
+    if(!status.isNull()){status["received"]=false;status["valid"]=false;status["busy"]=false;status["state"]="UNAVAILABLE";}
+    if(!_ready||!id)return false;
+    for(size_t i=0;i<_count;++i){const Entry &e=_entries->values[i];if(strcmp(e.id,id)||!e.mutex)continue;
+        if(xSemaphoreTake(e.mutex,0)!=pdTRUE)return false;
+        const bool usable=fresh(e);
+        bool ok=usable&&target.set(e.values.as<JsonVariantConst>());
+        if(ok&&!sample.isNull()) {
+            sample["sequence"]=e.sampleSequence;sample["captured_at_ms"]=e.receivedAtMs;
+            sample["freshness_limit_ms"]=(e.declaration["stale_after_seconds"]|0U)*1000UL;
+        }
+        if(!status.isNull()){
+            status["sequence"]=e.direction==Direction::In?e.acceptedIncoming:e.sampleSequence;
+            status["received"]=e.receivedSample;status["valid"]=ok;status["busy"]=e.busy;
+            status["state"]=e.valid&&!usable?"STALE":e.state;
+            if(usable&&!ok)status["state"]="UNAVAILABLE";
+        }
+        if(ok&&timestamp)*timestamp=e.sampleTime;
+        xSemaphoreGive(e.mutex);return ok;}
     return false;
 }
-
-void ResourceManager::appendDiagnostics(JsonArray target) const {
-    for (size_t i = 0; i < _count; ++i) {
-        const Entry &e = _entries[i];
-        JsonObject o = target.add<JsonObject>();
-        o["id"] = e.id;
-        if (!e.mutex || xSemaphoreTake(e.mutex, 0) != pdTRUE) { o["sample_available"] = false; continue; }
-        const auto attempts = e.attempts, successes = e.successes, failures = e.failures, timeouts = e.timeouts;
-        const auto last = e.lastDuration, maximum = e.maxDuration;
-        xSemaphoreGive(e.mutex);
-        o["sample_available"] = true;
-        o["attempts"] = attempts; o["successes"] = successes; o["failures"] = failures; o["timeouts"] = timeouts;
-        o["last_duration_ms"] = last; o["max_duration_ms"] = maximum;
-        if (e.task) o["stack_min_free_bytes"] = uxTaskGetStackHighWaterMark(e.task);
-        else o["stack_min_free_bytes"] = nullptr;
-    }
+bool ResourceManager::commandCompleted(const char *id,uint32_t sequence,bool &success)const {
+    for(size_t i=0;i<_count;++i){const Entry &e=_entries->values[i];if(!id||strcmp(e.id,id)||e.direction!=Direction::Out||!e.mutex)continue;
+        if(xSemaphoreTake(e.mutex,pdMS_TO_TICKS(20))!=pdTRUE)return false;
+        bool done=e.completedSequence==sequence||e.sequence!=sequence;success=e.completedSequence==sequence&&e.completedSuccess;xSemaphoreGive(e.mutex);return done;}
+    return false;
 }
-void ResourceManager::printDiagnostics() const {
-    for (size_t i = 0; i < _count; ++i) {
-        const Entry &e = _entries[i];
-        if (!e.mutex || xSemaphoreTake(e.mutex, 0) != pdTRUE) continue;
-        const auto attempts = e.attempts, failures = e.failures, timeouts = e.timeouts;
-        const auto maximum = e.maxDuration;
-        xSemaphoreGive(e.mutex);
-        Serial.printf("[DIAGNOSTICS RESOURCE] %s attempts=%llu failures=%llu timeouts=%llu max_ms=%u stack_min=%u\n",
-            e.id, (unsigned long long)attempts, (unsigned long long)failures, (unsigned long long)timeouts,
-            unsigned(maximum), e.task ? unsigned(uxTaskGetStackHighWaterMark(e.task)) : 0U);
-    }
+bool ResourceManager::appendStatus(const char *id,JsonObject target)const {
+    if(!_ready||!id)return false;
+    for(size_t i=0;i<_count;++i){const Entry &e=_entries->values[i];if(strcmp(e.id,id))continue;
+        if(e.mutex&&xSemaphoreTake(e.mutex,pdMS_TO_TICKS(20))!=pdTRUE)return false;
+        target["state"]=e.valid&&!fresh(e)?"STALE":e.state;target["execution_enabled"]=!e.retired&&e.mutex&&(e.direction==Direction::In||e.task);
+        target["busy"]=e.busy;target["valid"]=fresh(e);target["sample_sequence"]=e.sampleSequence;target["sample_timestamp"]=e.sampleTime;
+        target["has_business_data"]=e.declaration["returns"].size()>0;
+        target["flood_control_seconds"]=std::max<uint32_t>(e.direction==Direction::In?inEndpointFloodSeconds():outEndpointFloodSeconds(),e.declaration["flood_control_seconds"]|0U);
+        target["poll_interval_seconds"]=e.declaration["poll_interval_seconds"]|0U;
+        if(e.attempted){target["last_attempt_ms"]=e.lastAttempt;target["last_http_code"]=e.httpCode;}else {target["last_attempt_ms"]=nullptr;target["last_http_code"]=nullptr;}
+        if(e.succeeded)target["last_success_ms"]=e.lastSuccess;else target["last_success_ms"]=nullptr;
+        if(e.sampleSequence)target["values"].set(e.values.as<JsonVariantConst>());else target["values"]=nullptr;
+        if(e.direction==Direction::Out){target["command_status"]=e.commandStatus;target["command_sequence"]=e.sequence;}
+        if(e.mutex)xSemaphoreGive(e.mutex);
+        return true;}
+    return false;
+}
+void ResourceManager::appendDiagnostics(JsonArray target)const {
+    for(size_t i=0;i<_count;++i){const Entry &e=_entries->values[i];JsonObject o=target.add<JsonObject>();o["id"]=e.id;
+        if(!e.mutex||xSemaphoreTake(e.mutex,0)!=pdTRUE){o["sample_available"]=false;continue;}
+        o["sample_available"]=true;o["attempts"]=e.attempts;o["successes"]=e.successes;o["failures"]=e.failures;o["timeouts"]=e.timeouts;
+        o["last_duration_ms"]=e.lastDuration;o["max_duration_ms"]=e.maxDuration;
+        xSemaphoreGive(e.mutex);if(e.task)o["stack_min_free_bytes"]=uxTaskGetStackHighWaterMark(e.task);else o["stack_min_free_bytes"]=nullptr;}
+}
+void ResourceManager::printDiagnostics()const {
+#if PRAKIVA_LOG_LEVEL >= 4
+    for(size_t i=0;i<_count;++i){const Entry &e=_entries->values[i];if(!e.mutex||xSemaphoreTake(e.mutex,0)!=pdTRUE)continue;
+        const auto attempts=e.attempts,failures=e.failures;xSemaphoreGive(e.mutex);
+        PRAKIVA_LOGD("ENDPOINT", "%s attempts=%llu failures=%llu",e.id,(unsigned long long)attempts,(unsigned long long)failures);}
+#endif
 }
 }

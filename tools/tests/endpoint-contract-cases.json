@@ -1,0 +1,46 @@
+{
+  "migrations": [
+    {
+      "name": "PRAKIVA slave senders move from protocol API to the matching incoming path and header",
+      "input": {"user_resources": {"fan_command": {"direction": "out", "protocol": "http-post", "endpoint_uri": "http://controller:8080/api/v1", "command_field": "value", "request": {"include_controller_time": true, "additional_json": {"operation": "set_slave_actuator", "capability_id": "fan", "channel_id": "output", "secret_key": "preserved-secret", "request_id": "sender", "protocol_version": "0.1"}}}}},
+      "expected": {"user_resources": {"fan_command": {"contract_version": 2, "direction": "out", "protocol": "http-post", "endpoint_uri": "http://controller:8080/incoming_33314c79", "command_field": "value", "arguments": {"value": "float"}, "poll_interval_seconds": 0, "request": {"include_controller_time": false, "additional_json": {}, "headers": {"X-Endpoint-Key": "preserved-secret"}}}}}
+    },
+    {
+      "name": "Existing polling and command endpoints both become outgoing",
+      "input": {"user_resources": {"feed": {"direction": "in", "protocol": "http-get", "endpoint_uri": "http://feed", "returns": {"value": "float"}}, "sink": {"direction": "out", "protocol": "http-post", "endpoint_uri": "http://sink", "command_field": "speed"}}},
+      "expected": {"user_resources": {"feed": {"contract_version": 2, "direction": "out", "protocol": "http-get", "endpoint_uri": "http://feed", "returns": {"value": "float"}, "poll_interval_seconds": 5}, "sink": {"contract_version": 2, "direction": "out", "protocol": "http-post", "endpoint_uri": "http://sink", "command_field": "speed", "arguments": {"speed": "float"}, "poll_interval_seconds": 0}}}
+    },
+    {
+      "name": "Slave credential moves to incoming route and policy follows cache",
+      "input": {"app_configuration": {"controls": {"fan": {"channelPolicies": {"output": "slave"}, "inlineConfigurations": {"output": {"secretKey": "preserved-secret"}}}}}},
+      "expected": {"user_resources": {"incoming_33314c79": {"contract_version": 2, "direction": "in", "protocol": "http-post", "path": "/incoming_33314c79", "secret_key": "preserved-secret", "returns": {"value": "float"}}}, "app_configuration": {"controls": {"fan": {"channelPolicies": {"output": "slave"}, "inlineConfigurations": {"output": {"resource_id": "incoming_33314c79", "return_field": "value", "safe_value": 0}}}}}}
+    },
+    {
+      "name": "New incoming endpoints are never flipped on a subsequent migration",
+      "input": {"user_resources": {"receive": {"contract_version": 2, "direction": "in", "protocol": "http-post", "path": "/receive", "secret_key": "key", "returns": {"enabled": "bool"}}}},
+      "expected": {"user_resources": {"receive": {"contract_version": 2, "direction": "in", "protocol": "http-post", "path": "/receive", "secret_key": "key", "returns": {"enabled": "bool"}}}}
+    }
+  ],
+  "declarations": [
+    {"name": "Outgoing authenticated request", "valid": true, "value": {"contract_version": 2, "direction": "out", "protocol": "http-post", "endpoint_uri": "http://controller/receive", "request": {"headers": {"X-Endpoint-Key": "receiver-key"}}}},
+    {"name": "Header line injection rejected", "valid": false, "value": {"contract_version": 2, "direction": "out", "protocol": "http-post", "endpoint_uri": "http://controller/receive", "request": {"headers": {"X-Endpoint-Key": "key\r\nHost: other"}}}},
+    {"name": "Transport headers cannot be overridden", "valid": false, "value": {"contract_version": 2, "direction": "out", "protocol": "http-post", "endpoint_uri": "http://controller/receive", "request": {"headers": {"Content-Length": "0"}}}},
+    {"name": "Header names are case insensitive", "valid": false, "value": {"contract_version": 2, "direction": "out", "protocol": "http-post", "endpoint_uri": "http://controller/receive", "request": {"headers": {"X-Endpoint-Key": "one", "x-endpoint-key": "two"}}}},
+    {"name": "Outgoing source", "valid": true, "value": {"contract_version": 2, "direction": "out", "protocol": "http-get", "endpoint_uri": "http://feed", "returns": {"value": "float"}, "poll_interval_seconds": 2}},
+    {"name": "Outgoing action with no business data", "valid": true, "value": {"contract_version": 2, "direction": "out", "protocol": "http-post", "endpoint_uri": "http://action"}},
+    {"name": "Outgoing action also returns business data", "valid": true, "value": {"contract_version": 2, "direction": "out", "protocol": "http-post", "endpoint_uri": "http://action", "arguments": {"speed": "int"}, "command_field": "speed", "returns": {"actual_speed": "float"}}},
+    {"name": "Incoming source", "valid": true, "value": {"contract_version": 2, "direction": "in", "protocol": "http-post", "path": "/feed", "secret_key": "test-key", "returns": {"value": "float", "enabled": "bool"}, "response": {"message": "received"}}},
+    {"name": "Incoming interaction only", "valid": true, "value": {"contract_version": 2, "direction": "in", "protocol": "http-get", "path": "/interaction", "secret_key": "test-key"}},
+    {"name": "Missing incoming credential", "valid": false, "value": {"contract_version": 2, "direction": "in", "protocol": "http-post", "path": "/feed"}},
+    {"name": "Reserved incoming path", "valid": false, "value": {"contract_version": 2, "direction": "in", "protocol": "http-post", "path": "/health", "secret_key": "test-key"}},
+    {"name": "Incoming path cannot escape root", "valid": false, "value": {"contract_version": 2, "direction": "in", "protocol": "http-post", "path": "/../api", "secret_key": "test-key"}},
+    {"name": "Incoming cannot poll", "valid": false, "value": {"contract_version": 2, "direction": "in", "protocol": "http-post", "path": "/feed", "secret_key": "test-key", "poll_interval_seconds": 5}},
+    {"name": "Outgoing cannot borrow an incoming key", "valid": false, "value": {"contract_version": 2, "direction": "out", "protocol": "http-get", "endpoint_uri": "http://feed", "secret_key": "test-key"}},
+    {"name": "Polling cannot invent invocation arguments", "valid": false, "value": {"contract_version": 2, "direction": "out", "protocol": "http-post", "endpoint_uri": "http://action", "arguments": {"speed": "int"}, "poll_interval_seconds": 1}},
+    {"name": "Polling arguments can be supplied by static settings", "valid": true, "value": {"contract_version": 2, "direction": "out", "protocol": "http-post", "endpoint_uri": "http://action", "arguments": {"speed": "int"}, "returns": {"actual_speed":"float"}, "request": {"additional_json": {"speed": 10}}, "poll_interval_seconds": 1}},
+    {"name": "Interaction-only endpoints are not acquisition sources", "valid": false, "value": {"contract_version": 2, "direction": "out", "protocol": "http-post", "endpoint_uri": "http://action", "poll_interval_seconds": 1}},
+    {"name": "Unknown declaration field", "valid": false, "value": {"contract_version": 2, "direction": "out", "protocol": "http-get", "endpoint_uri": "http://feed", "unknown": true}},
+    {"name": "Cache type must be scalar", "valid": false, "value": {"contract_version": 2, "direction": "out", "protocol": "http-get", "endpoint_uri": "http://feed", "returns": {"value": "object"}}},
+    {"name": "Command field must name an argument", "valid": false, "value": {"contract_version": 2, "direction": "out", "protocol": "http-post", "endpoint_uri": "http://action", "command_field": "speed"}}
+  ]
+}

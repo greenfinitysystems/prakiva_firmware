@@ -35,11 +35,18 @@ These are configuration sections, not additional HTTP operations:
 
 IDs use [A-Za-z_][A-Za-z0-9_]{0,63} (excluding __proto__, constructor and prototype), stay permanent, and cannot replace built-in components/capabilities or conflict with another proposed component. The app uses the same ID for a new component and its capability; migration preserves the older distinct IDs. Names are nonempty and at most 80 UTF-8 bytes; units at most 24 bytes. Sensor min/max are finite ordered display/calibration bounds, not clamps. User sensors expose the single channel "value" and are ordinary ResourceSensorDriver instances.
 
-Actuators expose "output" and use RemoteHttpActuatorDriver. Binary declarations require min=0, max=1, safe_value=0 or 1. Numeric actuator bounds must be ordered and within +/-1e9, with a finite safe_value inside them. Unknown declaration fields are rejected. Binary/numeric policies map their normalized outcomes to the declared numeric range; signed numeric targets are supported and quantized to three decimal places. Native hardware policies remain driven by their existing capability declarations.
+Actuators expose "output" and use RemoteHttpActuatorDriver. Binary declarations require min=0, max=1, safe_value=0 or 1. Numeric actuator bounds must be ordered and within +/-1e9, with a finite safe_value inside them. Unknown declaration fields are rejected. Binary/analog channel policies use normalized float commands; the dispatcher clips and maps once to the declared destination range. Signed destination ranges remain supported. See actuator-channels.md. Native hardware policies remain driven by their existing capability declarations.
 
 Sensor source bindings retain exactly {resource_id,return_field}; actuator bindings exactly {resource_id}. An actuator needs an exclusive OUT endpoint with a command_field. Functions are read-only and cannot be actuator command destinations. Unbound components may exist but have no acquired value/command destination. Choose a sensor widget or actuator policy in Controls to make the corresponding dashboard tile visible.
 
 ## Apply, reboot, and retirement
+
+Endpoint contract v2 is defined in [endpoints.md](endpoints.md). Both directions can supply
+cached business fields. Analog/binary built-in and user actuator channels advertise the resource_value
+policy, selecting a float endpoint/function field with a normalized safe command. Legacy slave policies
+migrate to explicit float-returning functions; see actuator-channels.md.
+Changed/deleted incoming routes retire immediately after durable Apply and invalidate their cache;
+new routes still wait for explicit reboot. HTTP handlers only publish data, never dispatch drivers.
 
 All reference validation uses the complete proposed declarations, not the active registry or resident workers. Reject missing function/sensor/actuator/endpoint dependencies, invalid selected return fields, endpoint request sensor mappings, and policies referring to removed controls. The app blocks Delete with its users listed; firmware repeats declaration validation before persistence. Removing references and their target in one candidate is valid.
 

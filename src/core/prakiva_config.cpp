@@ -1,3 +1,4 @@
+#include "core/prakiva_log.h"
 #include "core/prakiva_config.h"
 
 #include <Preferences.h>
@@ -184,7 +185,7 @@ namespace prakiva
         Preferences preferences;
         if (!preferences.begin(NVS_NAMESPACE, false))
         {
-            Serial.println("[CONFIG] ERROR: Cannot open NVS");
+            PRAKIVA_LOGE("CONFIG", "Cannot open NVS");
             return false;
         }
 
@@ -194,7 +195,7 @@ namespace prakiva
             if (written == 0)
             {
                 preferences.end();
-                Serial.println("[CONFIG] ERROR: Cannot persist initial setup state");
+                PRAKIVA_LOGE("CONFIG", "Cannot persist initial setup state");
                 return false;
             }
         }
@@ -203,7 +204,7 @@ namespace prakiva
         preferences.end();
         if (!isValidSetupState(storedValue))
         {
-            Serial.println("[CONFIG] ERROR: Stored setup state is invalid");
+            PRAKIVA_LOGE("CONFIG", "Stored setup state is invalid");
             return false;
         }
 
@@ -486,7 +487,7 @@ namespace prakiva
 
         setupState = SetupState::Unclaimed;
         invalidateOwnerSession();
-        Serial.println("[CONFIG] Controller ownership reset; setup is unclaimed.");
+        PRAKIVA_LOGI("CONFIG", "Controller ownership reset; setup is unclaimed.");
         return ResetResult::Success;
     }
 }

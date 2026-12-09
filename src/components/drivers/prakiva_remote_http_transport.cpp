@@ -1,8 +1,9 @@
+#include "core/prakiva_log.h"
 #include "core/prakiva_psram_allocator.h"
 #include "components/core/prakiva_remote_http_transport.h"
 #include "core/prakiva_data_acquisition.h"
-#include <memory>
-#include <new>
+#include "product/prakiva_endpoint_contract.h"
+#include "core/prakiva_psram_object.h"
 #include "core/prakiva_time.h"
 #include <HTTPClient.h>
 #include <cmath>
@@ -10,6 +11,16 @@
 #include <cstdlib>
 
 namespace prakiva {
+    class BoundedEndpointResponse final:public Stream {
+    public:
+        String body;
+        int available()override{return 0;} int read()override{return -1;} int peek()override{return -1;} void flush()override{}
+        size_t write(uint8_t value)override{return write(&value,1);}
+        size_t write(const uint8_t *data,size_t count)override {
+            if(body.length()+count>ENDPOINT_BODY_LIMIT)return 0;
+            return body.concat(reinterpret_cast<const char *>(data),count)?count:0;
+        }
+    };
     static String encodedQuery(const String &value)
     {
         const char *hex = "0123456789ABCDEF";
@@ -53,7 +64,8 @@ namespace prakiva {
 RemoteHttpResult executeRemoteHttpRequest(
     const String &protocol, const String &url, const String &requestConfig,
     bool timeValid, uint32_t unixTime,
-    const char *commandField, const double *commandValue)
+    const char *commandField, const double *commandValue,
+    const String &argumentsJson, const String &argumentSchemaJson)
 {
     RemoteHttpResult result;
     if ((protocol != "http-get" && protocol != "http-post") || url.isEmpty())
@@ -65,12 +77,15 @@ RemoteHttpResult executeRemoteHttpRequest(
                     JsonObjectConst requestSettings = config.as<JsonObjectConst>();
                     JsonDocument request{prakiva::psramJsonAllocator()};
                     JsonObject payload = request.to<JsonObject>();
+                    JsonDocument arguments{psramJsonAllocator()},schema{psramJsonAllocator()};
+                    if(deserializeJson(arguments,argumentsJson)||!arguments.is<JsonObject>()||deserializeJson(schema,argumentSchemaJson)||!schema.is<JsonObject>())return result;
                     JsonObjectConst extra = requestSettings["additional_json"].as<JsonObjectConst>();
                     for (JsonPairConst field : extra)
                         payload[field.key().c_str()].set(field.value());
+                    for(JsonPairConst field:arguments.as<JsonObjectConst>())payload[field.key()].set(field.value());
                     JsonArrayConst mappings = requestSettings["sensor_mappings"].as<JsonArrayConst>();
                     // Allocate only for enabled mappings; never put a full snapshot on the worker stack.
-                    std::unique_ptr<SensorSnapshot> snapshot;
+                    PsramObject<SensorSnapshot> snapshot;
                     for (JsonVariantConst item : mappings)
                     {
                         if (item["include"].is<bool>() && !item["include"].as<bool>())
@@ -79,11 +94,11 @@ RemoteHttpResult executeRemoteHttpRequest(
                         const char *field = item["field"] | "";
                         if (!snapshot)
                         {
-                            snapshot.reset(new (std::nothrow) SensorSnapshot);
+                            snapshot = makePsramObject<SensorSnapshot>();
                             if (!snapshot || !copySensorSnapshot(*snapshot))
                             {
                                 result.dependencyUnavailable = true;
-                                Serial.println("[REMOTE_HTTP] Measurement snapshot unavailable; request suppressed");
+                                PRAKIVA_LOGW("HTTP", "Measurement snapshot unavailable; request suppressed");
                                 return result;
                             }
                         }
@@ -104,7 +119,7 @@ RemoteHttpResult executeRemoteHttpRequest(
                             }
                         }
                         result.dependencyUnavailable = true;
-                        Serial.printf("[REMOTE_HTTP] Dependency unavailable: %s -> %s; request suppressed\n", id, field);
+                        PRAKIVA_LOGW("HTTP", "Dependency unavailable: %s -> %s; request suppressed", id, field);
                         return result;
                     }
                     snapshot.reset(); // Release before network I/O.
@@ -114,6 +129,8 @@ RemoteHttpResult executeRemoteHttpRequest(
                         payload["controller_time"] = isoControllerTime(unixTime);
                     if (commandField && *commandField && commandValue && std::isfinite(*commandValue))
                         payload[commandField] = *commandValue;
+                    JsonDocument checked{psramJsonAllocator()};
+                    if(!endpointValues(schema.as<JsonObjectConst>(),payload,checked)||request.overflowed()||measureJson(request)>ENDPOINT_BODY_LIMIT){result.dependencyUnavailable=true;return result;}
                     int code = -1;
                     String target = url;
                     if (protocol == "http-get")
@@ -130,6 +147,7 @@ RemoteHttpResult executeRemoteHttpRequest(
                     }
                     if (target.length() <= 1800 && http.begin(target))
                     {
+                        for(JsonPairConst header:requestSettings["headers"].as<JsonObjectConst>())http.addHeader(header.key().c_str(),header.value().as<String>());
                         if (protocol == "http-get")
                             code = http.GET();
                         else if (protocol == "http-post")
@@ -142,14 +160,17 @@ RemoteHttpResult executeRemoteHttpRequest(
 
                         result.requestStarted = true;
                         result.httpCode = code;
-                        if (code == HTTP_CODE_OK)
-                            result.responseBody = http.getString();
+                        if (code >= 200 && code < 300) {
+                            BoundedEndpointResponse response;
+                            if(http.getSize()>int(ENDPOINT_BODY_LIMIT)||http.writeToStream(&response)<0)result.httpCode=-12;
+                            else result.responseBody=std::move(response.body);
+                        }
                         else
-                            Serial.printf("[REMOTE_HTTP] Request failed: protocol=%s code=%d\n", protocol.c_str(), code);
+                            PRAKIVA_LOGD("HTTP", "Request failed: protocol=%s code=%d", protocol.c_str(), code);
                         http.end();
                     }
                     else
-                        Serial.println("[REMOTE_HTTP] Request not started (URL length or HTTP begin failure)");
+                        PRAKIVA_LOGW("HTTP", "Request not started (URL length or HTTP begin failure)");
     return result;
 }
 } // namespace prakiva

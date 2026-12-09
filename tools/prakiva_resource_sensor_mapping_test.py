@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""T04: Add physical sensor mappings to existing bench IN resource; preserves other configuration fields. Requires requests."""
+"""T04: Add physical sensor mappings to existing bench outgoing information-source resource; preserves other configuration fields. Requires requests."""
 import argparse
 import copy
 import getpass
@@ -35,14 +35,16 @@ def main():
         return obj['data']
 
     token = api('authenticate_owner', user_id=a.user, password=getpass.getpass('Owner password: '))['session_token']
-    original = api('get_configuration').get('configuration')
+    original_record = api('get_configuration')
+    expected_revision = original_record.get('configuration_revision', 0)
+    original = original_record.get('configuration')
     if not isinstance(original, dict):
         raise RuntimeError('Save a normal app configuration first; this test will not create a replacement configuration.')
     config = copy.deepcopy(original)
     resources = config.setdefault('user_resources', {})
     resource = resources['bench_resource_in']
-    if resource.get('direction') != 'in':
-        raise RuntimeError('Expected bench IN resource')
+    if resource.get('direction') != 'out' or not resource.get('returns'):
+        raise RuntimeError('Expected bench outgoing information-source resource')
     request = resource.setdefault('request', {})
     request['sensor_mappings'] = [
         {'component_id': 'ambient_temperature_sensor_driver', 'field': 'temperature', 'include': True},
@@ -50,16 +52,15 @@ def main():
         {'component_id': 'water_temperature_sensor_driver', 'field': 'water_temperature', 'include': True},
     ]
     print(json.dumps(resource, indent=2))
-    if input('Save bench configuration and reboot? [y/N] ').lower() != 'y':
+    if input('Save bench configuration? [y/N] ').lower() != 'y':
         return
     with a.backup.open('x', encoding='utf-8') as f:
         json.dump(original, f, indent=2)
-    api('set_configuration', configuration=config)
+    api('set_configuration', expected_revision=expected_revision, configuration=config)
     if api('get_configuration')['configuration'] != config:
         raise RuntimeError('Persisted configuration differs from submitted configuration')
     print('PASS: configuration persisted; inspect serial registry counts after reboot.')
-    api('reboot_controller')
-    print('Reboot requested. IN acquisition begins after reboot.')
+    print('Reboot separately from Maintenance to activate the changed OUT acquisition declarations.')
 
 
 if __name__ == '__main__':
