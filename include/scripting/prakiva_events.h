@@ -18,6 +18,25 @@ class EventRuntime {
     }
     static bool text(JsonVariantConst value) {return value.is<const char*>()&&value.as<JsonString>().size()==strlen(value.as<const char*>());}
     static bool idValue(JsonVariantConst value) {return text(value)&&identifier(value.as<const char*>());}
+    static bool range(JsonVariantConst value, unsigned low, unsigned high) {
+        return !value.is<bool>() && value.is<unsigned>() && value.as<unsigned>()>=low && value.as<unsigned>()<=high;
+    }
+    static unsigned monthDays(unsigned year,unsigned month) {
+        static const unsigned days[]={31,28,31,30,31,30,31,31,30,31,30,31};
+        return month==2 ? 28+(year%4==0&&(year%100!=0||year%400==0)) : days[month-1];
+    }
+    static bool matches(JsonObjectConst row,JsonObjectConst clock) {
+        if(row["minute"]!=clock["minute"] || (!row["hour"].isUnbound()&&row["hour"]!=clock["hour"]))return false;
+        if(!row["day_of_week"].isUnbound()&&row["day_of_week"]!=clock["weekday"])return false;
+        if(!row["day_of_month"].isUnbound()) {
+            const unsigned year=clock["year"]|0U,month=clock["month"]|0U,day=clock["day"]|0U;
+            if(!year||month<1||month>12||day<1||day>monthDays(year,month))return false;
+            unsigned target=row["day_of_month"].as<unsigned>();
+            if(row["clamp_to_month_end"]==true&&target>monthDays(year,month))target=monthDays(year,month);
+            if(day!=target)return false;
+        }
+        return true;
+    }
 public:
     bool retainUnchanged(const EventRuntime &previous,JsonObjectConst lastImage=JsonObjectConst()) {
         for(JsonPairConst event:declarations.as<JsonObjectConst>()) {
@@ -35,11 +54,11 @@ public:
         for(JsonPairConst pair:raw.as<JsonObjectConst>()) {
             const char *id=pair.key().c_str();JsonObjectConst d=pair.value();const char *kind=d["kind"]|"";
             if(!identifier(id)||pair.key().size()!=strlen(id)||d.isNull()||!text(d["kind"])){error="Invalid event ID or declaration";return false;}
-            const bool threshold=!strcmp(kind,"threshold"), incoming=!strcmp(kind,"in_received"), cycle=!strcmp(kind,"cycles"), schedule=!strcmp(kind,"schedule");
-            if(!threshold&&!incoming&&!cycle&&!schedule){error="Unknown event kind";return false;}
+            const bool threshold=!strcmp(kind,"threshold"), incoming=!strcmp(kind,"in_received"), cycle=!strcmp(kind,"cycles"), schedule=!strcmp(kind,"schedule"), function=!strcmp(kind,"function");
+            if(!threshold&&!incoming&&!cycle&&!schedule&&!function){error="Unknown event kind";return false;}
             for(JsonPairConst field:d) {
                 const char *key=field.key().c_str();
-                bool allowed=!strcmp(key,"kind")||!strcmp(key,"name")||(threshold&&(!strcmp(key,"source")||!strcmp(key,"condition")||!strcmp(key,"threshold")||!strcmp(key,"rearm")||!strcmp(key,"fire_initial")))||(incoming&&!strcmp(key,"endpoint_id"))||(cycle&&!strcmp(key,"every"))||(schedule&&(!strcmp(key,"minute_of_day")||!strcmp(key,"weekdays")));
+                bool allowed=!strcmp(key,"kind")||!strcmp(key,"name")||(threshold&&(!strcmp(key,"source")||!strcmp(key,"condition")||!strcmp(key,"threshold")||!strcmp(key,"rearm")||!strcmp(key,"fire_initial")))||(function&&!strcmp(key,"source"))||(incoming&&!strcmp(key,"endpoint_id"))||(cycle&&!strcmp(key,"every"))||(schedule&&(!strcmp(key,"conditions")||!strcmp(key,"minute_of_day")||!strcmp(key,"weekdays")));
                 if(!allowed){error="Unknown event setting";return false;}
             }
             if(!d["name"].isUnbound()&&(!d["name"].is<const char*>()||d["name"].as<JsonString>().size()>80)){error="Invalid event name";return false;}
@@ -59,10 +78,27 @@ public:
                 if(!idValue(d["endpoint_id"])||config["user_resources"][endpoint]["direction"]!="in"){error="IN event requires one declared IN endpoint";return false;}
                 for(JsonPairConst other:raw.as<JsonObjectConst>())if(strcmp(other.key().c_str(),id)&&other.value()["kind"]=="in_received"&&other.value()["endpoint_id"]==endpoint){error="An IN endpoint can have only one received event";return false;}
             }
+            if(function) {
+                JsonObjectConst source=d["source"];
+                if(source.size()!=3||source["kind"]!="function"||!idValue(source["id"])||!idValue(source["field"])||config["functions"][source["id"].as<const char*>()]["returns"][source["field"].as<const char*>()]!="bool") {
+                    error="Function event requires a declared Boolean return field";return false;
+                }
+            }
             if(cycle&&(!d["every"].is<uint32_t>()||!d["every"].as<uint32_t>())){error="Cycle interval must be a positive integer";return false;}
             if(schedule) {
+                if(!d["conditions"].isUnbound()) {
+                    if(!d["minute_of_day"].isUnbound()||!d["weekdays"].isUnbound()||!d["conditions"].is<JsonArrayConst>()||!d["conditions"].size()||d["conditions"].size()>16){error="Schedule requires 1-16 conditions";return false;}
+                    for(JsonVariantConst value:d["conditions"].as<JsonArrayConst>()) {
+                        JsonObjectConst row=value;
+                        if(row.isNull()||!range(row["minute"],0,59)){error="Schedule minute must be 0-59";return false;}
+                        for(JsonPairConst field:row)if(strcmp(field.key().c_str(),"minute")&&strcmp(field.key().c_str(),"hour")&&strcmp(field.key().c_str(),"day_of_week")&&strcmp(field.key().c_str(),"day_of_month")&&strcmp(field.key().c_str(),"clamp_to_month_end")){error="Unknown schedule condition field";return false;}
+                        if((!row["hour"].isUnbound()&&!range(row["hour"],0,23))||(!row["day_of_week"].isUnbound()&&!range(row["day_of_week"],1,7))||(!row["day_of_month"].isUnbound()&&!range(row["day_of_month"],1,31))||(!row["day_of_month"].isUnbound()&&!row["day_of_week"].isUnbound())||(!row["clamp_to_month_end"].isUnbound()&&(!row["clamp_to_month_end"].is<bool>()||row["day_of_month"].isUnbound()))){error="Invalid schedule date, hour or month-end option";return false;}
+                    }
+                } else {
+                // Read existing weekly declarations without rewriting persisted configuration.
                 if(!d["minute_of_day"].is<unsigned>()||d["minute_of_day"].as<unsigned>()>=1440||!d["weekdays"].is<JsonArrayConst>()||!d["weekdays"].size()||d["weekdays"].size()>7){error="Schedule needs a time and weekdays (Monday=1)";return false;}
                 unsigned mask=0;for(JsonVariantConst day:d["weekdays"].as<JsonArrayConst>()){unsigned n=day|0U;if(!day.is<unsigned>()||n<1||n>7||(mask&(1U<<n))){error="Invalid/duplicate schedule weekday";return false;}mask|=1U<<n;}
+                }
             }
         }
         for(JsonPairConst control:config["app_configuration"]["controls"].as<JsonObjectConst>())for(JsonPairConst p:control.value()["channelPolicies"].as<JsonObjectConst>())if(p.value()=="event_control") {
@@ -97,12 +133,19 @@ public:
             } else if(d["kind"]=="in_received") {
                 JsonObjectConst status=image["status"]["endpoints"][d["endpoint_id"].as<const char*>()];valid=status["sequence"].is<uint32_t>();
                 if(valid){uint32_t sequence=status["sequence"]|0U;flag=sequence!=(s["sequence"]|0U);s["sequence"]=sequence;if(flag)event["data"].set(image["resources"][d["endpoint_id"].as<const char*>()]);}
+            } else if(d["kind"]=="function") {
+                JsonObjectConst source=d["source"];
+                JsonVariantConst value=image["functions"][source["id"].as<const char*>()][source["field"].as<const char*>()];
+                valid=value.is<bool>();flag=valid&&value.as<bool>();
+                if(valid)event["data"]["value"]=value;
             } else if(d["kind"]=="cycles") {uint64_t cycle=(s["cycle"]|uint64_t(0))+1;s["cycle"]=cycle;flag=cycle%d["every"].as<uint32_t>()==0;event["data"]["cycle"]=cycle;}
             else {
                 JsonObjectConst clock=image["clock"];valid=clock["valid"]==true;
-                if(valid){uint64_t minute=(clock["unix"]|uint64_t(0))/60;unsigned tod=(clock["hour"]|0U)*60+(clock["minute"]|0U);bool day=false;for(JsonVariantConst n:d["weekdays"].as<JsonArrayConst>())if(n==clock["weekday"])day=true;
+                if(valid){uint64_t minute=(clock["unix"]|uint64_t(0))/60;bool due=false;
+                    if(d["conditions"].is<JsonArrayConst>()) {for(JsonObjectConst row:d["conditions"].as<JsonArrayConst>())if(matches(row,clock)){due=true;break;}}
+                    else {unsigned tod=(clock["hour"]|0U)*60+(clock["minute"]|0U);for(JsonVariantConst n:d["weekdays"].as<JsonArrayConst>())if(n==clock["weekday"]&&tod==d["minute_of_day"].as<unsigned>())due=true;}
                     // No catch-up or replay after a backwards clock adjustment.
-                    flag=s["known"]==true&&minute>(s["minute"]|uint64_t(0))&&minute-(s["minute"]|uint64_t(0))<=1&&day&&tod==d["minute_of_day"].as<unsigned>();
+                    flag=s["known"]==true&&minute>(s["minute"]|uint64_t(0))&&minute-(s["minute"]|uint64_t(0))<=1&&due;
                     s["known"]=true;if(minute>(s["minute"]|uint64_t(0)))s["minute"]=minute;event["data"]["unix"]=clock["unix"];
                 } else s["known"]=false;
             }

@@ -162,6 +162,13 @@ int main(){using namespace prakiva;
  // Applying unrelated settings must not reset the latched desired value.
  assert(prepareFunctionConfiguration(saved.as<JsonObjectConst>(),error));assert(scheduler.preparePolicies(saved.as<JsonObjectConst>(),error));commitPreparedFunctions();scheduler.commitPreparedPolicies();tick+=1000;data_acquisition.get();scheduler.step();assert(actuator->commands.back()==1);
  nativeValue=10;tick+=1000;data_acquisition.get();scheduler.step();assert(copyEventImage(eventImage)&&eventImage["low"]["flag"]==true&&actuator->commands.back()==0);
+ // Boolean event alone roots its complete function/sensor chain and repeats per CC.
+ saved["functions"]["ready"]["source"]="return {ok=functions.event_only.value>50}";saved["functions"]["ready"]["returns"]["ok"]="bool";saved["functions"]["ready"]["dependencies"].add("event_only");
+ saved["events"].clear();auto booleanEvent=saved["events"]["ready"].to<JsonObject>();booleanEvent["kind"]="function";booleanEvent["source"]["kind"]="function";booleanEvent["source"]["id"]="ready";booleanEvent["source"]["field"]="ok";ec["flip_event"]="ready";ec["flop_event"]="";
+ assert(prepareFunctionConfiguration(saved.as<JsonObjectConst>(),error));assert(scheduler.preparePolicies(saved.as<JsonObjectConst>(),error));commitPreparedFunctions();scheduler.commitPreparedPolicies();
+ for(int n=0;n<2;++n){nativeValue=60;tick+=1000;data_acquisition.get();scheduler.step();assert(copyEventImage(eventImage)&&eventImage["ready"]["flag"]==true&&actuator->commands.back()==1);}
+ nativeValue=10;tick+=1000;data_acquisition.get();scheduler.step();assert(copyEventImage(eventImage)&&eventImage["ready"]["flag"]==false&&eventImage["ready"]["valid"]==true);
+ saved["functions"]["ready"]["returns"]["ok"]="float";assert(!prepareFunctionConfiguration(saved.as<JsonObjectConst>(),error));saved["functions"]["ready"]["returns"]["ok"]="bool";
  // Simultaneous events resolve to flop. Trigger policies emit per occurrence, not per value change.
  saved["events"].clear();saved["events"]["beat"]["kind"]="cycles";saved["events"]["beat"]["every"]=1;saved["events"]["stop"].set(saved["events"]["beat"]);
  ec["flip_event"]="beat";ec["flop_event"]="stop";

@@ -218,7 +218,7 @@ bool prepare(Runtime &r,JsonObjectConst configuration,String &error) {
     }
     std::string eventError;
     if(!r.events.prepare(configuration,manifest.as<JsonObjectConst>(),eventError)){error=eventError.c_str();return false;}
-    for(JsonPairConst event:configuration["events"].as<JsonObjectConst>())if(event.value()["kind"]=="threshold"&&event.value()["source"]["kind"]=="function") {
+    for(JsonPairConst event:configuration["events"].as<JsonObjectConst>())if((event.value()["kind"]=="threshold"||event.value()["kind"]=="function")&&event.value()["source"]["kind"]=="function") {
         JsonObject source=r.config["command_sources"].as<JsonArray>().add<JsonObject>();
         source["resource_id"]=std::string("function:")+(event.value()["source"]["id"]|"");source["return_field"]=event.value()["source"]["field"];
     }

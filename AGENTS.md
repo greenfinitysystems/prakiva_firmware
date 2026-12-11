@@ -1,3 +1,16 @@
+## Event and Lua polish (2026-12-10)
+
+Event contract v2 adds `schedule.conditions` (1-16 OR rows; fields within a row AND),
+required minute and optional hour/day-of-week/day-of-month. Date selectors are mutually
+exclusive; `clamp_to_month_end` is allowed only with day-of-month and follows Gregorian
+leap years. Keep no-startup/no-catch-up/no-backwards-replay minute semantics. Read legacy
+weekly schedules and convert app drafts without changing meaning. Boolean `kind:function`
+events select declared bool fields, root their dependency chain and fire every valid-true
+CC (no automatic edge/rearm). Preserve graph/deletion/backup validation parity.
+Canonical Lua names are `util` for helpers and `ctrl` for procedure actions. Old names
+remain read-only aliases for stored scripts; never rewrite source blindly. Keep discovery,
+editor references and host tests aligned. Advanced network timing remains collapsed.
+
 ## Product customization boundary (2026-12-09)
 
 Firmware developers start at `product/START_HERE.md`. `product/product.json`, custom

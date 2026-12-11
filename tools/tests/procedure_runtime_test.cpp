@@ -51,7 +51,7 @@ int main(){using namespace prakiva;
  static const auto duplicate=nativeProcedure<NativeState,nativePulse>("native_test");assert(!registerNativeProcedure(duplicate));
  assert(!deserializeJson(product,R"JSON({"components":[{"id":"probe","component_type":"sensor"}],"capabilities":[{"id":"pump","kind":"actuator","channels":[{"id":"output","command":"state","binding":{"component_id":"pump_driver"}}]}]})JSON"));
  image["sensors"]["probe"]["value"]=1;
- JsonDocument config;assert(!deserializeJson(config,R"JSON({"procedures":{"pulse":{"source":"procedure.set('pump','output',1); procedure.wait(100); procedure.set('pump','output',0)","max_run_ms":5000,"channels":[{"capability_id":"pump","channel_id":"output","safe_value":0,"completion_value":0}],"dependencies":[],"sensor_dependencies":["probe"],"resource_dependencies":[],"actuator_dependencies":[]}}})JSON"));String error;uint32_t invocation=0;
+ JsonDocument config;assert(!deserializeJson(config,R"JSON({"procedures":{"pulse":{"source":"ctrl.set('pump','output',1); ctrl.wait(100); ctrl.set('pump','output',0)","max_run_ms":5000,"channels":[{"capability_id":"pump","channel_id":"output","safe_value":0,"completion_value":0}],"dependencies":[],"sensor_dependencies":["probe"],"resource_dependencies":[],"actuator_dependencies":[]}}})JSON"));String error;uint32_t invocation=0;
  hostAllocationFail=true;assert(!prepareProcedures(config.as<JsonObjectConst>(),error));hostAllocationFail=false;
  auto install=[&]{assert(prepareProcedures(config.as<JsonObjectConst>(),error));commitPreparedProcedures();};install();
  assert(!startProcedure("pulse",invocation)&&invocation==1);assert(proceduresBusy());assert(!prepareProcedures(config.as<JsonObjectConst>(),error));
@@ -66,23 +66,23 @@ int main(){using namespace prakiva;
  assert(!procedureCommandAllowed("alias","output",0));assert(cancelProcedure("pulse"));updateProcedures();assert(!proceduresBusy());
  assert(!startProcedure("other",invocation));assert(cancelProcedure("other"));updateProcedures();config["procedures"].remove("other");
  // A cached Lua object resolves against the next frozen image after a wait.
- config["procedures"]["pulse"]["source"]="local sample=sensors.probe; procedure.wait(100); procedure.set('pump','output',sample.value)";
+ config["procedures"]["pulse"]["source"]="local sample=sensors.probe; ctrl.wait(100); ctrl.set('pump','output',sample.value)";
  config["procedures"]["pulse"]["channels"][0].remove("completion_value");install();assert(!startProcedure("pulse",invocation));updateProcedures();image["sensors"]["probe"]["value"]=0.25;tick+=100000;updateProcedures();updateProcedures();assert(driver.value==25&&!proceduresBusy());
  // Timeout is checked while sleeping, not only when the wait expires.
- config["procedures"]["pulse"]["source"]="procedure.set('pump','output',1);procedure.wait(10000)";config["procedures"]["pulse"]["max_run_ms"]=1000;install();assert(!startProcedure("pulse",invocation));updateProcedures();tick+=1000000;updateProcedures();assert(driver.value==0&&!proceduresBusy());
+ config["procedures"]["pulse"]["source"]="ctrl.set('pump','output',1);ctrl.wait(10000)";config["procedures"]["pulse"]["max_run_ms"]=1000;install();assert(!startProcedure("pulse",invocation));updateProcedures();tick+=1000000;updateProcedures();assert(driver.value==0&&!proceduresBusy());
  // Errors/infinite loops cannot monopolize the scheduler and clean up safely.
- for(const char *source:{"procedure.set('pump','output',1);while true do end","procedure.set('pump','output','1')","procedure.wait('100')","procedure.set('pump','output',1);return 123","procedure.set('pump','output',1);procedure.set('other','output',1)","procedure.set('pump','output',1);return sensors.missing.value"}){
+ for(const char *source:{"ctrl.set('pump','output',1);while true do end","ctrl.set('pump','output','1')","ctrl.wait('100')","ctrl.set('pump','output',1);return 123","ctrl.set('pump','output',1);ctrl.set('other','output',1)","ctrl.set('pump','output',1);return sensors.missing.value"}){
    config["procedures"]["pulse"]["source"]=source;install();assert(!startProcedure("pulse",invocation));updateProcedures();updateProcedures();assert(!proceduresBusy()&&driver.value==0);
  }
  // Cancellation retains ownership when safe dispatch is rejected, then releases after acceptance.
- config["procedures"]["pulse"]["source"]="procedure.set('pump','output',1);procedure.wait(10000)";install();assert(!startProcedure("pulse",invocation));updateProcedures();driver.reject=true;assert(cancelProcedure("pulse"));updateProcedures();assert(proceduresBusy()&&!procedureCommandAllowed("pump","output",0));driver.reject=false;tick+=100000;updateProcedures();assert(!proceduresBusy()&&driver.value==0);
+ config["procedures"]["pulse"]["source"]="ctrl.set('pump','output',1);ctrl.wait(10000)";install();assert(!startProcedure("pulse",invocation));updateProcedures();driver.reject=true;assert(cancelProcedure("pulse"));updateProcedures();assert(proceduresBusy()&&!procedureCommandAllowed("pump","output",0));driver.reject=false;tick+=100000;updateProcedures();assert(!proceduresBusy()&&driver.value==0);
  phase=OtaInterlockPhase::Transfer;assert(!strcmp(startProcedure("pulse",invocation),"OTA_BUSY"));phase=OtaInterlockPhase::Normal;reboot=true;assert(!strcmp(startProcedure("pulse",invocation),"REBOOT_REQUIRED"));reboot=false;
  config["procedures"]["pulse"]["channels"][0]["safe_value"]=2;assert(!prepareProcedures(config.as<JsonObjectConst>(),error));config["procedures"]["pulse"]["channels"][0]["safe_value"]=0;
  config["procedures"]["pulse"]["dependencies"].add("missing");assert(!prepareProcedures(config.as<JsonObjectConst>(),error));
  // OUT actions are explicit, typed scalar JSON; busy requests are not retried.
  config["procedures"]["pulse"]["dependencies"].to<JsonArray>();config["user_resources"]["signal"]["direction"]="out";
  config["procedures"]["pulse"]["endpoint_actions"].add("signal");
- config["procedures"]["pulse"]["source"]=R"LUA(local ok,reason=procedure.invoke("signal",{flag=false,value=0,text="a\"b\\c\n"});if not ok then procedure.fail(reason) end)LUA";
+ config["procedures"]["pulse"]["source"]=R"LUA(local ok,reason=ctrl.invoke("signal",{flag=false,value=0,text="a\"b\\c\n"});if not ok then ctrl.fail(reason) end)LUA";
  install();assert(!startProcedure("pulse",invocation));updateProcedures();updateProcedures();assert(!proceduresBusy()&&resourceManager.submissions==1);
  JsonDocument arguments;assert(!deserializeJson(arguments,resourceManager.lastArguments));assert(arguments["flag"]==false&&arguments["value"]==0);assert(arguments["text"]=="a\"b\\c\n");
  resourceManager.busy=true;assert(!startProcedure("pulse",invocation));updateProcedures();updateProcedures();assert(!proceduresBusy()&&resourceManager.submissions==1&&driver.value==0);resourceManager.busy=false;
@@ -97,7 +97,7 @@ int main(){using namespace prakiva;
  assert(!strcmp(startProcedure("job4",invocation),"PROCEDURE_BUSY"));
  for(int i=0;i<4;++i){char id[16];snprintf(id,sizeof(id),"job%d",i);assert(cancelProcedure(id));}updateProcedures();assert(!proceduresBusy());
  // Both implementations share admission, permissions, ownership and cleanup.
- config.clear();auto lua=config["procedures"]["lua"].to<JsonObject>();lua["source"]="procedure.wait(100)";lua["max_run_ms"]=5000;
+ config.clear();auto lua=config["procedures"]["lua"].to<JsonObject>();lua["source"]="ctrl.wait(100)";lua["max_run_ms"]=5000;
  auto owned=lua["channels"].to<JsonArray>().add<JsonObject>();owned["capability_id"]="pump";owned["channel_id"]="output";owned["safe_value"]=0;owned["completion_value"]=0;
  for(const char *collection:{"dependencies","sensor_dependencies","resource_dependencies","actuator_dependencies","endpoint_actions"})lua[collection].to<JsonArray>();
  auto nativeDefinition=product["procedures"]["native"].to<JsonObject>();nativeDefinition.set(lua);nativeDefinition.remove("source");nativeDefinition["implementation"]="native";nativeDefinition["entry_point"]="native_test";nativeDefinition["sensor_dependencies"].add("probe");
@@ -116,7 +116,7 @@ int main(){using namespace prakiva;
  product.remove("procedures");
  // The documented heater example against the actual expanded product metadata.
  std::ifstream specification(".pio/test-product-spec.expanded.json");std::stringstream bytes;bytes<<specification.rdbuf();assert(!deserializeJson(product,bytes.str()));
- assert(!deserializeJson(config,R"JSON({"procedures":{"blink":{"source":"for i=1,2 do procedure.set('heater','output',1.0); procedure.wait(500); procedure.set('heater','output',0.0); procedure.wait(500) end","channels":[{"capability_id":"heater","channel_id":"output","safe_value":0,"completion_value":0}],"max_run_ms":5000,"dependencies":[],"sensor_dependencies":[],"resource_dependencies":[],"actuator_dependencies":[]}}})JSON"));
+ assert(!deserializeJson(config,R"JSON({"procedures":{"blink":{"source":"for i=1,2 do ctrl.set('heater','output',1.0); ctrl.wait(500); ctrl.set('heater','output',0.0); ctrl.wait(500) end","channels":[{"capability_id":"heater","channel_id":"output","safe_value":0,"completion_value":0}],"max_run_ms":5000,"dependencies":[],"sensor_dependencies":[],"resource_dependencies":[],"actuator_dependencies":[]}}})JSON"));
  install();assert(!startProcedure("blink",invocation));updateProcedures();assert(driver.value>0);
  tick+=500000;updateProcedures();assert(driver.value==0);
  tick+=500000;updateProcedures();assert(driver.value>0);

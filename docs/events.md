@@ -1,4 +1,4 @@
-# Sampled events (contract 1)
+# Sampled events
 
 Events describe occurrences; they do not dispatch commands themselves. They may exist
 without any policy using them. The configuration contains an `events` object keyed by
@@ -26,7 +26,8 @@ Example declarations and policy (other configuration fields omitted):
     },
     "feeding_requested": {"kind": "in_received", "endpoint_id": "feeding_request"},
     "every_third_cycle": {"kind": "cycles", "every": 3},
-    "weekday_noon": {"kind": "schedule", "minute_of_day": 720, "weekdays": [1,2,3,4,5]}
+    "month_end": {"kind": "schedule", "conditions": [{"minute": 0, "hour": 12, "day_of_month": 31, "clamp_to_month_end": true}]},
+    "ready": {"kind": "function", "source": {"kind": "function", "id": "check_ready", "field": "ok"}}
   },
   "app_configuration": {
     "controls": {
@@ -79,11 +80,35 @@ validation, flood-control or retirement rejection does not generate an occurrenc
 `data` carries the latest usable business payload when available, otherwise null/absent.
 It is not a queue or an exactly-once physical-action guarantee.
 
-Cycle events fire every N evaluations since that declaration starts. Schedules use the
-controller's schedule-adjusted clock, minute-of-day 0-1439, Monday=1 through Sunday=7.
-Select all seven days for daily execution. They fire once on entering a matching minute,
-not on startup or time recovery; missed minutes are skipped. Forward clock jumps do not
-replay missed occurrences, and backwards adjustments do not replay observed minutes.
+Cycle events fire every N evaluations since that declaration starts.
+
+Schedules contain 1-16 `conditions`, combined with OR. Within each row all supplied
+fields must match: `minute` is required (0-59), `hour` optional (0-23),
+`day_of_week` optional (Monday=1, Sunday=7), `day_of_month` optional (1-31).
+Day of week and day of month are mutually exclusive within a row. Omitted means Any;
+null, fractional numbers, booleans and unknown fields are rejected.
+`clamp_to_month_end` is an optional Boolean, allowed only with day of month.
+False/omitted skips months without that date. True uses min(selected day, days in
+month), including Gregorian leap-year rules (2100 is not leap, 2000 is).
+Day 31 with clamping therefore means each month's last day. With no hour, a monthly
+row still matches each hour at its specified minute on the chosen date.
+
+Schedules use the completed schedule-adjusted clock. They fire once on entering a
+matching minute, even if multiple rows match. They do not fire on startup or clock
+recovery; missed minutes are skipped, with no catch-up after forward clock jumps
+or replay of already observed minutes after backwards adjustments. Controller cycles
+longer than one minute can miss scheduled minutes. Existing `minute_of_day`/`weekdays`
+declarations remain readable; the app converts them to equivalent condition rows on
+load, without changing their meaning. New writes use condition rows.
+
+Function-condition events use `kind:"function"` and a three-field source
+`{kind:"function",id:"check_ready",field:"ok"}`. The selected return declaration must
+be `bool`. Its function becomes an execution root even when no sensor uses it, and
+its dependencies run before the event in the same completed image. Every CC whose
+result is exactly true fires; false is a valid non-firing result. Missing/failed
+results are invalid and do not fire. There is no implicit numeric conversion or
+threshold-style rearm; users implement any additional conditions in Lua. These events
+can exist without policy consumers and still evaluate their function.
 
 Unchanged event declarations retain their RAM rearm/sequence/cycle state across ordinary
 Apply. Changed declarations restart their state. Reboot restarts all event state; it is

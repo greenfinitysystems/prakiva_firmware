@@ -96,9 +96,9 @@ get_capabilities.function_capabilities.builtins is the installed firmware's cata
 | math.log(x), exp(x) | Natural logarithm/exponential; log requires x > 0 |
 | math.pi | Numeric constant, not a call |
 | stats.sum(x,...), mean(x,...), median(x,...), stddev(x,...) | 1-64 finite numeric arguments; no implicit skipping of missing/invalid inputs |
-| platform.random(minimum,maximum,seed) | Deterministic inclusive signed-32-bit integer bounds; integral seed in +/-9007199254740991; no shared state; not cryptographic |
-| platform.map(x,inputMin,inputMax,outputMin,outputMax) | Input bounds must differ; reversed bounds and extrapolation allowed; no implicit clamp |
-| platform.inTimeWindow(hour,minute,startHour,startMinute,endHour,endMinute) | Boolean daily window, including midnight crossings; start inclusive, end exclusive; equal bounds empty |
+| util.random(minimum,maximum,seed) | Deterministic inclusive signed-32-bit integer bounds; integral seed in +/-9007199254740991; no shared state; not cryptographic |
+| util.map(x,inputMin,inputMax,outputMin,outputMax) | Input bounds must differ; reversed bounds and extrapolation allowed; no implicit clamp |
+| util.inTimeWindow(hour,minute,startHour,startMinute,endHour,endMinute) | Boolean daily window, including midnight crossings; start inclusive, end exclusive; equal bounds empty |
 
 Median averages the middle two values for an even count. Standard deviation is population standard deviation (divide by N); one input returns zero. Inputs must be actual Lua numbers, not numeric strings or booleans. Wrong arity/domain, overflow or a nonfinite result raises a bounded script error. Operators +, -, *, /, %, ^ provide normal Lua arithmetic. Statistical helpers combine explicitly supplied values; they do not read history or implement running/moving statistics.
 
@@ -107,18 +107,18 @@ Example seeded variation:
 ```lua
 local value = 0
 if clock.valid then
-    value = platform.random(10, 100, clock.unix)
+    value = util.random(10, 100, clock.unix)
 end
 return {value=value}
 ```
 
 The same arguments always return the same result, across functions and invocations. Different variations can use deliberately different seeds. No math.randomseed or os.time is needed or exposed.
 
-For a midnight window, platform.inTimeWindow(clock.hour,clock.minute,22,0,6,0) covers 22:00 through 05:59 when clock.valid is true.
+For a midnight window, util.inTimeWindow(clock.hour,clock.minute,22,0,6,0) covers 22:00 through 05:59 when clock.valid is true.
 
 ### Developer extensions
 
-The immutable BUILTINS registry in src/scripting/prakiva_lua_engine.cpp is the single catalogue exposed to Lua and discovery. A ScriptBuiltin entry can supply an invoke(lua_State*) callback written in C++; register it under platform with its signature/description. It is then automatically discoverable by the app and callable through the read-only collection. Reject invalid arguments, keep memory/loops bounded, and consume explicit scalar inputs (or read-only snapshot proxies passed as arguments). Never introduce live acquisition, network, actuator/configuration writes, mutable shared state, additional Lua environments or blocking waits. Unimplemented entries fail rather than silently falling back to another operation. Existing callbacks must retain documented behavior across updates.
+The immutable BUILTINS registry in src/scripting/prakiva_lua_engine.cpp is the single catalogue exposed to Lua and discovery. A ScriptBuiltin entry can supply an invoke(lua_State*) callback written in C++; register it under util with its signature/description. It is then automatically discoverable by the app and callable through the read-only collection. Reject invalid arguments, keep memory/loops bounded, and consume explicit scalar inputs (or read-only snapshot proxies passed as arguments). Never introduce live acquisition, network, actuator/configuration writes, mutable shared state, additional Lua environments or blocking waits. Unimplemented entries fail rather than silently falling back to another operation. Existing callbacks must retain documented behavior across updates.
 
 ## Budgets and lifecycle
 
@@ -137,3 +137,8 @@ Build/flash normal firmware and update/sync the app. Reconnect to refresh discov
 See [actuator-channels.md](actuator-channels.md). A declared float return can supply a channel command (normalized 0-1). Binary positive means ON; analog maps to the driver range. Use an explicit Lua conversion for bool/int sources, and declare all endpoint and other input dependencies. Functions remain read-only and cannot send commands or perform acquisition. A function used only by a channel policy is active; status refresh alone never executes an unused function.
 
 See [stabilization.md](stabilization.md) for the shared control image, dependency-path errors and last-success diagnostics. Historical last_valid_values never replace invalid current function results.
+
+The canonical helper collection is `util`; procedure actions use `ctrl`.
+The former `platform` and `procedure` names remain read-only compatibility aliases
+for saved scripts. New scripts and discovery use the canonical names; script source
+is never automatically rewritten. Functions cannot access `ctrl` actions.

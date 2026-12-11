@@ -69,12 +69,12 @@ const ScriptBuiltin BUILTINS[] = {
     {"stats","mean","mean(x, ...)","Arithmetic mean of 1-64 finite numbers."},
     {"stats","median","median(x, ...)","Median of 1-64 numbers; even counts average the two middle values."},
     {"stats","stddev","stddev(x, ...)","Population standard deviation; a single value returns zero."},
-    {"platform","random","random(minimum, maximum, seed)","Deterministic seeded inclusive integer range (signed 32-bit bounds); not cryptographic. Seed is a safe integer."},
-    {"platform","map","map(x, inputMin, inputMax, outputMin, outputMax)","Map a range, allowing reversed bounds and extrapolation; input bounds must differ."},
-    {"platform","inTimeWindow","inTimeWindow(hour, minute, startHour, startMinute, endHour, endMinute)","Daily window, including midnight crossings; inclusive start, exclusive end. Equal bounds mean empty."},
+    {"util","random","random(minimum, maximum, seed)","Deterministic seeded inclusive integer range (signed 32-bit bounds); not cryptographic. Seed is a safe integer."},
+    {"util","map","map(x, inputMin, inputMax, outputMin, outputMax)","Map a range, allowing reversed bounds and extrapolation; input bounds must differ."},
+    {"util","inTimeWindow","inTimeWindow(hour, minute, startHour, startMinute, endHour, endMinute)","Daily window, including midnight crossings; inclusive start, exclusive end. Equal bounds mean empty."},
 };
 constexpr size_t BUILTIN_COUNT=sizeof(BUILTINS)/sizeof(BUILTINS[0]);
-constexpr unsigned MATH_HANDLE=UINT32_MAX, STATS_HANDLE=UINT32_MAX-1, PLATFORM_HANDLE=UINT32_MAX-2;
+constexpr unsigned MATH_HANDLE=UINT32_MAX, STATS_HANDLE=UINT32_MAX-1, UTIL_HANDLE=UINT32_MAX-2;
 double number(lua_State *L,int index) {
     if(lua_type(L,index)!=LUA_TNUMBER || !isfinite(lua_tonumber(L,index))) luaL_error(L,"Expected a finite number at argument %d",index);
     return lua_tonumber(L,index);
@@ -144,8 +144,8 @@ int LuaFunctionEngine::member(lua_State *L) {
     const char *key = lua_tolstring(L, 2, &keyLength);
     if(keyLength>96 || strlen(key)!=keyLength) return luaL_error(L,"Invalid snapshot key");
     const unsigned handle=*static_cast<unsigned *>(lua_touserdata(L,1));
-    if(handle==0 && (!strcmp(key,"math") || !strcmp(key,"stats") || !strcmp(key,"platform"))) {
-        self.pushObject(L, !strcmp(key,"math")?MATH_HANDLE:!strcmp(key,"stats")?STATS_HANDLE:PLATFORM_HANDLE);return 1;
+    if(handle==0 && (!strcmp(key,"math") || !strcmp(key,"stats") || (!strcmp(key,"util") || !strcmp(key,"platform")))) {
+        self.pushObject(L, !strcmp(key,"math")?MATH_HANDLE:!strcmp(key,"stats")?STATS_HANDLE:UTIL_HANDLE);return 1;
     }
     if (self._procedure && handle == UINT32_MAX-3) {
         if (!strcmp(key,"set")) {lua_pushcfunction(L,procedureSet);return 1;}
@@ -154,9 +154,9 @@ int LuaFunctionEngine::member(lua_State *L) {
         if (!strcmp(key,"invoke")) {lua_pushcfunction(L,procedureInvoke);return 1;}
         return luaL_error(L,"Unknown procedure operation");
     }
-    if (self._procedure && handle==0 && !strcmp(key,"procedure")) {self.pushObject(L,UINT32_MAX-3);return 1;}
-    if(handle>=PLATFORM_HANDLE) {
-        const char *collection=handle==MATH_HANDLE?"math":handle==STATS_HANDLE?"stats":"platform";
+    if (self._procedure && handle==0 && (!strcmp(key,"ctrl") || !strcmp(key,"procedure"))) {self.pushObject(L,UINT32_MAX-3);return 1;}
+    if(handle>=UTIL_HANDLE) {
+        const char *collection=handle==MATH_HANDLE?"math":handle==STATS_HANDLE?"stats":"util";
         if(handle==MATH_HANDLE && !strcmp(key,"pi")){lua_pushnumber(L,3.14159265358979323846);return 1;}
         for(size_t i=0;i<BUILTIN_COUNT;++i)if(!strcmp(collection,BUILTINS[i].collection)&&!strcmp(key,BUILTINS[i].name)) {
             lua_pushinteger(L,i);lua_pushcclosure(L,builtin,1);return 1;

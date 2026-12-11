@@ -16,8 +16,8 @@ In Settings > Resources > Procedures, add a procedure, select `lighting.white`, 
 safe value 0 and completion value 0, then enter:
 
 ```lua
-procedure.set("lighting", "white", 1.0)
-procedure.wait(1000)
+ctrl.set("lighting", "white", 1.0)
+ctrl.wait(1000)
 ```
 
 Save locally and Apply Configuration. Open its dashboard tile and Run procedure.
@@ -30,7 +30,7 @@ A complete declaration has this shape:
 
 ```json
 {
-  "source":"procedure.set('lighting','white',1.0); procedure.wait(1000)",
+  "source":"ctrl.set('lighting','white',1.0); ctrl.wait(1000)",
   "max_run_ms":5000,
   "channels":[{"capability_id":"lighting","channel_id":"white","safe_value":0,"completion_value":0}],
   "dependencies":[],
@@ -51,14 +51,14 @@ user definitions cannot override their IDs.
 
 ## Script interface
 
-- `procedure.set(capability_id, channel_id, number)` commands a declared state channel.
+- `ctrl.set(capability_id, channel_id, number)` commands a declared state channel.
   Commands are clipped to [0,1], then scaled once by the shared dispatcher. Binary uses
   zero OFF and any positive value ON. Strings and booleans are not numeric commands.
-- `procedure.wait(milliseconds)` yields; it never sleeps the scheduler task. Duration
+- `ctrl.wait(milliseconds)` yields; it never sleeps the scheduler task. Duration
   must be an integer numeric value in 0-86,400,000. Resumption occurs on the first service
   loop at/after the deadline; this is not hardware-precision pulse timing.
-- `procedure.fail("reason")` stops with an error and requests safe cleanup.
-- `procedure.invoke(endpoint_id, arguments)` explicitly queues an allowed OUT action and
+- `ctrl.fail("reason")` stops with an error and requests safe cleanup.
+- `ctrl.invoke(endpoint_id, arguments)` explicitly queues an allowed OUT action and
   returns `accepted, reason`. Declare `endpoint_actions` first. It supports a plain table
   of at most 16 scalar fields, 128-byte strings and 2048 bytes of encoded arguments.
   Endpoint schema validation, single-pending invocation and flood control still apply.
@@ -66,17 +66,17 @@ user definitions cannot override their IDs.
   physical feedback. Cancellation cannot retract an accepted external action.
 
 An endpoint used as an actuator destination cannot also be invoked directly by a
-procedure: use `procedure.set` on its channel so ownership cannot be bypassed.
+procedure: use `ctrl.set` on its channel so ownership cannot be bypassed.
 
 ```lua
-local accepted, reason = procedure.invoke("notify", { value = true })
+local accepted, reason = ctrl.invoke("notify", { value = true })
 if not accepted then
-    procedure.fail(reason)
+    ctrl.fail(reason)
 end
 ```
 
 Read-only snapshot globals match Functions: `sensors`, `functions`, `resources`,
-`actuators`, `status`, `time`, and the existing math/stats/platform methods. Declare
+`actuators`, `status`, `time`, and the existing math/stats/util methods. Declare
 read dependencies. OUT action permission also permits reading that endpoint's cache/status.
 Each resume reads a fresh completed process image; even cached Lua object handles resolve
 against that image. Reads never initiate acquisition. Function dependencies are included in
@@ -84,7 +84,7 @@ normal image evaluation so their results are available when a procedure starts.
 
 ```lua
 if not status.endpoints.incoming.valid then
-    procedure.fail("No valid incoming sample")
+    ctrl.fail("No valid incoming sample")
 end
 ```
 
@@ -126,3 +126,8 @@ OUT actions, argument escaping and OTA/reboot admission. Android Java compilatio
 mocked browser biometric flows are separate from real biometric hardware testing.
 Bench acceptance still needs real outputs, Wi-Fi failures and signed OTA after safe
 procedure cancellation.
+
+The canonical helper collection is `util`; procedure actions use `ctrl`.
+The former `platform` and `procedure` names remain read-only compatibility aliases
+for saved scripts. New scripts and discovery use the canonical names; script source
+is never automatically rewritten. Functions cannot access `ctrl` actions.

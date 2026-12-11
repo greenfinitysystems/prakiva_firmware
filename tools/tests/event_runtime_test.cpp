@@ -55,5 +55,24 @@ int main(){using namespace prakiva;
     config["events"]["duplicate"].set(config["events"]["request"]);EventRuntime invalid;assert(!invalid.prepare(config.as<JsonObjectConst>(),product.as<JsonObjectConst>(),error));config["events"].remove("duplicate");
     config["events"]["warm"]["rearm"]=27;assert(!invalid.prepare(config.as<JsonObjectConst>(),product.as<JsonObjectConst>(),error));config["events"]["warm"]["rearm"]=25.5;
     config["events"]["warm"]["source"]["id"]="missing";assert(!invalid.prepare(config.as<JsonObjectConst>(),product.as<JsonObjectConst>(),error));
+    // Calendar rows AND their fields, OR their matches, clamp only when requested.
+    JsonDocument calendar;assert(!deserializeJson(calendar,R"({"events":{"monthly":{"kind":"schedule","conditions":[{"minute":0,"hour":12,"day_of_month":31,"clamp_to_month_end":true},{"minute":0,"hour":12,"day_of_week":1}]} ,"strict":{"kind":"schedule","conditions":[{"minute":0,"hour":12,"day_of_month":31}]},"hourly":{"kind":"schedule","conditions":[{"minute":0}]}},"functions":{"ready":{"returns":{"ok":"bool"}}}})"));
+    calendar["events"]["condition"]["kind"]="function";calendar["events"]["condition"]["source"]["kind"]="function";calendar["events"]["condition"]["source"]["id"]="ready";calendar["events"]["condition"]["source"]["field"]="ok";
+    auto date=[&](unsigned year,unsigned month,unsigned day,bool due,bool strict,unsigned weekday=2){
+        EventRuntime rt;assert(rt.prepare(calendar.as<JsonObjectConst>(),product.as<JsonObjectConst>(),error));
+        image.clear();image["clock"]["valid"]=true;image["clock"]["unix"]=6000;image["clock"]["year"]=year;image["clock"]["month"]=month;image["clock"]["day"]=day;image["clock"]["weekday"]=weekday;image["clock"]["hour"]=11;image["clock"]["minute"]=59;rt.evaluate(image);
+        image["clock"]["unix"]=6060;image["clock"]["hour"]=12;image["clock"]["minute"]=0;image["functions"]["ready"]["ok"]=true;rt.evaluate(image);
+        assert(image["events"]["monthly"]["flag"].as<bool>()==due);assert(image["events"]["strict"]["flag"].as<bool>()==strict);assert(image["events"]["hourly"]["flag"]==true);assert(image["events"]["condition"]["flag"]==true);
+        rt.evaluate(image);assert(image["events"]["monthly"]["flag"]==false);assert(image["events"]["condition"]["flag"]==true); // Boolean condition intentionally repeats each CC.
+        image["functions"]["ready"]["ok"]=false;rt.evaluate(image);assert(image["events"]["condition"]["flag"]==false&&image["events"]["condition"]["valid"]==true);
+        image["functions"]["ready"].clear();rt.evaluate(image);assert(image["events"]["condition"]["valid"]==false);
+        image["functions"]["ready"]["ok"]=1;rt.evaluate(image);assert(image["events"]["condition"]["valid"]==false);
+    };
+    date(2025,2,28,true,false);date(2024,2,29,true,false);date(2100,2,28,true,false);date(2000,2,29,true,false);date(2024,2,28,false,false);date(2026,4,30,true,false);date(2026,1,31,true,true);date(2026,1,30,false,false);date(2026,1,26,true,false,1);date(2026,8,31,true,true,1);
+    EventRuntime checked;auto rows=calendar["events"]["monthly"]["conditions"].as<JsonArray>();rows[0]["day_of_week"]=1;assert(!checked.prepare(calendar.as<JsonObjectConst>(),product.as<JsonObjectConst>(),error));rows[0].remove("day_of_week");
+    rows[0]["minute"]=60;assert(!checked.prepare(calendar.as<JsonObjectConst>(),product.as<JsonObjectConst>(),error));rows[0]["minute"]=0;
+    rows[0]["day_of_month"]=0;assert(!checked.prepare(calendar.as<JsonObjectConst>(),product.as<JsonObjectConst>(),error));rows[0]["day_of_month"]=31;
+    rows[0]["clamp_to_month_end"]=1;assert(!checked.prepare(calendar.as<JsonObjectConst>(),product.as<JsonObjectConst>(),error));rows[0]["clamp_to_month_end"]=true;
+    calendar["functions"]["ready"]["returns"]["ok"]="float";assert(!checked.prepare(calendar.as<JsonObjectConst>(),product.as<JsonObjectConst>(),error));
     puts("Event runtime passed: strict declarations, sampled edges, hysteresis, startup, invalid readings, IN coalescing, shared flags, retained state, cycle and calendar events.");
 }

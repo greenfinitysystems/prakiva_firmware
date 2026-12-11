@@ -145,7 +145,8 @@ namespace prakiva
             operations["get_functions"] = true;
             operations["get_procedures"] = true;
             operations["get_events"] = true;
-            data["event_capabilities"]["contract_version"]=1;
+            data["event_capabilities"]["contract_version"]=2;
+            data["event_capabilities"]["max_schedule_conditions"]=16;
             data["event_capabilities"]["max_instances"]=24;
             operations["start_procedure"] = true;
             operations["cancel_procedure"] = true;
