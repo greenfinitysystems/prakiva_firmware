@@ -10,7 +10,7 @@
 #include <string>
 HostSerial Serial;bool hostAllocationFail=false;
 namespace {
-uint32_t tick=0,notifyCount=0;bool ota=false;
+uint32_t tick=0,notifyCount=0;bool ota=false;prakiva::ResourceManager *disconnectDuringRequest=nullptr;
 struct StopWorker{};
 struct Task {void(*fn)(void*);void *context;};
 std::vector<Task> tasks;
@@ -29,15 +29,15 @@ ArduinoJson::Allocator *psramJsonAllocator(){static Allocator a;return &a;}
 uint32_t outEndpointFloodSeconds(){return 5;}uint32_t inEndpointFloodSeconds(){return 1;}
 bool getCurrentUnixTime(uint32_t &value){value=1800000000+tick/1000;return true;}
 bool otaActivationPending(){return ota;}bool otaTrialPending(){return false;}
-RemoteHttpResult executeRemoteHttpRequest(const String&,const String &url,const String &settings,bool,uint32_t,const char*,const double*,const String &arguments,const String&){requests.push_back({tick,url.c_str(),arguments.c_str(),settings.c_str()});RemoteHttpResult result;result.httpCode=httpCode;result.responseBody=httpBody;result.requestStarted=true;return result;}
+RemoteHttpResult executeRemoteHttpRequest(const String&,const String &url,const String &settings,bool,uint32_t,const char*,const double*,const String &arguments,const String&){requests.push_back({tick,url.c_str(),arguments.c_str(),settings.c_str()});if(disconnectDuringRequest){auto *manager=disconnectDuringRequest;disconnectDuringRequest=nullptr;manager->invalidateBleConnection("peer");}RemoteHttpResult result;result.httpCode=httpCode;result.responseBody=httpBody;result.requestStarted=true;return result;}
 }
 int main(){using namespace prakiva;
     ResourceRegistry registry;
     assert(!deserializeJson(registry.data,R"([
-        {"id":"incoming","contract_version":2,"direction":"in","protocol":"http-post","path":"/reading","secret_key":"test-secret","returns":{"value":"float","ready":"bool"},"stale_after_seconds":5},
+        {"id":"incoming","type":"endpoint","origin":"user","contract_version":2,"direction":"in","protocol":"http-post","path":"/reading","secret_key":"test-secret","returns":{"value":"float","ready":"bool"},"stale_after_seconds":5},
         {"id":"poll","contract_version":2,"direction":"out","protocol":"http-get","endpoint_uri":"http://poll","poll_interval_seconds":2,"returns":{"value":"float","ready":"bool"}},
         {"id":"command","contract_version":2,"direction":"out","protocol":"http-post","endpoint_uri":"http://command","arguments":{"speed":"int"},"command_field":"speed","returns":{"value":"float","ready":"bool"},"flood_control_seconds":10},
-        {"id":"action","contract_version":2,"direction":"in","protocol":"http-post","path":"/action","secret_key":"test-secret","response":{"message":"received"}},
+        {"id":"action","type":"endpoint","origin":"user","contract_version":2,"direction":"in","protocol":"http-post","path":"/action","secret_key":"test-secret","response":{"message":"received"}},
         {"id":"signal","contract_version":2,"direction":"out","protocol":"http-post","endpoint_uri":"http://signal","arguments":{"enabled":"bool"}}
     ])"));
     ResourceManager manager;hostAllocationFail=true;
@@ -97,10 +97,17 @@ int main(){using namespace prakiva;
     assert(!manager.copyValues("poll",scriptValues,nullptr,scriptStatus.to<JsonObject>()));
     assert(scriptStatus["received"]==true&&scriptStatus["valid"]==false&&scriptStatus["busy"]==false);
     JsonDocument proposed;
-    proposed["user_resources"]["incoming"].set(registry.at(0));proposed["user_resources"]["incoming"].remove("id");
-    proposed["user_resources"]["action"].set(registry.at(3));proposed["user_resources"]["action"].remove("id");
+    proposed["user_resources"]["incoming"].set(registry.at(0));for(const char *key:{"id","type","origin"})proposed["user_resources"]["incoming"].remove(key);
+    proposed["user_resources"]["action"].set(registry.at(3));for(const char *key:{"id","type","origin"})proposed["user_resources"]["action"].remove(key);
     manager.retireIncoming(proposed.as<JsonObjectConst>());
     tick=31000;assert(manager.receive("/reading","http-post","test-secret","{\"value\":5,\"ready\":false}",response,retry)==200);
+    JsonDocument beforePolicy,afterPolicy;assert(manager.appendStatus("incoming",beforePolicy.to<JsonObject>()));
+    proposed["app_configuration"]["controls"]["heater"]["inlineConfigurations"]["output"]["manualOn"]=true;
+    manager.retireIncoming(proposed.as<JsonObjectConst>());
+    assert(manager.appendStatus("incoming",afterPolicy.to<JsonObject>()));
+    assert(afterPolicy["state"]=="AVAILABLE"&&afterPolicy["valid"]==true&&afterPolicy["sample_sequence"]==beforePolicy["sample_sequence"]);
+    assert(manager.admitIncoming("/action",retry)==429&&retry==1000); // Shared cooldown still applies; the route is not retired (410).
+    puts("Policy-only Apply passed with production registry metadata: IN routes and their valid cache/sequence remain unchanged.");
     proposed["user_resources"].remove("incoming");manager.retireIncoming(proposed.as<JsonObjectConst>());
     assert(!manager.readNumeric("incoming","value",number,timestamp));
     assert(!manager.copyValues("incoming",scriptValues,nullptr,scriptStatus.to<JsonObject>()));
@@ -140,6 +147,40 @@ int main(){using namespace prakiva;
     JsonDocument capturedRequest;assert(!deserializeJson(capturedRequest,requests.back().settings));assert(capturedRequest["additional_json"]["speed"]==42&&capturedRequest["sensor_mappings"].size()==0);
     assert(manager.receive("/action","http-post","test-secret","{}",response,retry)==423);
     manager.resumeAfterDebug();assert(!manager.submitCommand("command",JsonVariantConst(),sequence,arg.as<JsonObjectConst>()));tick=90000;runOne(1);assert(requests.back().settings!=""&&requests.back().args.find("10")!=std::string::npos); // Normal requests do not reuse debug settings.
+    ResourceRegistry bleRegistry;assert(!deserializeJson(bleRegistry.data,R"([{"id":"ble_in","contract_version":2,"direction":"in","protocol":"ble-json","path":"/ble_in","secret_key":"ble-secret","returns":{"value":"float","ready":"bool"},"stale_after_seconds":5}])"));
+    ResourceManager bleManager;assert(bleManager.begin(bleRegistry));
+    tick=100000;assert(bleManager.receive("/ble_in","http-post","ble-secret","{}",response,retry)==405);
+    assert(bleManager.receive("/ble_in","ble-json","bad","{}",response,retry)==401);
+    tick+=1000;assert(bleManager.receive("/ble_in","ble-json","ble-secret",R"({"value":0,"ready":false})",response,retry)==200);
+    assert(bleManager.readNumeric("ble_in","value",number,timestamp)&&number==0);
+    assert(bleManager.pauseForDebug());tick+=1000;
+    assert(bleManager.receive("/ble_in","ble-json","ble-secret",R"({"value":10,"ready":true})",response,retry)==423);
+    assert(bleManager.readNumeric("ble_in","value",number,timestamp)&&number==0);
+    bleManager.resumeAfterDebug();ota=true;assert(bleManager.receive("/ble_in","ble-json","ble-secret",R"({"value":10,"ready":true})",response,retry)==503);ota=false;
+    tick+=5000;assert(!bleManager.readNumeric("ble_in","value",number,timestamp));
+    ResourceRegistry recoveryRegistry;assert(!deserializeJson(recoveryRegistry.data,R"([
+      {"id":"led","direction":"out","protocol":"ble-json","ble":{"connection_id":"peer"},"arguments":{"value":"float"},"command_field":"value","returns":{"value":"float"}},
+      {"id":"temperature","direction":"out","protocol":"ble-json","ble":{"connection_id":"peer"},"returns":{"value":"float"}},
+      {"id":"unrelated","direction":"out","protocol":"http-get","endpoint_uri":"http://other","returns":{"value":"float"}}
+    ])"));
+    const size_t recoveryBase=tasks.size();ResourceManager recovery;assert(recovery.begin(recoveryRegistry));JsonDocument level;level.set(1.0);uint32_t ledSequence=0,otherSequence=0;
+    httpBody=R"({"value":1})";tick=120000;
+    assert(!recovery.submitCommand("led",level.as<JsonVariantConst>(),ledSequence));runOne(recoveryBase);
+    assert(recovery.commandCompleted("led",ledSequence,success)&&success&&recovery.readNumeric("led","value",number,timestamp));
+    tick+=5000;assert(!recovery.submitCommand("unrelated",JsonVariantConst(),otherSequence));runOne(recoveryBase+2);
+    assert(recovery.commandCompleted("unrelated",otherSequence,success)&&success);
+    recovery.invalidateBleConnection("other_peer");assert(recovery.commandCompleted("led",ledSequence,success)&&success);
+    recovery.invalidateBleConnection("peer");assert(recovery.commandCompleted("led",ledSequence,success)&&!success);assert(!recovery.readNumeric("led","value",number,timestamp));
+    assert(recovery.commandCompleted("unrelated",otherSequence,success)&&success);
+    // Queued work from the disconnected peer must finish as rejected, not replay later.
+    assert(!recovery.submitCommand("led",level.as<JsonVariantConst>(),ledSequence));const auto beforeCancelled=requests.size();
+    recovery.invalidateBleConnection("peer");runOne(recoveryBase);assert(requests.size()==beforeCancelled);assert(recovery.commandCompleted("led",ledSequence,success)&&!success);
+    // Even a successful response from an older generation cannot restore validity.
+    tick+=5000;assert(!recovery.submitCommand("led",level.as<JsonVariantConst>(),ledSequence));disconnectDuringRequest=&recovery;runOne(recoveryBase);
+    assert(recovery.commandCompleted("led",ledSequence,success)&&!success);assert(!recovery.readNumeric("led","value",number,timestamp));
+    tick+=5000;assert(!recovery.submitCommand("led",level.as<JsonVariantConst>(),ledSequence));runOne(recoveryBase);assert(recovery.commandCompleted("led",ledSequence,success)&&success);
+    puts("BLE disconnect recovery passed: scoped acknowledgement/cache invalidation, queued cancellation, old-generation rejection and new-generation recovery.");
+    puts("BLE incoming caches passed: protocol separation, key checks, false/zero, debug freeze, OTA admission and freshness.");
     puts("Endpoint debug pause passed: no IN cache/event mutations, no unsolicited OUT work, explicit paced acquisition, queued cancellation, idle admission and resume.");
     puts("Production endpoint runtime passed: authentication, atomic caches, false/zero, freshness, body limits, OTA admission, action-only endpoints, cache-only reads, both-direction sources, one outstanding invocation, required arguments, global/per-endpoint cooldowns and actual worker scheduling.");
 }

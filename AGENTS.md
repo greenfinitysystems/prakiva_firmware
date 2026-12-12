@@ -1,3 +1,24 @@
+## Incoming endpoint retirement (2026-12-12)
+
+Compare persisted IN declarations without registry-only id/type/origin metadata. Policy-only
+Apply must preserve unchanged routes and cache validity/sequence; real declaration changes
+or removal still retire routes immediately. The endpoint runtime test includes boot metadata.
+
+## BLE endpoint transport (2026-12-12)
+
+Read docs/ble-endpoints.md. ble-json is endpoint v2 with unchanged IN/OUT/cache semantics;
+configuration.ble_connections holds at most two stable peer IDs. Keep connection references,
+explicit reboot topology, safe destination retirement, app drafts/backup and capabilities aligned.
+NimBLE 2.3.9 initializes lazily; serialize radio work off the owner loop. BLE callbacks copy
+bounded 512-byte frames only; owner-loop service publishes IN caches through ResourceManager.
+Disconnect notifications stay in internal atomic RAM; owner-loop loss handling revokes peer
+acknowledgements/caches and cancels unsent work. Reject old-generation completions; remote
+state actuators must acknowledge safe then reassert unchanged policy targets. Preserve endpoint
+flood control, debug freeze/explicit fetch and OTA admission. No I2C or lean
+Runtime profile is implemented here. examples/ble-companion is a separate test project, excluded
+from the main build; generated .pio sources are excluded from logging scans. Run full validation
+and the app BLE browser check; radio/coexistence/reconnect/OTA acceptance still needs hardware.
+
 ## Phased debugger contract (2026-12-11)
 
 Read docs/debugger.md. kind:inputs prepares functions/derived sensors only; kind:policies

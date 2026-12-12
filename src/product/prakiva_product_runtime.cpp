@@ -83,7 +83,7 @@ bool beginProductRuntime()
         PRAKIVA_LOGE("PRODUCT", "specification processing failed (code=%u, components_created=%u)",static_cast<unsigned>(processed.error),static_cast<unsigned>(processed.componentsCreated));
         bootLogFailure("components","Component specification processing failed");return false;
     }
-    for(const char *key:{"user_sensors","user_actuators","remote_actuators","user_resources"})bootTopology[key].set(savedTopology[key]);
+    for(const char *key:{"user_sensors","user_actuators","remote_actuators","user_resources","ble_connections"})bootTopology[key].set(savedTopology[key]);
     // The validated composed document now belongs to the immutable PSRAM product owner.
     savedTopology.clear();composed.clear();
 

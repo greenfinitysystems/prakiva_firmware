@@ -61,6 +61,67 @@ namespace prakiva {
         result += offsetBuffer;
         return result;
     }
+bool buildRemotePayload(const String &requestConfig,bool timeValid,uint32_t unixTime,const char *commandField,const double *commandValue,const String &argumentsJson,const String &argumentSchemaJson,JsonDocument &request,RemoteHttpResult &result) {
+    JsonDocument config{prakiva::psramJsonAllocator()};
+    if(deserializeJson(config,requestConfig)||!config.is<JsonObject>()){result.dependencyUnavailable=true;return false;}
+    JsonObjectConst requestSettings = config.as<JsonObjectConst>();
+    JsonObject payload = request.to<JsonObject>();
+    JsonDocument arguments{psramJsonAllocator()},schema{psramJsonAllocator()};
+    if(deserializeJson(arguments,argumentsJson)||!arguments.is<JsonObject>()||deserializeJson(schema,argumentSchemaJson)||!schema.is<JsonObject>())return false;
+    JsonObjectConst extra = requestSettings["additional_json"].as<JsonObjectConst>();
+    for (JsonPairConst field : extra)
+        payload[field.key().c_str()].set(field.value());
+    for(JsonPairConst field:arguments.as<JsonObjectConst>())payload[field.key()].set(field.value());
+    JsonArrayConst mappings = requestSettings["sensor_mappings"].as<JsonArrayConst>();
+    // Allocate only for enabled mappings; never put a full snapshot on the worker stack.
+    PsramObject<SensorSnapshot> snapshot;
+    for (JsonVariantConst item : mappings)
+    {
+        if (item["include"].is<bool>() && !item["include"].as<bool>())
+            continue;
+        const char *id = item["component_id"] | "";
+        const char *field = item["field"] | "";
+        if (!snapshot)
+        {
+            snapshot = makePsramObject<SensorSnapshot>();
+            if (!snapshot || !copySensorSnapshot(*snapshot))
+            {
+                result.dependencyUnavailable = true;
+                PRAKIVA_LOGW("HTTP", "Measurement snapshot unavailable; request suppressed");
+                return false;
+            }
+        }
+        const SensorSnapshotEntry *entry = nullptr;
+        for (size_t i = 0; i < snapshot->sensorCount; ++i)
+            if (snapshot->sensors[i].componentId == id)
+            { entry = &snapshot->sensors[i]; break; }
+        if (entry && entry->readSucceeded && entry->rawReading.valid &&
+            entry->rawReading.status == MeasurementStatus::Ok && *field)
+        {
+            const char *text = entry->rawReading.value.numericValue.c_str();
+            char *end = nullptr;
+            const double value = strtod(text, &end);
+            if (end != text && *end == '\0' && std::isfinite(value))
+            {
+                payload[field] = value;
+                continue;
+            }
+        }
+        result.dependencyUnavailable = true;
+        PRAKIVA_LOGW("HTTP", "Dependency unavailable: %s -> %s; request suppressed", id, field);
+        return false;
+    }
+    snapshot.reset(); // Release before network I/O.
+    const bool includeTime = requestSettings["include_controller_time"].isUnbound() ||
+                             requestSettings["include_controller_time"].as<bool>();
+    if (timeValid && includeTime)
+        payload["controller_time"] = isoControllerTime(unixTime);
+    if (commandField && *commandField && commandValue && std::isfinite(*commandValue))
+        payload[commandField] = *commandValue;
+    JsonDocument checked{psramJsonAllocator()};
+    if(!endpointValues(schema.as<JsonObjectConst>(),payload,checked)||request.overflowed()||measureJson(request)>ENDPOINT_BODY_LIMIT){result.dependencyUnavailable=true;return false;}
+    return true;
+}
 RemoteHttpResult executeRemoteHttpRequest(
     const String &protocol, const String &url, const String &requestConfig,
     bool timeValid, uint32_t unixTime,
@@ -72,105 +133,51 @@ RemoteHttpResult executeRemoteHttpRequest(
         return result;
     HTTPClient http;
     http.setTimeout(2000);
-                    JsonDocument config{prakiva::psramJsonAllocator()};
-                    deserializeJson(config, requestConfig);
-                    JsonObjectConst requestSettings = config.as<JsonObjectConst>();
-                    JsonDocument request{prakiva::psramJsonAllocator()};
-                    JsonObject payload = request.to<JsonObject>();
-                    JsonDocument arguments{psramJsonAllocator()},schema{psramJsonAllocator()};
-                    if(deserializeJson(arguments,argumentsJson)||!arguments.is<JsonObject>()||deserializeJson(schema,argumentSchemaJson)||!schema.is<JsonObject>())return result;
-                    JsonObjectConst extra = requestSettings["additional_json"].as<JsonObjectConst>();
-                    for (JsonPairConst field : extra)
-                        payload[field.key().c_str()].set(field.value());
-                    for(JsonPairConst field:arguments.as<JsonObjectConst>())payload[field.key()].set(field.value());
-                    JsonArrayConst mappings = requestSettings["sensor_mappings"].as<JsonArrayConst>();
-                    // Allocate only for enabled mappings; never put a full snapshot on the worker stack.
-                    PsramObject<SensorSnapshot> snapshot;
-                    for (JsonVariantConst item : mappings)
-                    {
-                        if (item["include"].is<bool>() && !item["include"].as<bool>())
-                            continue;
-                        const char *id = item["component_id"] | "";
-                        const char *field = item["field"] | "";
-                        if (!snapshot)
-                        {
-                            snapshot = makePsramObject<SensorSnapshot>();
-                            if (!snapshot || !copySensorSnapshot(*snapshot))
-                            {
-                                result.dependencyUnavailable = true;
-                                PRAKIVA_LOGW("HTTP", "Measurement snapshot unavailable; request suppressed");
-                                return result;
-                            }
-                        }
-                        const SensorSnapshotEntry *entry = nullptr;
-                        for (size_t i = 0; i < snapshot->sensorCount; ++i)
-                            if (snapshot->sensors[i].componentId == id)
-                            { entry = &snapshot->sensors[i]; break; }
-                        if (entry && entry->readSucceeded && entry->rawReading.valid &&
-                            entry->rawReading.status == MeasurementStatus::Ok && *field)
-                        {
-                            const char *text = entry->rawReading.value.numericValue.c_str();
-                            char *end = nullptr;
-                            const double value = strtod(text, &end);
-                            if (end != text && *end == '\0' && std::isfinite(value))
-                            {
-                                payload[field] = value;
-                                continue;
-                            }
-                        }
-                        result.dependencyUnavailable = true;
-                        PRAKIVA_LOGW("HTTP", "Dependency unavailable: %s -> %s; request suppressed", id, field);
-                        return result;
-                    }
-                    snapshot.reset(); // Release before network I/O.
-                    const bool includeTime = requestSettings["include_controller_time"].isUnbound() ||
-                                             requestSettings["include_controller_time"].as<bool>();
-                    if (timeValid && includeTime)
-                        payload["controller_time"] = isoControllerTime(unixTime);
-                    if (commandField && *commandField && commandValue && std::isfinite(*commandValue))
-                        payload[commandField] = *commandValue;
-                    JsonDocument checked{psramJsonAllocator()};
-                    if(!endpointValues(schema.as<JsonObjectConst>(),payload,checked)||request.overflowed()||measureJson(request)>ENDPOINT_BODY_LIMIT){result.dependencyUnavailable=true;return result;}
-                    int code = -1;
-                    String target = url;
-                    if (protocol == "http-get")
-                    {
-                        for (JsonPair field : payload)
-                        {
-                            String value;
-                            serializeJson(field.value(), value);
-                            if (field.value().is<const char *>())
-                                value = field.value().as<String>();
-                            target += (target.indexOf('?') >= 0 ? "&" : "?") +
-                                      encodedQuery(field.key().c_str()) + "=" + encodedQuery(value);
-                        }
-                    }
-                    if (target.length() <= 1800 && http.begin(target))
-                    {
-                        for(JsonPairConst header:requestSettings["headers"].as<JsonObjectConst>())http.addHeader(header.key().c_str(),header.value().as<String>());
-                        if (protocol == "http-get")
-                            code = http.GET();
-                        else if (protocol == "http-post")
-                        {
-                            http.addHeader("Content-Type", "application/json");
-                            String body;
-                            serializeJson(request, body);
-                            code = http.POST(body);
-                        }
+    JsonDocument request{psramJsonAllocator()},config{psramJsonAllocator()};
+    if(!buildRemotePayload(requestConfig,timeValid,unixTime,commandField,commandValue,argumentsJson,argumentSchemaJson,request,result))return result;
+    if(deserializeJson(config,requestConfig))return result;
+    JsonObjectConst requestSettings=config.as<JsonObjectConst>();
+    JsonObject payload=request.as<JsonObject>();
+    int code = -1;
+    String target = url;
+    if (protocol == "http-get")
+    {
+        for (JsonPair field : payload)
+        {
+            String value;
+            serializeJson(field.value(), value);
+            if (field.value().is<const char *>())
+                value = field.value().as<String>();
+            target += (target.indexOf('?') >= 0 ? "&" : "?") +
+                      encodedQuery(field.key().c_str()) + "=" + encodedQuery(value);
+        }
+    }
+    if (target.length() <= 1800 && http.begin(target))
+    {
+        for(JsonPairConst header:requestSettings["headers"].as<JsonObjectConst>())http.addHeader(header.key().c_str(),header.value().as<String>());
+        if (protocol == "http-get")
+            code = http.GET();
+        else if (protocol == "http-post")
+        {
+            http.addHeader("Content-Type", "application/json");
+            String body;
+            serializeJson(request, body);
+            code = http.POST(body);
+        }
 
-                        result.requestStarted = true;
-                        result.httpCode = code;
-                        if (code >= 200 && code < 300) {
-                            BoundedEndpointResponse response;
-                            if(http.getSize()>int(ENDPOINT_BODY_LIMIT)||http.writeToStream(&response)<0)result.httpCode=-12;
-                            else result.responseBody=std::move(response.body);
-                        }
-                        else
-                            PRAKIVA_LOGD("HTTP", "Request failed: protocol=%s code=%d", protocol.c_str(), code);
-                        http.end();
-                    }
-                    else
-                        PRAKIVA_LOGW("HTTP", "Request not started (URL length or HTTP begin failure)");
+        result.requestStarted = true;
+        result.httpCode = code;
+        if (code >= 200 && code < 300) {
+            BoundedEndpointResponse response;
+            if(http.getSize()>int(ENDPOINT_BODY_LIMIT)||http.writeToStream(&response)<0)result.httpCode=-12;
+            else result.responseBody=std::move(response.body);
+        }
+        else
+            PRAKIVA_LOGD("HTTP", "Request failed: protocol=%s code=%d", protocol.c_str(), code);
+        http.end();
+    }
+    else
+        PRAKIVA_LOGW("HTTP", "Request not started (URL length or HTTP begin failure)");
     return result;
 }
 } // namespace prakiva

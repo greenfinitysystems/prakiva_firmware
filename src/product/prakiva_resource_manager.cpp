@@ -8,6 +8,9 @@
 #include "core/prakiva_alerts.h"
 #include "components/core/prakiva_remote_http_transport.h"
 #include <WiFi.h>
+#if defined(ARDUINO)
+#include "core/prakiva_ble.h"
+#endif
 #include <cmath>
 #include <cstring>
 #include <algorithm>
@@ -41,7 +44,7 @@ bool ResourceManager::fresh(const Entry &e)const {
     return endpointFresh(e.valid,uint64_t(esp_timer_get_time())/1000ULL,e.receivedAtMs,e.declaration["stale_after_seconds"]|0U);
 }
 JsonObjectConst ResourceManager::incomingDeclaration(const char *path)const {
-    if(_ready&&path)for(size_t i=0;i<_count;++i)if(_entries->values[i].direction==Direction::In&&!strcmp(_entries->values[i].declaration["path"]|"",path))return _entries->values[i].declaration;
+    if(_ready&&path)for(size_t i=0;i<_count;++i)if(_entries->values[i].direction==Direction::In&&strcmp(_entries->values[i].declaration["protocol"]|"","ble-json")&&!strcmp(_entries->values[i].declaration["path"]|"",path))return _entries->values[i].declaration;
     return JsonObjectConst();
 }
 const char *ResourceManager::submitCommand(const char *id,JsonVariantConst value,uint32_t &sequence,JsonVariantConst arguments) {
@@ -109,6 +112,7 @@ void ResourceManager::runOut(Entry &e) {
         if(!e.owner->reserveOutgoing(e))continue;
         xSemaphoreTake(e.mutex,portMAX_DELAY);
         if(!e.busy||strcmp(e.commandStatus,"QUEUED")){xSemaphoreGive(e.mutex);continue;}
+        const uint32_t connectionGeneration=e.connectionGeneration;
         const String arguments=e.pendingArguments;
         const String debugRequest=e.pendingDebugRequest;
         e.pendingDebugRequest="";
@@ -117,6 +121,13 @@ void ResourceManager::runOut(Entry &e) {
         xSemaphoreGive(e.mutex);
         RemoteHttpResult result;const char *state="OFFLINE";
         if(otaActivationPending()||otaTrialPending())state="OTA_BUSY";
+#if defined(ARDUINO)
+        else if(protocol=="ble-json") {
+            uint32_t now=0;bool valid=getCurrentUnixTime(now);
+            result=executeBleRequest(e.declaration,debugRequest.isEmpty()?request:debugRequest,valid,now,arguments,schema);
+            state=result.dependencyUnavailable?"DEPENDENCY_UNAVAILABLE":"BLE_ERROR";
+        }
+#endif
         else if(WiFi.status()==WL_CONNECTED) {
             uint32_t now=0;bool timeValid=getCurrentUnixTime(now);
             result=executeRemoteHttpRequest(protocol,url,debugRequest.isEmpty()?request:debugRequest,timeValid,now,nullptr,nullptr,arguments,schema);
@@ -133,8 +144,10 @@ void ResourceManager::runOut(Entry &e) {
                 if(!dataOk)state="INVALID_RESPONSE";
             }
         }
-        const bool success=httpOk&&(!hasData||dataOk);
+        bool success=httpOk&&(!hasData||dataOk);
         xSemaphoreTake(e.mutex,portMAX_DELAY);
+        // An old-link completion cannot restore a cache or acknowledgement after loss.
+        if(connectionGeneration!=e.connectionGeneration){success=false;dataOk=false;state="CONNECTION_CHANGED";}
         e.state=state;e.httpCode=result.httpCode;e.valid=dataOk;e.busy=false;
         e.commandStatus=success?"SUCCEEDED":"FAILED";
         if(!e.automatic){e.completedSequence=e.sequence;e.completedSuccess=success;}
@@ -150,7 +163,9 @@ void ResourceManager::runOut(Entry &e) {
 void ResourceManager::retireIncoming(JsonObjectConst configuration) {
     for(size_t i=0;i<_count;++i) {
         Entry &e=_entries->values[i];if(e.direction!=Direction::In||!e.mutex)continue;
-        JsonDocument active{psramJsonAllocator()};active.set(e.declaration);active.remove("id");
+        JsonDocument active{psramJsonAllocator()};active.set(e.declaration);
+        // Registry metadata is not part of the persisted endpoint declaration.
+        for(const char *key:{"id","type","origin"})active.remove(key);
         const bool changed=active.as<JsonVariantConst>()!=configuration["user_resources"][e.id];
         xSemaphoreTake(e.mutex,portMAX_DELAY);e.retired=changed;
         if(changed){e.valid=false;e.state="RETIRED";}
@@ -298,6 +313,22 @@ bool ResourceManager::copyValues(const char *id,JsonDocument &target,uint32_t *t
         if(ok&&timestamp)*timestamp=e.sampleTime;
         xSemaphoreGive(e.mutex);return ok;}
     return false;
+}
+void ResourceManager::invalidateBleConnection(const char *connectionId) {
+    if(!_ready||!connectionId)return;
+    for(size_t i=0;i<_count;++i){Entry &e=_entries->values[i];
+        if(e.direction!=Direction::Out||!e.mutex||strcmp(e.declaration["protocol"]|"","ble-json")||strcmp(e.declaration["ble"]["connection_id"]|"",connectionId))continue;
+        xSemaphoreTake(e.mutex,portMAX_DELAY);
+        ++e.connectionGeneration;e.valid=false;e.completedSuccess=false;
+        // Cancel work which has not started; the owner must reassert its current intent.
+        if(e.busy&&!strcmp(e.commandStatus,"QUEUED")){
+            e.busy=false;e.pendingArguments="";e.pendingDebugRequest="";
+            if(!e.automatic)e.completedSequence=e.sequence;
+            e.commandStatus="FAILED";
+        }
+        e.state="DISCONNECTED";
+        xSemaphoreGive(e.mutex);
+    }
 }
 bool ResourceManager::commandCompleted(const char *id,uint32_t sequence,bool &success)const {
     for(size_t i=0;i<_count;++i){const Entry &e=_entries->values[i];if(!id||strcmp(e.id,id)||e.direction!=Direction::Out||!e.mutex)continue;

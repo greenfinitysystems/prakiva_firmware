@@ -9,7 +9,8 @@ Both can expose cached business data. Neither directly modifies a sensor or actu
 
 Each entry in `configuration.user_resources` must carry `contract_version:2`.
 IDs and field names remain ASCII identifiers, at most 64 characters. Existing capacity
-is eight user endpoints. Protocols are `http-get` and `http-post`; HTTP only.
+is eight user endpoints. Protocols are `http-get`, `http-post` and `ble-json`. See [BLE transport](ble-endpoints.md)
+for saved connections, the GATT message contract and BLE-specific limits.
 
 ```json
 {
@@ -96,7 +97,8 @@ of owner login sessions. Success is HTTP 200 with the configured response plus
 
 Wrong key: 401. Wrong method: 405. Invalid business fields: 400. Body over 4096 bytes:
 413. Unsupported POST content type: 415. Flood limit: 429 plus `Retry-After` seconds.
-Removed/changed incoming declaration pending reboot: 410. OTA admission/initialization
+Removed/changed incoming declaration pending reboot: 410. Policy-only Apply keeps
+unchanged IN routes/caches active; comparison excludes registry-only id/type/origin metadata. OTA admission/initialization
 unavailable: 503. Unknown path: 404. Incoming POST does not support chunked transfer.
 Keys are compared without byte-by-byte early exit and are not placed in error bodies.
 

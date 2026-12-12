@@ -16,7 +16,7 @@ def main():
     subprocess.run([*common, str(ROOT / "src/product/prakiva_endpoint_contract.cpp"), str(ROOT / "src/product/prakiva_resource_manager.cpp"), str(ROOT / "tools/tests/endpoint_runtime_test.cpp"), "-o", str(runtime)], check=True)
     subprocess.run([str(runtime)], check=True, timeout=20, cwd=ROOT)
     contract = BUILD / "endpoint-contract.exe"
-    subprocess.run([str(compiler), "c++", "-O2", "-DPRAKIVA_HOST_TEST", "-I" + str(ROOT / "include"), "-I" + str(ROOT / ".pio/libdeps/esp32-s3-devkitc-1/ArduinoJson/src"), str(ROOT / "src/product/prakiva_endpoint_contract.cpp"), str(ROOT / "tools/tests/endpoint_contract_test.cpp"), "-o", str(contract)], check=True)
+    subprocess.run([str(compiler), "c++", "-O2", "-DPRAKIVA_HOST_TEST", "-I" + str(ROOT / "include"), "-I" + str(ROOT / ".pio/libdeps/esp32-s3-devkitc-1/ArduinoJson/src"), str(ROOT / "src/product/prakiva_endpoint_contract.cpp"), str(ROOT / "src/product/prakiva_ble_contract.cpp"), str(ROOT / "tools/tests/endpoint_contract_test.cpp"), "-o", str(contract)], check=True)
     subprocess.run([str(contract)], check=True, timeout=20, cwd=ROOT)
 
 

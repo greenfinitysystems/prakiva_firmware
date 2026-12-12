@@ -1,6 +1,7 @@
 #include "core/prakiva_psram_allocator.h"
 #include "product/prakiva_user_resource_config.h"
 #include "product/prakiva_endpoint_contract.h"
+#include "product/prakiva_ble_contract.h"
 namespace prakiva {
 namespace {
 bool identifier(const String &s) {
@@ -11,7 +12,7 @@ bool identifier(const String &s) {
     }
     return true;
 }
-bool protocolSupported(const String &p) { return p=="http-get" || p=="http-post"; }
+bool protocolSupported(const String &p) { return p=="http-get" || p=="http-post" || p=="ble-json"; }
 bool fail(String &error, const String &id, const char *reason) { error=String("User resource '")+id+"': "+reason; return false; }
 }
 bool validateUserResourceCapabilities(JsonVariantConst c, size_t productCount) {
@@ -19,19 +20,21 @@ bool validateUserResourceCapabilities(JsonVariantConst c, size_t productCount) {
     if (!c.is<JsonObjectConst>() || !c["max_instances"].is<unsigned int>() || !c["supported_protocols"].is<JsonArrayConst>()) return false;
     if (productCount > MAX_RESOURCE_INSTANCES || c["max_instances"].as<unsigned int>() > MAX_RESOURCE_INSTANCES-productCount) return false;
     JsonArrayConst protocols=c["supported_protocols"].as<JsonArrayConst>();
-    if (protocols.size()==0 || protocols.size()>2) return false;
-    bool get=false, post=false;
+    if (protocols.size()==0 || protocols.size()>3) return false;
+    bool get=false, post=false, ble=false;
     for (JsonVariantConst p: protocols) {
         if (!p.is<const char *>()) return false;
         String name=p.as<String>();
         if (!protocolSupported(name)) return false;
         if (name=="http-get") { if(get) return false; get=true; }
+        else if(name=="ble-json") {if(ble)return false;ble=true;}
         else { if(post) return false; post=true; }
     }
     return true;
 }
 bool validateUserResourceConfiguration(JsonObjectConst config, JsonVariantConst caps,
     const ResourceRegistry &resources, const ComponentRegistry &components, String &error, JsonArrayConst proposedComponents) {
+    std::string bleError;if(!validateBleConfiguration(config,bleError)){error=bleError.c_str();return false;}
     auto declared=[&](const char *id,bool sensor)->bool {
         if(!proposedComponents.isNull()) {for(JsonObjectConst c:proposedComponents)if(String(c["id"]|"")==id && (!sensor||String(c["component_type"]|"")=="sensor"))return true;return false;}
         auto *c=components.find(id);return c&&(!sensor||c->asSensorDriver());

@@ -4,9 +4,11 @@
 #include <cstdlib>
 namespace prakiva {
 void RemoteHttpActuatorDriver::refresh() {
-    if (!_pending) return;
+    // A successful acknowledgement may subsequently be revoked by transport loss.
+    if (!_pending && !_accepted.isValid()) return;
     bool success=false;
     if (resourceManager.commandCompleted(_id.c_str(), _sequence, success)) {
+        if (success && !_pending)return;
         if (success) {_accepted=_submitted;_needsSafe=_safeRequested||(_retiring && _submitted.numericValue.toDouble()!=_safe);}
         else {_accepted=NumericValue{};_needsSafe=true;_recoverCommand=true;}
         _pending=false;

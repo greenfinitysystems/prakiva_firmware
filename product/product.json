@@ -531,7 +531,8 @@
     "max_instances": 8,
     "supported_protocols": [
       "http-get",
-      "http-post"
+      "http-post",
+      "ble-json"
     ]
   },
   "user_component_capabilities": {

@@ -102,13 +102,20 @@ bool validateEndpointDeclaration(JsonObjectConst r,std::string &error) {
     if(r["contract_version"]!=ENDPOINT_CONTRACT_VERSION)return fail("contract_version must be 2");
     const std::string direction=r["direction"]|"",protocol=r["protocol"]|"";
     if(direction!="in"&&direction!="out")return fail("direction must be in or out");
-    if(protocol!="http-get"&&protocol!="http-post")return fail("unsupported protocol");
+    if(protocol!="http-get"&&protocol!="http-post"&&protocol!="ble-json")return fail("unsupported protocol");
     for(JsonPairConst field:r) {
         const std::string key=field.key().c_str();
-        if(key!="contract_version"&&key!="direction"&&key!="protocol"&&key!="endpoint_uri"&&key!="path"&&key!="secret_key"&&key!="request"&&key!="returns"&&key!="arguments"&&key!="command_field"&&key!="poll_interval_seconds"&&key!="flood_control_seconds"&&key!="stale_after_seconds"&&key!="response") return fail("unknown declaration field");
+        if(key!="contract_version"&&key!="direction"&&key!="protocol"&&key!="endpoint_uri"&&key!="path"&&key!="secret_key"&&key!="request"&&key!="returns"&&key!="arguments"&&key!="command_field"&&key!="poll_interval_seconds"&&key!="flood_control_seconds"&&key!="stale_after_seconds"&&key!="response"&&key!="ble") return fail("unknown declaration field");
     }
     if(!fieldsValid(r["returns"])||!fieldsValid(r["arguments"]))return fail("invalid business field or argument declarations");
     for(const char *key:{"poll_interval_seconds","flood_control_seconds","stale_after_seconds"})if(!r[key].isUnbound()&&(!r[key].is<uint32_t>()||r[key].as<uint32_t>()>86400U||(std::string(key)!="stale_after_seconds"&&r[key].as<uint32_t>()>3600U)))return fail("invalid endpoint timing");
+    if(protocol=="ble-json"&&direction=="out") {
+        JsonObjectConst ble=r["ble"].as<JsonObjectConst>();
+        const std::string path=ble["path"]|"",key=ble["secret_key"]|"";
+        if(ble.isNull()||ble.size()!=3||!identifier(ble["connection_id"]|"")||path.size()<2||path.size()>65||path[0]!='/'||!identifier(path.c_str()+1)||key.empty()||key.size()>128)return fail("Invalid BLE connection, remote path or endpoint key");
+        if(!r["endpoint_uri"].isUnbound()||r["request"]["headers"].size())return fail("BLE does not use HTTP URLs or headers");
+    } else if(!r["ble"].isUnbound())return fail("BLE connection settings apply only to BLE OUT endpoints");
+    if(protocol=="ble-json"&&direction=="in"&&measureJson(r["response"])>320)return fail("BLE response exceeds 320 bytes");
     if(direction=="out") {
         JsonVariantConst headers=r["request"]["headers"];
         if(!headers.isUnbound()&&(!headers.is<JsonObjectConst>()||headers.size()>8||measureJson(headers)>1024))return fail("invalid HTTP headers");
@@ -125,7 +132,7 @@ bool validateEndpointDeclaration(JsonObjectConst r,std::string &error) {
             }
         }
         const std::string uri=r["endpoint_uri"]|"";
-        if(uri.size()<=7||uri.size()>256||uri.rfind("http://",0)!=0)return fail("invalid HTTP endpoint URI");
+        if(protocol!="ble-json"&&(uri.size()<=7||uri.size()>256||uri.rfind("http://",0)!=0))return fail("invalid HTTP endpoint URI");
         for(unsigned char c:uri)if(c<=32)return fail("invalid URI whitespace");
         if(!r["path"].isUnbound()||!r["secret_key"].isUnbound()||!r["response"].isUnbound())return fail("OUT cannot declare incoming route credentials or response");
         const char *command=r["command_field"]|"";

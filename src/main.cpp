@@ -1,5 +1,6 @@
 #include "core/prakiva_log.h"
 #include "core/prakiva_debug.h"
+#include "core/prakiva_ble.h"
 #include "scripting/prakiva_procedures.h"
 #include "core/prakiva_network_monitor.h"
 #include "scripting/prakiva_functions.h"
@@ -219,6 +220,8 @@ void setup()
     else
         prakiva::bootLogInfo("data_acquisition", "Sensor acquisition initialized");
 
+    if(!prakiva::beginBle())prakiva::bootLogWarning("ble","BLE transport initialization failed");
+
     // Endpoint state is initialized after acquisition; OUT workers operate independently; IN routes publish caches.
     const bool resourcesOk = prakiva::resourceManager.begin(prakiva::productResourceRegistry());
     if (!resourcesOk) {
@@ -308,6 +311,7 @@ void loop()
     if(!prakiva::debugActive())prakiva::scheduler.step();
     prakiva::markLoopStage(prakiva::LoopStage::Scheduler);
     prakiva::recordControlDuration(esp_timer_get_time() - loopStart);
+    prakiva::serviceBle();
     prakiva::handleWifiApi();
     prakiva::markLoopStage(prakiva::LoopStage::WifiApi);
     prakiva::updateNetworkMonitor();

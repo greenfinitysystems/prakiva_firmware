@@ -2,6 +2,7 @@
 #undef NDEBUG
 #endif
 #include "product/prakiva_endpoint_contract.h"
+#include "product/prakiva_ble_contract.h"
 #include <fstream>
 #include <cassert>
 #include <cstdio>
@@ -60,5 +61,8 @@ int main(){
     policies["functions"].remove("decision");assert(!validateEndpointPolicies(policies.as<JsonObjectConst>(),caps.as<JsonArrayConst>(),error));
     source["resource_id"]="incoming";source["return_field"]="value";
     policies["user_resources"].remove("incoming");assert(!validateEndpointPolicies(policies.as<JsonObjectConst>(),caps.as<JsonArrayConst>(),error));
+    std::ifstream bleFile("tools/tests/ble-contract-cases.json");std::stringstream bleText;bleText<<bleFile.rdbuf();JsonDocument bleCases;assert(!deserializeJson(bleCases,bleText.str()));
+    for(JsonObjectConst fixture:bleCases.as<JsonArrayConst>()){bool actual=validateBleConfiguration(fixture["configuration"],error);if(actual!=fixture["valid"].as<bool>()){fprintf(stderr,"BLE fixture failed: %s / %s\n",fixture["name"]|"",error.c_str());return 1;}}
+    puts("BLE declared connections passed: replacement, capacity, duplicate/address validation and endpoint reference integrity.");
     puts("Endpoint shared contracts passed: migration parity/idempotence, direction/data independence, incoming route security, scalar schemas, required/mapped arguments, source eligibility and safe policy references.");
 }

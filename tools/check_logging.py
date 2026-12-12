@@ -23,6 +23,7 @@ def main():
     assert invalid.returncode and 'PRAKIVA_LOG_LEVEL must be' in invalid.stderr
     for folder in ['src','include','product','examples']:
         for file in (ROOT/folder).rglob('*'):
+            if '.pio' in file.relative_to(ROOT).parts:continue # Standalone example build/dependency output is generated.
             if file.suffix not in ('.cpp','.h') or file.name=='prakiva_log.h':continue
             source=file.read_text(encoding='utf-8-sig')
             assert not re.search(r'Serial\.(?:print|printf|println)\s*\(|serializeJson\s*\([^;]*\bSerial\b',source),f'Direct serial log in {file}'

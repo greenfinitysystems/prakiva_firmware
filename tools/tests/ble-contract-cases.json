@@ -1,0 +1,244 @@
+[
+  {
+    "name": "saved connection reference",
+    "valid": true,
+    "configuration": {
+      "ble_connections": {
+        "companion": {
+          "name": "Companion",
+          "address": "aa:bb:cc:dd:ee:ff",
+          "address_type": 0
+        }
+      },
+      "user_resources": {
+        "temperature": {
+          "contract_version": 2,
+          "direction": "out",
+          "protocol": "ble-json",
+          "ble": {
+            "connection_id": "companion",
+            "path": "/temperature",
+            "secret_key": "test-key"
+          },
+          "returns": {
+            "temperature": "float"
+          },
+          "poll_interval_seconds": 8
+        }
+      }
+    }
+  },
+  {
+    "name": "replacement retains endpoint identity",
+    "valid": true,
+    "configuration": {
+      "ble_connections": {
+        "companion": {
+          "name": "Companion",
+          "address": "aa:bb:cc:dd:ee:01",
+          "address_type": 0
+        }
+      },
+      "user_resources": {
+        "temperature": {
+          "contract_version": 2,
+          "direction": "out",
+          "protocol": "ble-json",
+          "ble": {
+            "connection_id": "companion",
+            "path": "/temperature",
+            "secret_key": "test-key"
+          },
+          "returns": {
+            "temperature": "float"
+          },
+          "poll_interval_seconds": 8
+        }
+      }
+    }
+  },
+  {
+    "name": "missing connection",
+    "valid": false,
+    "configuration": {
+      "ble_connections": {},
+      "user_resources": {
+        "temperature": {
+          "contract_version": 2,
+          "direction": "out",
+          "protocol": "ble-json",
+          "ble": {
+            "connection_id": "companion",
+            "path": "/temperature",
+            "secret_key": "test-key"
+          },
+          "returns": {
+            "temperature": "float"
+          },
+          "poll_interval_seconds": 8
+        }
+      }
+    }
+  },
+  {
+    "name": "unknown connection field",
+    "valid": false,
+    "configuration": {
+      "ble_connections": {
+        "companion": {
+          "name": "Companion",
+          "address": "aa:bb:cc:dd:ee:ff",
+          "address_type": 0,
+          "extra": true
+        }
+      },
+      "user_resources": {
+        "temperature": {
+          "contract_version": 2,
+          "direction": "out",
+          "protocol": "ble-json",
+          "ble": {
+            "connection_id": "companion",
+            "path": "/temperature",
+            "secret_key": "test-key"
+          },
+          "returns": {
+            "temperature": "float"
+          },
+          "poll_interval_seconds": 8
+        }
+      }
+    }
+  },
+  {
+    "name": "invalid address",
+    "valid": false,
+    "configuration": {
+      "ble_connections": {
+        "companion": {
+          "name": "Companion",
+          "address": "not-an-address",
+          "address_type": 0
+        }
+      },
+      "user_resources": {
+        "temperature": {
+          "contract_version": 2,
+          "direction": "out",
+          "protocol": "ble-json",
+          "ble": {
+            "connection_id": "companion",
+            "path": "/temperature",
+            "secret_key": "test-key"
+          },
+          "returns": {
+            "temperature": "float"
+          },
+          "poll_interval_seconds": 8
+        }
+      }
+    }
+  },
+  {
+    "name": "invalid address type",
+    "valid": false,
+    "configuration": {
+      "ble_connections": {
+        "companion": {
+          "name": "Companion",
+          "address": "aa:bb:cc:dd:ee:ff",
+          "address_type": 2
+        }
+      },
+      "user_resources": {
+        "temperature": {
+          "contract_version": 2,
+          "direction": "out",
+          "protocol": "ble-json",
+          "ble": {
+            "connection_id": "companion",
+            "path": "/temperature",
+            "secret_key": "test-key"
+          },
+          "returns": {
+            "temperature": "float"
+          },
+          "poll_interval_seconds": 8
+        }
+      }
+    }
+  },
+  {
+    "name": "duplicate peer",
+    "valid": false,
+    "configuration": {
+      "ble_connections": {
+        "companion": {
+          "name": "Companion",
+          "address": "aa:bb:cc:dd:ee:ff",
+          "address_type": 0
+        },
+        "other": {
+          "name": "Companion",
+          "address": "aa:bb:cc:dd:ee:ff",
+          "address_type": 0
+        }
+      },
+      "user_resources": {
+        "temperature": {
+          "contract_version": 2,
+          "direction": "out",
+          "protocol": "ble-json",
+          "ble": {
+            "connection_id": "companion",
+            "path": "/temperature",
+            "secret_key": "test-key"
+          },
+          "returns": {
+            "temperature": "float"
+          },
+          "poll_interval_seconds": 8
+        }
+      }
+    }
+  },
+  {
+    "name": "capacity",
+    "valid": false,
+    "configuration": {
+      "ble_connections": {
+        "companion": {
+          "name": "Companion",
+          "address": "aa:bb:cc:dd:ee:ff",
+          "address_type": 0
+        },
+        "one": {
+          "name": "Companion",
+          "address": "aa:bb:cc:dd:ee:01",
+          "address_type": 0
+        },
+        "two": {
+          "name": "Companion",
+          "address": "aa:bb:cc:dd:ee:02",
+          "address_type": 0
+        }
+      },
+      "user_resources": {
+        "temperature": {
+          "contract_version": 2,
+          "direction": "out",
+          "protocol": "ble-json",
+          "ble": {
+            "connection_id": "companion",
+            "path": "/temperature",
+            "secret_key": "test-key"
+          },
+          "returns": {
+            "temperature": "float"
+          },
+          "poll_interval_seconds": 8
+        }
+      }
+    }
+  }
+]

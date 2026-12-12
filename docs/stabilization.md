@@ -10,6 +10,9 @@ Remote actuator queue acceptance is not HTTP delivery or physical feedback. The 
 retains pending and accepted commands separately. After a failed exchange it first attempts
 its destination-unit safe command, subject to endpoint pacing and bounded retry spacing.
 Once that succeeds, it requests the current policy command again, even if unchanged.
+BLE disconnects also revoke completed acknowledgements: an unchanged policy target must
+be reasserted after safe delivery, rather than assuming a rebooted peer retained its output.
+Unsent requests are cancelled and old-link completions cannot restore their caches.
 Normal commands cannot bypass safe recovery. Removing a policy defers its requested safe
 command until an outstanding operation completes; it is not lost because the queue is busy.
 Retiring/rebound destinations continue their separate old-destination safe retirement.

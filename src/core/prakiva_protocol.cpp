@@ -1,5 +1,6 @@
 #include "core/prakiva_log.h"
 #include "core/prakiva_debug.h"
+#include "core/prakiva_ble.h"
 #include "scripting/prakiva_procedures.h"
 #include "product/prakiva_channel_contract.h"
 #include "product/prakiva_endpoint_contract.h"
@@ -154,6 +155,8 @@ namespace prakiva
             operations["start_procedure"] = true;
             operations["cancel_procedure"] = true;
             operations["prepare_configuration"] = true;
+            for(const char *op:{"get_ble_status","start_ble_scan","test_ble_connection"})operations[op]=true;
+            data["ble_capabilities"]["contract_version"]=1;data["ble_capabilities"]["max_connections"]=2;data["ble_capabilities"]["max_message_bytes"]=512;
             operations["get_resources"] = true;
             operations["get_resource"] = true;
             operations["invoke_resource"] = true;
@@ -1145,6 +1148,13 @@ namespace prakiva
                 "The requested protocol version is not supported.");
         }
 
+        if(operation=="get_ble_status"||operation=="start_ble_scan"||operation=="test_ble_connection"){
+            String authError;if(!requireOwnerSession(requestId,request,authError))return authError;
+            JsonDocument response{psramJsonAllocator()};response["request_id"]=requestId;response["protocol_version"]=PROTOCOL_VERSION;response["status"]="ok";
+            if(const char *error=bleOperation(operation,request.as<JsonObjectConst>(),response["data"].to<JsonObject>()))return makeErrorResponse(requestId,error,"BLE operation could not complete.");
+            if(response.overflowed())return makeErrorResponse(requestId,"OUT_OF_MEMORY","BLE response allocation failed");
+            String output;serializeJson(response,output);return output;
+        }
         if(operation=="enter_debug"||operation=="exit_debug"||operation=="get_debug"||operation=="debug_heartbeat"||operation=="debug_acquire"||operation=="debug_override"||operation=="debug_reset"||operation=="debug_evaluate"||operation=="debug_fetch"){
             String authError;if(!requireOwnerSession(requestId,request,authError))return authError;
             JsonDocument response{psramJsonAllocator()};response["request_id"]=requestId;response["protocol_version"]=PROTOCOL_VERSION;response["status"]="ok";

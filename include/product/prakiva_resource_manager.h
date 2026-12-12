@@ -32,6 +32,8 @@ public:
     int receive(const char *path, const char *protocol, const char *key, const String &body, JsonDocument &response, uint32_t &retryMs, bool admitted = false);
     void retireIncoming(JsonObjectConst configuration);
     bool readNumeric(const char *id, const char *field, double &value, uint32_t &timestamp) const;
+    // Owner-loop transport loss invalidates caches and acknowledgements for this peer.
+    void invalidateBleConnection(const char *connectionId);
     bool commandCompleted(const char *id, uint32_t sequence, bool &success) const;
     // Copy optional script status and usable business values under the same lock; no I/O.
     bool copyValues(const char *id, JsonDocument &target, uint32_t *timestamp = nullptr, JsonObject status = JsonObject(), JsonObject sample = JsonObject()) const;
@@ -58,6 +60,7 @@ private:
         uint32_t lastDuration = 0, maxDuration = 0;
         String pendingArguments;
         String pendingDebugRequest;
+        uint32_t connectionGeneration = 0;
         uint32_t sequence = 0;
         uint32_t completedSequence = 0;
         bool completedSuccess = false, automatic = false;
