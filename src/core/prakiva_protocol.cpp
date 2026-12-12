@@ -1,4 +1,5 @@
 #include "core/prakiva_log.h"
+#include "core/prakiva_debug.h"
 #include "scripting/prakiva_procedures.h"
 #include "product/prakiva_channel_contract.h"
 #include "product/prakiva_endpoint_contract.h"
@@ -142,6 +143,8 @@ namespace prakiva
             JsonObject operations = data["operations"].to<JsonObject>();
             operations["get_capabilities"] = true;
             operations["get_system_diagnostics"] = true;
+            for(const char *op:{"enter_debug","exit_debug","get_debug","debug_heartbeat","debug_acquire","debug_override","debug_reset","debug_evaluate","debug_fetch"})operations[op]=true;
+            data["debug_contract_version"]=1;data["debug_capabilities"]["phased_workflow"]=true;data["debug_capabilities"]["recalculate"]=true;data["debug_capabilities"]["call_endpoint"]=true;
             operations["get_functions"] = true;
             operations["get_procedures"] = true;
             operations["get_events"] = true;
@@ -1142,6 +1145,17 @@ namespace prakiva
                 "The requested protocol version is not supported.");
         }
 
+        if(operation=="enter_debug"||operation=="exit_debug"||operation=="get_debug"||operation=="debug_heartbeat"||operation=="debug_acquire"||operation=="debug_override"||operation=="debug_reset"||operation=="debug_evaluate"||operation=="debug_fetch"){
+            String authError;if(!requireOwnerSession(requestId,request,authError))return authError;
+            JsonDocument response{psramJsonAllocator()};response["request_id"]=requestId;response["protocol_version"]=PROTOCOL_VERSION;response["status"]="ok";
+            if(const char *error=debugOperation(operation,request.as<JsonObjectConst>(),response["data"].to<JsonObject>()))return makeErrorResponse(requestId,error,"Debug operation could not complete. Inspect controller state and retry.");
+            if(response.overflowed())return makeErrorResponse(requestId,"OUT_OF_MEMORY","Debug response allocation failed");
+            String output;serializeJson(response,output);return output;
+        }
+        if(debugActive()&&(operation=="set_configuration"||operation=="set_capability"||operation=="invoke_actuator"||operation=="invoke_resource"||operation=="start_procedure"||operation=="begin_ota"||operation=="set_sensor_calibration"||operation=="clear_sensor_calibration"||operation=="set_wifi_config"||operation=="set_system_timing"||operation=="sync_time_phone"||operation=="sync_time_ntp"||operation=="set_schedule_offset"||operation=="factory_reset_controller"||operation=="reset_controller")){
+            String authError;if(!requireOwnerSession(requestId,request,authError))return authError;
+            return makeErrorResponse(requestId,"DEBUG_ACTIVE","Exit debug mode before changing controller configuration or dispatching commands.");
+        }
         // Central OTA admission control. Keep autonomous execution independent.
         // Recovery/claim and slave operations have their own credential models;
         // reject them without invoking their handlers while interlocked.

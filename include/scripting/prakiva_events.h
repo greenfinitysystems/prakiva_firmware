@@ -38,6 +38,8 @@ class EventRuntime {
         return true;
     }
 public:
+    bool copyState(JsonDocument &out)const{return out.set(state);}
+    bool restoreState(JsonVariantConst value){return state.set(value);}
     bool retainUnchanged(const EventRuntime &previous,JsonObjectConst lastImage=JsonObjectConst()) {
         for(JsonPairConst event:declarations.as<JsonObjectConst>()) {
             if(event.value()==previous.declarations[event.key()]&&!previous.state[event.key()].isUnbound())state[event.key()].set(previous.state[event.key()]);

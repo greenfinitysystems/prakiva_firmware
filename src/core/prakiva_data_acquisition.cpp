@@ -90,6 +90,25 @@ bool copySensorSnapshot(SensorSnapshot &out) {
     return true;
 }
 bool dataAcquisitionReady(){return ready;}
+void restartAcquisitionCadence(){acquired=false;serviced=false;}
+bool acquireDebugSensors(SensorSnapshot &out) {
+    if(!ready||!state)return false;
+    out=state->currentSnapshot;
+    out.monotonicMilliseconds=uint64_t(esp_timer_get_time())/1000ULL;
+    readDateTime(out.datetime);
+    for(size_t i=0;i<count;++i){
+        drivers[i]->update();
+        auto &entry=out.sensors[i];SensorValue value;
+        entry.readSucceeded=drivers[i]->get(value);
+        entry.rawReading=value;entry.reading=value;
+        entry.sampleId=nextAcquisitionSampleId();
+        const auto &previous=state->nativeProgress[i];
+        entry.sampleAtMs=previous.valid&&previous.timestamp==value.timestamp&&previous.numeric==value.value.numericValue?previous.capturedAt:out.monotonicMilliseconds;
+        entry.freshnessKnown=value.timestamp!=0;
+        entry.freshnessLimitMs=std::max<uint32_t>(15000,controllerCycleSeconds()*2000+4000);
+    }
+    return true;
+}
 bool copySnapshotDateTime(SystemDateTimeValue &out) {
     SnapshotLock lock;
     if (!lock || !ready) return false;

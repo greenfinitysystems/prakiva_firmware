@@ -1,4 +1,5 @@
 #include "core/prakiva_log.h"
+#include "core/prakiva_debug.h"
 #include "scripting/prakiva_procedures.h"
 #include "core/prakiva_network_monitor.h"
 #include "scripting/prakiva_functions.h"
@@ -293,17 +294,18 @@ void loop()
 {
     const uint64_t loopStart = esp_timer_get_time();
     prakiva::beginLoopTiming(loopStart);
-    updateActuators();
+    prakiva::updateDebug();
+    if(!prakiva::debugActive())updateActuators();
     prakiva::markLoopStage(prakiva::LoopStage::Actuators);
-    prakiva::updateProcedures();
+    if(!prakiva::debugActive())prakiva::updateProcedures();
     prakiva::markLoopStage(prakiva::LoopStage::Procedures);
-    prakiva::data_acquisition.get();
+    if(!prakiva::debugActive())prakiva::data_acquisition.get();
     prakiva::markLoopStage(prakiva::LoopStage::Acquisition);
-    prakiva::history.record();
+    if(!prakiva::debugActive())prakiva::history.record();
     prakiva::markLoopStage(prakiva::LoopStage::HistoryRecord);
     prakiva::history.flush();
     prakiva::markLoopStage(prakiva::LoopStage::HistoryFlush);
-    prakiva::scheduler.step();
+    if(!prakiva::debugActive())prakiva::scheduler.step();
     prakiva::markLoopStage(prakiva::LoopStage::Scheduler);
     prakiva::recordControlDuration(esp_timer_get_time() - loopStart);
     prakiva::handleWifiApi();

@@ -18,4 +18,11 @@ bool isFunctionSensor(const char *componentId);
 void updateFunctions(SensorSnapshot &snapshot);
 void appendFunctionStatus(JsonObject data);
 void appendFunctionCapabilities(JsonObject data);
+bool beginDebugFunctions(JsonObjectConst configuration,String &error);
+void endDebugFunctions();
+bool acquireDebugFunctions(SensorSnapshot &snapshot,JsonDocument &image);
+bool evaluateDebugFunctions(JsonDocument &image,JsonArrayConst roots,JsonObject traces,bool recalculate=false,JsonArrayConst overrides=JsonArrayConst());
+bool evaluateDebugEvents(JsonDocument &image);
+void invalidateDebugEvaluation();
+void appendDebugEventState(const char *id,JsonObject trace);
 }

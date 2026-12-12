@@ -1,4 +1,5 @@
 #include "core/prakiva_indicator.h"
+#include "core/prakiva_debug.h"
 
 #include <Adafruit_NeoPixel.h>
 
@@ -146,6 +147,7 @@ namespace prakiva
             return;
         }
 
+        if(debugActive()){render(true,pixel.Color(160,0,255));return;}
         if (currentState == IndicatorState::Operational)
         {
             render(true, colorForState(currentState));

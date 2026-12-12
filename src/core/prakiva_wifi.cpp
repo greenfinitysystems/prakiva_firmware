@@ -63,7 +63,7 @@ namespace prakiva
                 body="";rawBody=false;admitted=false;rejected=0;retry=0;
                 http.client().setTimeout(200);
                 const int code=resourceManager.admitIncoming(uri.c_str(),retry);
-                if(code){reject(http,code,code==429?"FLOOD_CONTROL":code==410?"ENDPOINT_RETIRED":"ENDPOINT_UNAVAILABLE");http.client().setTimeout(1);http.client().stop();}
+                if(code){reject(http,code,code==423?"DEBUG_ACTIVE":code==429?"FLOOD_CONTROL":code==410?"ENDPOINT_RETIRED":"ENDPOINT_UNAVAILABLE");http.client().setTimeout(1);http.client().stop();}
                 else admitted=true;
                 return true;
             }

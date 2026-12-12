@@ -579,6 +579,77 @@ void Scheduler::step()
     }
 }
 
+
+// Uses the production policy evaluators with caller-owned shadow state. Never
+// calls dispatch, driver update, procedure start, or reads endpoint workers.
+bool Scheduler::preview(const char *capability,const char *channel,const SensorSnapshot &snapshot,JsonObjectConst image,JsonObject shadow,JsonObject trace) const {
+    const RuntimePolicy *policy=nullptr;
+    for(size_t i=0;i<_activePolicyCount;++i)if(_policies[i].capabilityId==capability&&_policies[i].channelId==channel){policy=&_policies[i];break;}
+    trace["delivery"]="PREVIEW_ONLY";
+    if(!policy){trace["valid"]=false;trace["error"]="No active policy on this channel";return true;}
+    const auto &r=*policy;JsonObjectConst settings=_policyDocument["policies"][r.policyDataIndex];
+    trace["policy"]=r.policyType;trace["settings"].set(settings);
+    JsonObject inputs=trace["inputs"].to<JsonObject>();
+    auto resolved=productCapabilityResolver().resolve(capability,channel);
+    trace["component_id"]=resolved.componentId;trace["value_type"]=resolved.declaredValueType;
+    if(!resolved.isOperational()){trace["valid"]=false;trace["error"]="Destination unavailable";return true;}
+    if(!shadow["initialized"].as<bool>()){
+        shadow["initialized"]=true;shadow["has_desired"]=r.hasDesired;shadow["desired"]=r.desired;
+        shadow["failure_active"]=r.inputFailure.failing;shadow["failure_since"]=r.inputFailure.since;
+        EvaluatorState old;const String key=r.capabilityId+"."+r.channelId;_runtimeStates.get(key.c_str(),old);
+        shadow["version"]=old.version;shadow["size"]=old.size;
+        for(size_t n=0;n<old.size;++n)shadow["bytes"][n]=old.bytes[n];
+    }
+    PolicyEvaluationResult result;bool safe=false;double command=0;
+    const PolicyEvaluationContext context{snapshot,snapshot.monotonicMilliseconds,image["resources"].as<JsonObjectConst>()};
+    if(r.policyType=="event_control"){
+        const char *flip=settings["flip_event"]|"",*flop=settings["flop_event"]|"";
+        inputs[flip].set(image["events"][flip]);if(*flop)inputs[flop].set(image["events"][flop]);
+        const bool on=image["events"][flip]["valid"]==true&&image["events"][flip]["flag"]==true;
+        const bool off=*flop&&image["events"][flop]["valid"]==true&&image["events"][flop]["flag"]==true;
+        inputs["previous_desired"]=shadow["has_desired"]==true?shadow["desired"].as<double>():settings["initial_value"].as<double>();
+        result.valid=true;result.hasOutcome=resolved.declaredValueType!="trigger"||on||off;
+        result.outcome=off?(settings["flop_value"]|0.0):on?(settings["flip_value"]|1.0):inputs["previous_desired"].as<double>();
+        trace["reason"]=off?"Flop event fired (takes precedence)":on?"Flip event fired":"No event fired; retain desired command";
+        if(resolved.declaredValueType!="trigger"){shadow["desired"]=result.outcome;shadow["has_desired"]=true;}
+    }else if(r.policyType==POLICY_RESOURCE_VALUE){
+        JsonObjectConst source=settings["source"];const char *id=source["resource_id"]|"",*field=source["return_field"]|"";
+        JsonVariantConst v=!strncmp(id,"function:",9)?image["functions"][id+9][field]:image["resources"][id][field];
+        inputs[id][field].set(v);safe=!v.is<double>()||v.is<bool>()||!isfinite(v.as<double>());
+        command=safe?(settings["safe_value"]|0.0):v.as<double>();result.valid=result.hasOutcome=true;
+        result.outcome=command;trace["reason"]=safe?"Source unavailable; configured safe fallback":"Source value selected";
+    }else if(r.policyType==POLICY_MANUAL_BINARY){
+        inputs["manual_on"].set(settings["manualOn"]);result.valid=result.hasOutcome=true;result.outcome=settings["manualOn"]==true?1:0;
+    }else if(r.policyType==CALENDAR_POLICY){
+        trace["valid"]=false;trace["error"]="Legacy calendar policy preview is unavailable; use a schedule event";return true;
+    }else{
+        const auto *evaluator=_evaluators.find(r.policyType.c_str());
+        if(!evaluator){trace["valid"]=false;trace["error"]="Policy evaluator unavailable";return true;}
+        EvaluatorState prior;prior.version=shadow["version"]|0U;prior.size=std::min<size_t>(shadow["size"]|0U,sizeof(prior.bytes));
+        for(size_t n=0;n<prior.size;++n)prior.bytes[n]=shadow["bytes"][n]|0U;
+        if(r.policyType==POLICY_THRESHOLD_RULES){const char *id=settings["sensorComponentId"]|"";if(*id)inputs[id].set(image["sensors"][id]);else inputs["source"].set(image["resources"][settings["resource_id"].as<const char*>()]);}
+        else inputs["clock"].set(image["clock"]);
+        result=evaluator->evaluate(settings,context,prior);
+        if(!result.valid&&r.policyType==POLICY_THRESHOLD_RULES){
+            InputFailureState failure;failure.failing=shadow["failure_active"]|false;failure.since=shadow["failure_since"]|uint64_t(0);
+            safe=inputFailureCommand(settings,snapshot.monotonicMilliseconds,failure,command);
+            shadow["failure_active"]=failure.failing;shadow["failure_since"]=failure.since;
+            if(safe){result.hasOutcome=true;result.outcome=command;shadow["version"]=0;shadow["size"]=0;}
+            trace["reason"]=safe?"Invalid input; safe fallback due":"Invalid input; hold / failure grace not elapsed";
+        }
+        if(result.valid){shadow["failure_active"]=false;shadow["version"]=result.nextState.version;shadow["size"]=result.nextState.size;for(size_t n=0;n<result.nextState.size;++n)shadow["bytes"][n]=result.nextState.bytes[n];}
+    }
+    trace["valid"]=result.valid;trace["has_command"]=result.hasOutcome;trace["safe_fallback"]=safe;
+    if(!result.valid&&!safe)trace["error"]="Input unavailable or policy cannot evaluate";
+    if(result.hasOutcome){
+        double normalized=0;channelCommand(result.outcome,resolved.declaredValueType=="binary"||resolved.declaredValueType=="trigger",normalized);
+        trace["outputs"]["calculated"]=result.outcome;trace["outputs"]["command"]=normalized;
+        double physical=normalized;if(resolved.declaredValueType!="trigger")actuatorTarget(normalized,resolved.hasMinimum?resolved.minimum:0,resolved.hasMaximum?resolved.maximum:1,resolved.declaredValueType=="binary",physical);
+        trace["outputs"]["destination_value"]=physical;
+    }
+    return true;
+}
+
 bool Scheduler::ready() const { return _initialized; }
 size_t Scheduler::activePolicyCount() const { return _activePolicyCount; }
 

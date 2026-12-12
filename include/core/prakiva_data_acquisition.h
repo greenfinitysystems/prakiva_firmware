@@ -40,6 +40,9 @@ public:
 extern DataAcquisitionService data_acquisition;
 bool copySensorSnapshot(SensorSnapshot &out);
 bool dataAcquisitionReady();
+// Read native drivers once into caller-owned storage; no publication/history/policies.
+bool acquireDebugSensors(SensorSnapshot &out);
+void restartAcquisitionCadence();
 // Live schedule clock for calendar observation; does not publish/acquire sensors.
 bool copySnapshotDateTime(SystemDateTimeValue &out);
 void updateDataAcquisition();

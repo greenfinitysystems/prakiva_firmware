@@ -61,6 +61,10 @@ struct Runtime {
     uint64_t capturedAtMs=0;
     String sampleId;
     JsonDocument lastSuccessfulValues{psramJsonAllocator()};
+    JsonDocument eventCycleState{psramJsonAllocator()};
+    JsonDocument debugNextEventState{psramJsonAllocator()};
+    bool hasDebugEventEvaluation=false;
+    JsonObject debugReads;
     char lookupError[256]={};
     JsonVariantConst handles[256];
     uint8_t scopes[256]{};
@@ -85,6 +89,7 @@ struct Runtime {
 };
 std::unique_ptr<Runtime> runtime;
 std::unique_ptr<Runtime> preparedRuntime;
+std::unique_ptr<Runtime> debugRuntime;
 uint64_t controlImageSequence=0;
 void *resize(void *ptr,size_t bytes) {
     if(!bytes) { heap_caps_free(ptr); return nullptr; }
@@ -100,12 +105,19 @@ bool read(void *context,unsigned handle,const char *key,ScriptValue &out) {
     r.lookupError[0]=0;
     if(handle>=r.handleCount) return false;
     JsonVariantConst parent=r.handles[handle];
+    // raw_value is observer metadata in debug responses, not a new Lua input.
+    if(handle&&r.parents[handle]<r.handleCount&&r.scopes[r.parents[handle]]==1&&!strcmp(key,"raw_value"))return lookupFailure(r,handle,key,"Unavailable snapshot field");
     if((r.scopes[handle]==3||r.scopes[handle]==6) && !snapshotEndpointAccess(r.scopes[handle],key,r.listed("resource_dependencies",key)))return lookupFailure(r,handle,key,"Undeclared endpoint dependency");
     if(r.scopes[handle]==1 && (r.config["sensor_units"][key].isUnbound() || !r.listed("sensor_dependencies",key)))return lookupFailure(r,handle,key,"Unknown or undeclared sensor dependency");
     if(r.scopes[handle]==4 && (r.config["actuator_ids"][key].isUnbound() || !r.listed("actuator_dependencies",key)))return lookupFailure(r,handle,key,"Unknown or undeclared actuator dependency");
     if(r.scopes[handle]==2 && !r.listed("dependencies",key))return lookupFailure(r,handle,key,"Undeclared function dependency");
     JsonVariantConst value=parent[key];
     if(value.isNull() || value.isUnbound())return lookupFailure(r,handle,key,"Unavailable snapshot field");
+    if(!r.debugReads.isNull()&&!value.is<JsonObjectConst>()){
+        String path=key;
+        for(unsigned depth=0,h=handle;h&&h<r.handleCount&&depth<8;++depth){path=String(r.keys[h])+"."+path;h=r.parents[h];}
+        r.debugReads[path].set(value);
+    }
     if(value.is<JsonObjectConst>()) {
         for(unsigned i=1;i<r.handleCount;++i) if(r.parents[i]==handle && !strcmp(r.keys[i],key)) {
             out.type=ScriptType::Object;out.object=i;return true;
@@ -301,9 +313,7 @@ bool beginFunctions(String &error) {
 bool isFunctionSensor(const char *id) {
     return runtime && *sourceFunction(runtime->config["sensor_sources"][id]);
 }
-void updateFunctions(SensorSnapshot &snapshot) {
-    if(!runtime) return;
-    Runtime &r=*runtime;
+static void updateRuntime(Runtime &r,SensorSnapshot &snapshot,bool debugging) {
     // Acquisition owns the single controller-cycle deadline. Evaluate every
     // submitted cycle so native, endpoint and derived readings advance together.
     r.capturedAtMs=snapshot.monotonicMilliseconds;
@@ -358,7 +368,7 @@ void updateFunctions(SensorSnapshot &snapshot) {
     for(size_t i=0;i<r.count;++i) {r.definitions[i].required=false;r.definitions[i].evaluated=false;r.definitions[i].valid=false;r.definitions[i].error="";}
     for(size_t i=0;i<snapshot.sensorCount;++i) {
         auto &entry=snapshot.sensors[i];
-        if(isFunctionSensor(entry.componentId.c_str())) {
+        if(*sourceFunction(r.config["sensor_sources"][entry.componentId])) {
             entry.reading=SensorValue{};entry.rawReading=SensorValue{};entry.readSucceeded=false;
             int index=r.find(sourceFunction(r.config["sensor_sources"][entry.componentId]));
             if(index>=0) markRequired(r,index);
@@ -439,10 +449,96 @@ void updateFunctions(SensorSnapshot &snapshot) {
         }
     }
     // Events are evaluated only after every derived reading is complete.
+    r.events.copyState(r.eventCycleState);
     r.events.evaluate(r.image);
     if(r.image.overflowed())r.image.remove("events");
     r.controlSnapshot=snapshot;
-    resourceManager.acquisitionCycle(); // Results become eligible in a later snapshot.
+    if(!debugging)resourceManager.acquisitionCycle(); // Results become eligible in a later snapshot.
+}
+void updateFunctions(SensorSnapshot &snapshot){if(runtime)updateRuntime(*runtime,snapshot,false);}
+bool beginDebugFunctions(JsonObjectConst configuration,String &error){
+    debugRuntime.reset(new(std::nothrow) Runtime);
+    if(!debugRuntime||!prepare(*debugRuntime,configuration,error)){debugRuntime.reset();return false;}
+    if(runtime&&!debugRuntime->events.retainUnchanged(runtime->events,runtime->image.as<JsonObjectConst>())){error="Debug event state allocation failed";debugRuntime.reset();return false;}
+    if(runtime&&!debugRuntime->eventCycleState.set(runtime->eventCycleState)){error="Debug event checkpoint allocation failed";debugRuntime.reset();return false;}
+    return true;
+}
+void endDebugFunctions(){debugRuntime.reset();}
+bool acquireDebugFunctions(SensorSnapshot &snapshot,JsonDocument &image){
+    if(!debugRuntime)return false;
+    if(debugRuntime->hasDebugEventEvaluation){
+        if(!debugRuntime->events.restoreState(debugRuntime->debugNextEventState.as<JsonVariantConst>()))return false;
+        debugRuntime->hasDebugEventEvaluation=false;
+    }
+    updateRuntime(*debugRuntime,snapshot,true);
+    return !debugRuntime->image.overflowed()&&image.set(debugRuntime->image);
+}
+bool evaluateDebugFunctions(JsonDocument &image,JsonArrayConst roots,JsonObject traces,bool recalculate,JsonArrayConst overrides){
+    if(!debugRuntime)return false;
+    auto &r=*debugRuntime;if(!r.image.set(image))return false;
+    const auto pinned=[&](const char *id){for(JsonObjectConst edit:overrides)if(edit["collection"]=="sensors"&&edit["id"]==id)return true;return false;};
+    const auto publishSensor=[&](const char *id,JsonObjectConst binding,bool sourceValid){
+        if(pinned(id))return;
+        const char *resource=binding["resource_id"]|"",*field=binding["return_field"]|"";
+        JsonVariantConst value=*sourceFunction(binding)?r.image["functions"][resource+9][field]:r.image["resources"][resource][field];
+        SensorValue raw,corrected;raw.unit=r.config["sensor_units"][id]|"n/a";
+        raw.valid=sourceValid&&(value.is<double>()||value.is<bool>());raw.status=raw.valid?MeasurementStatus::Ok:MeasurementStatus::Error;
+        if(raw.valid){raw.value.numericValue=snapshotNumber(value.is<bool>()?(value.as<bool>()?1:0):value.as<double>());raw.value.valueType=ValueType::Float64;raw.timestamp=r.image["clock"]["unix"]|0U;}
+        corrected=raw;if(raw.valid)calibration.correct(id,raw,corrected);
+        JsonObject sensor=r.image["sensors"][id].as<JsonObject>();sensor["valid"]=corrected.valid;sensor.remove("value");
+        sensor.remove("raw_value");if(corrected.valid){sensor["value"]=corrected.value.numericValue.toDouble();sensor["raw_value"]=raw.value.numericValue.toDouble();}
+        const String key=String("sensor:")+id;JsonObject trace=traces[key].to<JsonObject>();
+        trace["valid"]=corrected.valid;trace["inputs"][resource][field].set(value);trace["outputs"].set(sensor);
+        trace["reason"]=corrected.valid?"Derived reading recalculated from current debug inputs":"Source unavailable; derived reading invalid";
+    };
+    if(recalculate){
+        JsonObjectConst bindings=r.config["sensor_sources"];
+        for(JsonPairConst sensor:bindings){const char *id=sensor.key().c_str();if(pinned(id))continue;
+            if(*sourceFunction(sensor.value())){r.image["sensors"][id]["valid"]=false;r.image["sensors"][id].remove("value");}
+            else if(strncmp(sensor.value()["resource_id"]|"","local:",6))publishSensor(id,sensor.value(),true);
+        }
+    }
+    for(size_t i=0;i<r.count;++i){r.definitions[i].required=false;r.definitions[i].valid=false;}
+    // Sensors and endpoint caches terminate the debug dependency graph. Their
+    // source functions were already evaluated during acquisition.
+    auto mark=[&](auto &&self,unsigned i)->void{
+        if(r.definitions[i].required)return;
+        r.definitions[i].required=true;
+        JsonArrayConst dependencies=r.config["functions"][r.definitions[i].id]["dependencies"];
+        for(JsonVariantConst dep:dependencies){
+            int index=r.find(dep|"");if(index>=0)self(self,unsigned(index));}
+    };
+    for(JsonVariantConst root:roots){int i=r.find(root|"");if(i>=0)mark(mark,unsigned(i));else return false;}
+    r.engine->beginImage();
+    for(size_t p=0;p<r.ordered;++p){unsigned index=r.order[p];auto &d=r.definitions[index];if(!d.required)continue;
+        r.active=index;r.handleCount=1;r.handles[0]=r.image.as<JsonVariantConst>();r.scopes[0]=0;
+        const String key=String("function:")+d.id;JsonObject trace=traces[key].to<JsonObject>();
+        r.debugReads=trace["inputs"].to<JsonObject>();r.image["functions"].remove(d.id);
+        ScriptResult result;bool deps=true;
+        JsonArrayConst dependencies=r.config["functions"][d.id]["dependencies"];
+        for(JsonVariantConst dep:dependencies){int i=r.find(dep|"");if(i<0||!r.definitions[i].valid)deps=false;}
+        if(deps)r.engine->evaluate(index,d.fields,d.count,result);else strlcpy(result.error,"Function dependency failed",sizeof(result.error));
+        d.valid=result.valid;trace["valid"]=result.valid;trace["error"]=result.error;trace["duration_us"]=result.durationUs;
+        if(result.valid)for(size_t f=0;f<d.count;++f){auto out=r.image["functions"][d.id][d.fields[f].name];auto &v=result.values[f];if(v.type==ScriptType::Bool)out.set(v.boolean);else if(v.type==ScriptType::String)out.set(v.text);else out.set(v.number);}
+        trace["outputs"].set(r.image["functions"][d.id]);r.debugReads=JsonObject();
+        if(recalculate){JsonObjectConst bindings=r.config["sensor_sources"];for(JsonPairConst sensor:bindings)if(d.id==sourceFunction(sensor.value()))publishSensor(sensor.key().c_str(),sensor.value(),result.valid);}
+    }
+    return !r.image.overflowed()&&image.set(r.image);
+}
+bool evaluateDebugEvents(JsonDocument &image){
+    if(!debugRuntime)return false;
+    auto &r=*debugRuntime;
+    JsonDocument saved{psramJsonAllocator()};if(!r.events.copyState(saved))return false;
+    if(!r.events.restoreState(r.eventCycleState.as<JsonVariantConst>()))return false;
+    r.events.evaluate(image);const bool ok=!image.overflowed()&&r.events.copyState(r.debugNextEventState);
+    r.hasDebugEventEvaluation=ok;
+    return r.events.restoreState(saved.as<JsonVariantConst>())&&ok;
+}
+void invalidateDebugEvaluation(){if(debugRuntime)debugRuntime->hasDebugEventEvaluation=false;}
+void appendDebugEventState(const char *id,JsonObject trace){
+    if(!debugRuntime)return;
+    trace["inputs"]["previous_state"].set(debugRuntime->eventCycleState[id]);
+    trace["outputs"]["next_state"].set(debugRuntime->debugNextEventState[id]);
 }
 void appendFunctionCapabilities(JsonObject data) {
     data["engine"]="lua";data["version"]="5.5.1";data["max_instances"]=MAX_FUNCTIONS;

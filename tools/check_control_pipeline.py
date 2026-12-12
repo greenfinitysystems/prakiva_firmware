@@ -13,7 +13,7 @@ def main():
     compiler = host_compiler()
     common = [str(compiler), 'c++', '-O2', '-DARDUINOJSON_ENABLE_ARDUINO_STRING=1', '-I'+str(ROOT/'tools/tests/runtime-stubs'), '-I'+str(ROOT/'include'),'-I'+str(ROOT/'product'), '-I'+str(SOURCE), '-I'+str(ROOT/'.pio/libdeps/esp32-s3-devkitc-1/ArduinoJson/src')]
     files = [
-        'src/core/prakiva_data_acquisition.cpp', 'src/scripting/prakiva_functions.cpp',
+        'src/core/prakiva_debug.cpp', 'src/core/prakiva_data_acquisition.cpp', 'src/scripting/prakiva_functions.cpp',
         'src/scripting/prakiva_lua_engine.cpp', 'src/scripting/prakiva_procedures.cpp', 'src/components/core/prakiva_component_registry.cpp',
         'src/scheduler/prakiva_scheduler.cpp', 'src/scheduler/prakiva_evaluator_registry.cpp',
         'src/scheduler/prakiva_policy_state_store.cpp', 'src/scheduler/prakiva_curve_evaluators.cpp',

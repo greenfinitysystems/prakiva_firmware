@@ -1,3 +1,25 @@
+## Phased debugger contract (2026-12-11)
+
+Read docs/debugger.md. kind:inputs prepares functions/derived sensors only; kind:policies
+uses the exact prepared image without rerunning functions. Enforce revision readiness and
+retain prior control traces separately for Outdated inspection. Event-flag overrides preserve
+prepared inputs. inspect_function uses a temporary image and separate inspection result.
+Keep matching app foldable stage cards, capability gating, parsers and tests synchronized.
+
+## Frozen-snapshot debugger (2026-12-11)
+
+Read docs/debugger.md. Debug v1 pauses automatic control in the owner loop and holds
+existing outputs; never dispatch preview commands. Require idle procedures and all OUT
+work drained under the reservation gate before entry. IN returns 423/DEBUG_ACTIVE with
+no cache/counter mutations. Only explicit acquisition may queue due automatic OUT work; authenticated debug_fetch
+may issue one deliberate OUT call with validated, frozen mapped payloads. Recalculation
+(kind:pipeline) updates derived sensors/functions while preserving pins and baseline;
+it must never perform I/O. See the debugger extension contract.
+Keep the isolated Lua/event runtime, frozen sensor boundary, revision guards, PSRAM state,
+policy shadows and purple indicator aligned with the app. Lease expiry/exit cancel queued
+work, drain running work, discard debug state and force fresh production acquisition.
+Run full validation; production pipeline and endpoint tests cover debug behavior.
+
 ## Event and Lua polish (2026-12-10)
 
 Event contract v2 adds `schedule.conditions` (1-16 OR rows; fields within a row AND),
@@ -121,7 +143,7 @@ GPIO numbers below are ESP32 GPIOs, not connector positions. Keep product resour
 
 | Function | GPIO | Current implementation |
 | --- | --- | --- |
-| White / red / green / blue lighting | 4 / 5 / 6 / 7 | PWM, 5 kHz, 8-bit, input 0–100%, starts at zero |
+| White / red / green / blue lighting | 4 / 5 / 6 / 7 | PWM, 5 kHz, 8-bit, input 0â€“100%, starts at zero |
 | Fan / CO2 / heater / chiller / filter group | 14 / 15 / 16 / 17 / 18 | Active-high binary, starts LOW; spec records LED-only testing without relay/mains |
 | DS3231 RTC SDA / SCL | 8 / 9 | `Wire.begin(8, 9)` in `prakiva_time.cpp`; service pins generated from product services.rtc references |
 | DS18B20 water temperature | 10 | OneWire, first probe, asynchronous 12-bit conversion (750 ms), 2 s sample interval |
@@ -143,7 +165,7 @@ Do not infer physical driver support from a GPIO declaration alone. Check compon
 - Keep autonomous control running while the app disconnects. The loop updates actuators, acquisition, history, scheduler, HTTP/network, indicator and OTA health. Avoid adding blocking I/O to this path; resource HTTP work uses the resource manager workers.
 - Preserve measurement validity/status separately from driver readiness; a disconnected probe must not fabricate readings or prevent boot. History aggregates 300 s windows and retains 288 points, with gaps for unavailable data.
 - Read complete saved configuration documents with `parseConfigurationJson` in `core/prakiva_json.h` (shared nesting limit 30), including boot topology and Lua startup. Never use the ArduinoJson default depth for the editor document. Keep early boot failures visible on serial as well as in the boot log.
-- Use the existing PSRAM JSON allocator for large documents. Loop task stack is 16 KiB; JSON nesting limit is 30, protocol request limit 64 KiB, persisted configuration record limit 48 KiB. Controller cycles allow 1–60 s; remote HTTP intervals allow 1–3600 s (default 5 s).
+- Use the existing PSRAM JSON allocator for large documents. Loop task stack is 16 KiB; JSON nesting limit is 30, protocol request limit 64 KiB, persisted configuration record limit 48 KiB. Controller cycles allow 1â€“60 s; remote HTTP intervals allow 1â€“3600 s (default 5 s).
 - Resource registry capacity is 32 total; current product exposes up to 8 user endpoints and up to 8 user sensors/8 user actuators; empty remote slots are retired. User resource declarations and remote bindings activate at boot; saving configuration does not rebuild the live resource registry. Keep persisted, registered and runtime states distinct.
 - Configuration/history use LittleFS on partition label `spiffs`; identity, ownership, Wi-Fi and time settings use Preferences/NVS. Preserve atomic configuration temp/backup verification and `LittleFS.begin(false, ...)` (no automatic destructive format).
 - `default_16MB.csv` resolves from the installed Arduino framework, not this repository. Inspected layout: app0/app1 each `0x640000` (6,553,600 bytes); filesystem `0x360000`; separate NVS, OTA data and coredump partitions. `maximum_size=16777216` in PlatformIO is not the OTA image capacity.

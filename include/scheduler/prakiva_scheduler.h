@@ -29,6 +29,8 @@ public:
     bool ready() const;
     bool startupPoliciesHealthy() const { return _startupPoliciesHealthy; }
     size_t activePolicyCount() const;
+    bool preview(const char *capability,const char *channel,const SensorSnapshot &snapshot,JsonObjectConst image,JsonObject state,JsonObject trace) const;
+    void resumeAfterDebug(){_hasEvaluated=false;_hasObservedMinute=false;}
 
 private:
     bool loadPolicies(JsonObjectConst configuration);

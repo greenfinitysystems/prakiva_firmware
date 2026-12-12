@@ -13,6 +13,13 @@ public:
     // One acquisition opportunity per completed controller cycle. Never blocks on I/O.
     void acquisitionCycle();
     bool outBusy() const;
+    // Entry succeeds only when every queued/running OUT request is drained.
+    bool pauseForDebug();
+    void resumeAfterDebug();
+    void beginDebugAcquisition();
+    bool finishDebugAcquisition();
+    void cancelDebugAcquisition();
+    const char *submitDebugRequest(const char *id,JsonObjectConst frozenRequest);
     void appendDiagnostics(JsonArray target) const;
     void printDiagnostics() const;
     bool ready() const { return _ready; }
@@ -50,6 +57,7 @@ private:
         uint64_t attempts = 0, successes = 0, failures = 0, timeouts = 0;
         uint32_t lastDuration = 0, maxDuration = 0;
         String pendingArguments;
+        String pendingDebugRequest;
         uint32_t sequence = 0;
         uint32_t completedSequence = 0;
         bool completedSuccess = false, automatic = false;
@@ -67,6 +75,7 @@ private:
     PsramObject<Entries> _entries;
     size_t _count = 0;
     bool _ready = false;
+    bool _debugPaused=false, _debugAcquiring=false; // Protected by _gate for worker reads.
 };
 extern ResourceManager resourceManager;
 }

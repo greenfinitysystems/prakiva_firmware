@@ -14,7 +14,7 @@ uint32_t tick=0,notifyCount=0;bool ota=false;
 struct StopWorker{};
 struct Task {void(*fn)(void*);void *context;};
 std::vector<Task> tasks;
-struct Request {uint32_t time;std::string url,args;};
+struct Request {uint32_t time;std::string url,args,settings;};
 std::vector<Request> requests;
 String httpBody="{\"value\":12.5,\"ready\":false}";
 int httpCode=200;
@@ -29,7 +29,7 @@ ArduinoJson::Allocator *psramJsonAllocator(){static Allocator a;return &a;}
 uint32_t outEndpointFloodSeconds(){return 5;}uint32_t inEndpointFloodSeconds(){return 1;}
 bool getCurrentUnixTime(uint32_t &value){value=1800000000+tick/1000;return true;}
 bool otaActivationPending(){return ota;}bool otaTrialPending(){return false;}
-RemoteHttpResult executeRemoteHttpRequest(const String&,const String &url,const String&,bool,uint32_t,const char*,const double*,const String &arguments,const String&){requests.push_back({tick,url.c_str(),arguments.c_str()});RemoteHttpResult result;result.httpCode=httpCode;result.responseBody=httpBody;result.requestStarted=true;return result;}
+RemoteHttpResult executeRemoteHttpRequest(const String&,const String &url,const String &settings,bool,uint32_t,const char*,const double*,const String &arguments,const String&){requests.push_back({tick,url.c_str(),arguments.c_str(),settings.c_str()});RemoteHttpResult result;result.httpCode=httpCode;result.responseBody=httpBody;result.requestStarted=true;return result;}
 }
 int main(){using namespace prakiva;
     ResourceRegistry registry;
@@ -120,5 +120,26 @@ int main(){using namespace prakiva;
     assert(!manager.copyValues("action",noData,nullptr,actionStatus.as<JsonObject>()));assert(actionStatus["sequence"]==2);
     assert(endpointCooldownRemaining(true,20,0xfffffff0U,100)==64); // millis() rollover.
     assert(endpointSecretMatches("abc","abc")&&!endpointSecretMatches("abc","ab")&&!endpointSecretMatches("",""));
+
+    assert(manager.pauseForDebug());
+    const auto beforeDebug=requests.size();
+    assert(manager.admitIncoming("/action",retry)==423);
+    assert(manager.receive("/action","http-post","test-secret","{}",response,retry)==423&&response["error"]=="DEBUG_ACTIVE");
+    assert(!manager.copyValues("action",noData,nullptr,actionStatus.as<JsonObject>())&&actionStatus["sequence"]==2);
+    manager.acquisitionCycle();runOne(0);assert(requests.size()==beforeDebug);
+    assert(!strcmp(manager.submitCommand("signal",JsonVariantConst(),sequence,signal.as<JsonObjectConst>()),"DEBUG_ACTIVE"));
+    tick=50000;manager.beginDebugAcquisition();assert(!manager.finishDebugAcquisition());
+    manager.cancelDebugAcquisition();assert(manager.finishDebugAcquisition());runOne(0);assert(requests.size()==beforeDebug);
+    tick=60000;manager.beginDebugAcquisition();runOne(0);assert(manager.finishDebugAcquisition()&&requests.size()==beforeDebug+1);
+    manager.resumeAfterDebug();tick=62000;assert(manager.receive("/action","http-post","test-secret","{}",response,retry)==200);
+    assert(!manager.submitCommand("signal",JsonVariantConst(),sequence,signal.as<JsonObjectConst>()));assert(!manager.pauseForDebug());runOne(2);
+    tick=70000;runOne(2);assert(manager.pauseForDebug());
+    JsonDocument frozenRequest;frozenRequest["additional_json"]["speed"]=42;frozenRequest["sensor_mappings"].to<JsonArray>();frozenRequest["include_controller_time"]=false;
+    assert(!manager.submitDebugRequest("command",frozenRequest.as<JsonObjectConst>()));assert(!manager.finishDebugAcquisition());
+    httpCode=200;httpBody="{\"value\":12.5,\"ready\":false}";tick=75000;runOne(1);assert(manager.finishDebugAcquisition());
+    JsonDocument capturedRequest;assert(!deserializeJson(capturedRequest,requests.back().settings));assert(capturedRequest["additional_json"]["speed"]==42&&capturedRequest["sensor_mappings"].size()==0);
+    assert(manager.receive("/action","http-post","test-secret","{}",response,retry)==423);
+    manager.resumeAfterDebug();assert(!manager.submitCommand("command",JsonVariantConst(),sequence,arg.as<JsonObjectConst>()));tick=90000;runOne(1);assert(requests.back().settings!=""&&requests.back().args.find("10")!=std::string::npos); // Normal requests do not reuse debug settings.
+    puts("Endpoint debug pause passed: no IN cache/event mutations, no unsolicited OUT work, explicit paced acquisition, queued cancellation, idle admission and resume.");
     puts("Production endpoint runtime passed: authentication, atomic caches, false/zero, freshness, body limits, OTA admission, action-only endpoints, cache-only reads, both-direction sources, one outstanding invocation, required arguments, global/per-endpoint cooldowns and actual worker scheduling.");
 }

@@ -1,4 +1,5 @@
 #include "scripting/prakiva_procedures.h"
+#include "core/prakiva_debug.h"
 #include "core/prakiva_ota.h"
 #ifdef NDEBUG
 #undef NDEBUG
@@ -181,6 +182,81 @@ int main(){using namespace prakiva;
  actuator->rejectNext=true;tick+=1000;data_acquisition.get();scheduler.step();assert(actuator->commands.size()==requests+1);
  tick+=1000;data_acquisition.get();scheduler.step();assert(actuator->commands.size()==requests+1); // Rejected trigger is not retried.
  tick+=1000;data_acquisition.get();scheduler.step();assert(actuator->commands.size()==requests+2);
+
+ // Exercise the actual controller debugger with production Lua, acquisition,
+ // events and policy evaluators. Transport is the deterministic host substitute.
+ triggerMode=false;nativeValue=10;nativeValid=true;
+ deserializeJson(saved,R"({"functions":{"upstream":{"source":"return {value=sensors.native.value*2}","returns":{"value":"float"},"sensor_dependencies":["native"]},"final":{"source":"return {value=functions.upstream.value+1}","returns":{"value":"float"},"dependencies":["upstream"]}},"sensor_sources":{"first":{"resource_id":"function:upstream","return_field":"value"},"second":{"resource_id":"function:final","return_field":"value"}},"events":{"high":{"kind":"threshold","condition":"above","threshold":80,"rearm":70,"fire_initial":true,"source":{"kind":"function","id":"final","field":"value"}}},"app_configuration":{"controls":{"relay":{"channelPolicies":{"output":"event_control"},"inlineConfigurations":{"output":{"flip_event":"high","flop_event":"","flip_value":1,"flop_value":0,"initial_value":0}}}}})");
+ saved["functions"]["via_sensor"]["source"]="return {value=sensors.first.value*3}";saved["functions"]["via_sensor"]["returns"]["value"]="float";saved["functions"]["via_sensor"]["sensor_dependencies"].add("first");
+ JsonDocument out;deserializeJson(out,R"({"contract_version":2,"direction":"out","protocol":"http-get","endpoint_uri":"http://example.test/value","arguments":{"distance":"float"},"returns":{"value":"float"},"request":{"sensor_mappings":[{"component_id":"native","field":"distance","include":true}]}})");out["request"]["additional_json"]["note"]="fixed";saved["user_resources"]["fetch"].set(out);
+ saved["sensor_sources"]["remote"]["resource_id"]="fetch";saved["sensor_sources"]["remote"]["return_field"]="value";
+ assert(prepareFunctionConfiguration(saved.as<JsonObjectConst>(),error));assert(scheduler.preparePolicies(saved.as<JsonObjectConst>(),error));commitPreparedFunctions();scheduler.commitPreparedPolicies();
+ tick+=1000;data_acquisition.get();scheduler.step();
+ JsonDocument productionBefore;assert(copyScriptImage(productionBefore));String productionText;serializeJson(productionBefore,productionText);
+ const auto writesBefore=actuator->commands.size();const auto debugReadsBefore=nativeReads,submitsBefore=resourceManager.submissions;
+ JsonDocument request,response;
+ auto call=[&](const char *operation)->const char*{response.clear();return debugOperation(operation,request.as<JsonObjectConst>(),response.to<JsonObject>());};
+ resourceManager.busy=true;assert(!strcmp(call("enter_debug"),"ENDPOINT_BUSY")&&!debugActive());resourceManager.busy=false;
+ assert(!call("enter_debug")&&debugActive()&&resourceManager.paused&&response["state"]=="FROZEN");
+ assert(response["traces"].is<JsonObject>()&&response["traces"].size()==0);
+ {String wire;serializeJson(response,wire);JsonDocument parsed;assert(!deserializeJson(parsed,wire));assert(parsed["traces"].is<JsonObject>()&&parsed["overrides"].is<JsonArray>()&&parsed["image"].is<JsonObject>()&&parsed["baseline"].is<JsonObject>());}
+
+ auto revision=response["revision"].as<uint32_t>();
+ request["revision"]=revision;request["collection"]="sensors";request["id"]="native";request["field"]="value";request["value"]=50;
+ assert(!call("debug_override"));assert(response["traces"].is<JsonObject>());revision=response["revision"].as<uint32_t>();
+ assert(response["image"]["sensors"]["native"]["value"]==50&&response["baseline"]["sensors"]["native"]["value"]==11);
+ assert(!strcmp(call("debug_override"),"DEBUG_REVISION_CONFLICT"));
+ request.clear();request["revision"]=revision;request["kind"]="policies";assert(!strcmp(call("debug_evaluate"),"DEBUG_INPUTS_STALE"));
+ request.clear();request["revision"]=revision;request["kind"]="function";request["id"]="final";
+ assert(!call("debug_evaluate"));assert(response["image"]["functions"]["final"]["value"]==101);
+ assert(response["traces"]["function:upstream"]["inputs"]["sensors.native.value"]==50);
+ assert(response["traces"]["function:final"]["inputs"]["functions.upstream.value"]==100);
+ assert(response["image"]["sensors"]["first"]["value"]==22); // Frozen derived sensor is a terminal input.
+ assert(nativeReads==debugReadsBefore&&resourceManager.submissions==submitsBefore&&actuator->commands.size()==writesBefore);
+ request["kind"]="pipeline";assert(!call("debug_evaluate"));
+ assert(response["image"]["sensors"]["native"]["value"]==50&&response["image"]["sensors"]["first"]["value"]==100&&response["image"]["sensors"]["second"]["value"]==101);
+ assert(response["image"]["functions"]["via_sensor"]["value"]==300&&response["baseline"]["sensors"]["first"]["value"]==22);
+ assert(nativeReads==debugReadsBefore&&resourceManager.submissions==submitsBefore&&actuator->commands.size()==writesBefore);
+
+ // Input preparation and control evaluation are distinct, revision-bound phases.
+ request["kind"]="inputs";assert(!call("debug_evaluate"));revision=response["revision"].as<uint32_t>();
+ assert(response["inputs_ready"]==true&&response["policies_ready"]==false&&response["control_revision"]!=revision);
+ assert(response["traces"]["actuator:relay:output"].isNull()&&response["control_traces"]["actuator:relay:output"]["outputs"]["command"]==1);
+ String preparedFunctions;serializeJson(response["image"]["functions"],preparedFunctions);
+ request["revision"]=revision;request["kind"]="policies";assert(!call("debug_evaluate"));
+ String afterPolicyFunctions;serializeJson(response["image"]["functions"],afterPolicyFunctions);assert(preparedFunctions==afterPolicyFunctions);
+ assert(response["policies_ready"]==true&&response["control_revision"]==revision);
+ request["kind"]="inspect_function";request["id"]="final";assert(!call("debug_evaluate"));assert(response["policies_ready"]==true&&response["inspection"]["id"]=="final");
+ String afterInspection;serializeJson(response["image"]["functions"],afterInspection);assert(afterInspection==preparedFunctions);
+ request.clear();request["revision"]=revision;request["collection"]="events";request["id"]="high";request["field"]="flag";request["value"]=true;
+ assert(!call("debug_override"));revision=response["revision"].as<uint32_t>();assert(response["inputs_ready"]==true&&response["policies_ready"]==false);
+ assert(response["image"]["sensors"]["first"]["value"]==100&&response["control_traces"]["actuator:relay:output"]["outputs"]["command"]==1);
+ request.clear();request["revision"]=revision;request["kind"]="policies";assert(!call("debug_evaluate")&&response["policies_ready"]==true);
+ request["kind"]="actuator";request["id"]="relay";request["channel_id"]="output";
+ assert(!call("debug_evaluate"));assert(response["traces"]["actuator:relay:output"]["outputs"]["command"]==1);
+ assert(response["traces"]["event:high"]["outputs"]["flag"]==true);
+ request.clear();request["revision"]=revision;request["collection"]="events";request["id"]="high";request["field"]="flag";request["value"]=false;
+ assert(!call("debug_override"));assert(response["traces"].is<JsonObject>());revision=response["revision"].as<uint32_t>();
+ request.clear();request["revision"]=revision;request["kind"]="actuator";request["id"]="relay";request["channel_id"]="output";
+ assert(!call("debug_evaluate"));assert(response["image"]["events"]["high"]["flag"]==false&&response["traces"]["actuator:relay:output"]["outputs"]["command"]==0);
+ JsonDocument productionAfter;assert(copyScriptImage(productionAfter));String after;serializeJson(productionAfter,after);assert(after==productionText);
+ assert(nativeReads==debugReadsBefore&&actuator->commands.size()==writesBefore);
+ nativeValue=50;request.clear();request["revision"]=revision;assert(!call("debug_acquire")&&response["state"]=="ACQUIRING");updateDebug();assert(!call("get_debug")&&response["state"]=="FROZEN"&&response["cycle"]==2);
+ assert(nativeReads>debugReadsBefore&&response["overrides"].size()==0&&actuator->commands.size()==writesBefore);
+ assert(response["baseline"]["events"]["high"]["flag"]==false); // Debug rearm state advances only at the next acquisition.
+ // A deliberate OUT call uses frozen/edited mappings, never a live acquisition.
+ revision=response["revision"].as<uint32_t>();request.clear();request["revision"]=revision;request["collection"]="sensors";request["id"]="native";request["field"]="value";request["value"]=42;assert(!call("debug_override"));revision=response["revision"].as<uint32_t>();
+ request.clear();request["revision"]=revision;request["id"]="fetch";const auto beforeFetchReads=nativeReads;assert(!call("debug_fetch")&&response["state"]=="ACQUIRING");
+ JsonDocument frozenRequest;assert(!deserializeJson(frozenRequest,resourceManager.lastArguments));assert(frozenRequest["additional_json"]["distance"]==42&&frozenRequest["additional_json"]["note"]=="fixed"&&frozenRequest["sensor_mappings"].size()==0);
+ resourceManager.value=77;updateDebug();assert(!call("get_debug")&&response["image"]["resources"]["fetch"]["value"]==77&&nativeReads==beforeFetchReads);
+ revision=response["revision"].as<uint32_t>();request.clear();request["revision"]=revision;request["kind"]="pipeline";assert(!call("debug_evaluate"));assert(response["image"]["sensors"]["remote"]["value"]==77);
+ assert(actuator->commands.size()==writesBefore);
+ assert(!call("exit_debug")&&!debugActive()&&!resourceManager.paused);
+ // Exit forces a fresh acquisition even before the normal cadence deadline.
+ auto lastReads=nativeReads;data_acquisition.get();assert(nativeReads>lastReads);
+ request.clear();assert(!call("enter_debug"));tick+=300001;updateDebug();assert(!debugActive()&&!resourceManager.paused);
+ assert(!strcmp(call("debug_evaluate"),"DEBUG_NOT_ACTIVE"));
+ puts("Debugger passed: idle admission, revision guards, immutable baseline/production image, recursive Lua reads, frozen derived sensors, forced events, policy command previews without dispatch, explicit acquisition, exit and lease expiry.");
  puts("Production control pipeline passed: coherent 1/8/15-second snapshots, ordered derived/event inputs, event-only function execution roots, latched commands and Apply preservation, independent hardware servicing and safe recovery.");
 }
 

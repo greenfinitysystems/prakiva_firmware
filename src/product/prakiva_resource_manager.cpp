@@ -45,6 +45,7 @@ JsonObjectConst ResourceManager::incomingDeclaration(const char *path)const {
     return JsonObjectConst();
 }
 const char *ResourceManager::submitCommand(const char *id,JsonVariantConst value,uint32_t &sequence,JsonVariantConst arguments) {
+    if(_debugPaused)return "DEBUG_ACTIVE";
     if(!_ready)return "RESOURCE_NOT_READY";
     if(otaActivationPending()||otaTrialPending())return "OTA_BUSY";
     for(size_t i=0;i<_count;++i) {
@@ -69,6 +70,7 @@ const char *ResourceManager::submitCommand(const char *id,JsonVariantConst value
         if(xSemaphoreTake(e.mutex,0)!=pdTRUE)return "RESOURCE_BUSY";
         if(e.busy){xSemaphoreGive(e.mutex);return "RESOURCE_BUSY";}
         e.pendingArguments="";serializeJson(supplied,e.pendingArguments);
+        e.pendingDebugRequest="";
         e.busy=true;e.automatic=false;e.state=e.commandStatus="QUEUED";sequence=++e.sequence;
         xSemaphoreGive(e.mutex);xTaskNotifyGive(e.task);return nullptr;
     }
@@ -76,6 +78,7 @@ const char *ResourceManager::submitCommand(const char *id,JsonVariantConst value
 }
 bool ResourceManager::reserveOutgoing(Entry &e) {
     if(xSemaphoreTake(_gate,0)!=pdTRUE)return false;
+    if(_debugPaused&&!_debugAcquiring){xSemaphoreGive(_gate);return false;}
     const uint32_t now=millis(),seconds=outEndpointFloodSeconds();
     bool allowed=false;
     if(!endpointCooldownRemaining(_sentOut,now,_lastOut,seconds*1000UL))for(size_t offset=0;offset<_count;++offset) {
@@ -105,7 +108,10 @@ void ResourceManager::runOut(Entry &e) {
         if(!work)continue;
         if(!e.owner->reserveOutgoing(e))continue;
         xSemaphoreTake(e.mutex,portMAX_DELAY);
+        if(!e.busy||strcmp(e.commandStatus,"QUEUED")){xSemaphoreGive(e.mutex);continue;}
         const String arguments=e.pendingArguments;
+        const String debugRequest=e.pendingDebugRequest;
+        e.pendingDebugRequest="";
         e.attempted=true;e.lastAttempt=millis();e.lastPoll=e.lastAttempt;e.polled=true;++e.attempts;
         e.state=e.commandStatus="RUNNING";
         xSemaphoreGive(e.mutex);
@@ -113,7 +119,7 @@ void ResourceManager::runOut(Entry &e) {
         if(otaActivationPending()||otaTrialPending())state="OTA_BUSY";
         else if(WiFi.status()==WL_CONNECTED) {
             uint32_t now=0;bool timeValid=getCurrentUnixTime(now);
-            result=executeRemoteHttpRequest(protocol,url,request,timeValid,now,nullptr,nullptr,arguments,schema);
+            result=executeRemoteHttpRequest(protocol,url,debugRequest.isEmpty()?request:debugRequest,timeValid,now,nullptr,nullptr,arguments,schema);
             state=result.dependencyUnavailable?"DEPENDENCY_UNAVAILABLE":"HTTP_ERROR";
         }
         const bool httpOk=result.httpCode>=200&&result.httpCode<300;
@@ -153,6 +159,7 @@ void ResourceManager::retireIncoming(JsonObjectConst configuration) {
 }
 int ResourceManager::admitIncoming(const char *path,uint32_t &retryMs) {
     retryMs=0;
+    if(_debugPaused)return 423;
     for(size_t i=0;i<_count;++i) {
         Entry &e=_entries->values[i];if(e.direction!=Direction::In||!path||strcmp(e.declaration["path"]|"",path))continue;
         if(!e.mutex||!_gate)return 503;
@@ -171,6 +178,7 @@ int ResourceManager::admitIncoming(const char *path,uint32_t &retryMs) {
 int ResourceManager::receive(const char *path,const char *protocol,const char *key,const String &body,JsonDocument &response,uint32_t &retryMs,bool admitted) {
     response.clear();retryMs=0;
     const auto fail=[&](int code,const char *message){response["error"]=message;return code;};
+    if(_debugPaused)return fail(423,"DEBUG_ACTIVE");
     for(size_t i=0;i<_count;++i) {
         Entry &e=_entries->values[i];if(e.direction!=Direction::In||!path||strcmp(e.declaration["path"]|"",path))continue;
         if(strcmp(e.declaration["protocol"]|"",protocol))return fail(405,"METHOD_NOT_ALLOWED");
@@ -209,17 +217,66 @@ bool ResourceManager::readNumeric(const char *id,const char *field,double &value
     return false;
 }
 void ResourceManager::acquisitionCycle() {
+    if(_debugPaused&&!_debugAcquiring)return;
     if(!_ready)return;
     for(size_t i=0;i<_count;++i){Entry &e=_entries->values[i];
         if(e.direction!=Direction::Out||!e.mutex||xSemaphoreTake(e.mutex,0)!=pdTRUE)continue;
         const uint32_t poll=e.declaration["poll_interval_seconds"]|0U;
         if(!e.retired&&!e.busy&&poll&&(!e.polled||uint32_t(millis()-e.lastPoll)>=poll*1000UL)){
-            e.busy=true;e.automatic=true;e.pendingArguments="{}";e.commandStatus=e.state="QUEUED";
+            e.busy=true;e.automatic=true;e.pendingArguments="{}";e.pendingDebugRequest="";e.commandStatus=e.state="QUEUED";
             // Deadline is measured from this cycle; missed opportunities do not queue.
             e.lastPoll=millis();e.polled=true;
         }
         xSemaphoreGive(e.mutex);
     }
+}
+bool ResourceManager::pauseForDebug() {
+    if(!_ready)return false;
+    if(xSemaphoreTake(_gate,0)!=pdTRUE)return false;
+    bool idle=true;
+    for(size_t i=0;i<_count;++i){auto &e=_entries->values[i];if(e.direction!=Direction::Out)continue;
+        if(!e.mutex||xSemaphoreTake(e.mutex,0)!=pdTRUE){idle=false;break;}
+        const bool busy=e.busy;xSemaphoreGive(e.mutex);if(busy){idle=false;break;}
+    }
+    if(idle){_debugPaused=true;_debugAcquiring=false;}
+    xSemaphoreGive(_gate);return idle;
+}
+void ResourceManager::resumeAfterDebug(){if(!_gate)return;xSemaphoreTake(_gate,portMAX_DELAY);_debugPaused=false;_debugAcquiring=false;xSemaphoreGive(_gate);}
+void ResourceManager::beginDebugAcquisition(){xSemaphoreTake(_gate,portMAX_DELAY);_debugAcquiring=true;xSemaphoreGive(_gate);acquisitionCycle();}
+bool ResourceManager::finishDebugAcquisition(){
+    if(!_gate)return false;
+    if(xSemaphoreTake(_gate,0)!=pdTRUE)return false;
+    bool idle=true;
+    for(size_t i=0;i<_count;++i){auto &e=_entries->values[i];if(e.direction!=Direction::Out)continue;
+        if(!e.mutex||xSemaphoreTake(e.mutex,0)!=pdTRUE){idle=false;break;}
+        bool busy=e.busy;xSemaphoreGive(e.mutex);if(busy){idle=false;break;}}
+    if(idle)_debugAcquiring=false;
+    xSemaphoreGive(_gate);return idle;
+}
+void ResourceManager::cancelDebugAcquisition(){
+    xSemaphoreTake(_gate,portMAX_DELAY);_debugAcquiring=false;
+    for(size_t i=0;i<_count;++i){auto &e=_entries->values[i];if(e.direction!=Direction::Out||!e.mutex)continue;
+        xSemaphoreTake(e.mutex,portMAX_DELAY);
+        if(e.busy&&!strcmp(e.commandStatus,"QUEUED")){e.busy=false;e.pendingDebugRequest="";e.state=e.commandStatus="DEBUG_CANCELLED";}
+        xSemaphoreGive(e.mutex);
+    }
+    xSemaphoreGive(_gate);
+}
+const char *ResourceManager::submitDebugRequest(const char *id,JsonObjectConst frozenRequest){
+    if(!_ready||!_debugPaused)return "DEBUG_NOT_ACTIVE";
+    String settings;serializeJson(frozenRequest,settings);
+    if(!settings.length())return "OUT_OF_MEMORY";
+    if(xSemaphoreTake(_gate,0)!=pdTRUE)return "RESOURCE_BUSY";
+    if(_debugAcquiring){xSemaphoreGive(_gate);return "RESOURCE_BUSY";}
+    for(size_t i=0;i<_count;++i){auto &e=_entries->values[i];if(strcmp(e.id,id))continue;
+        if(e.direction!=Direction::Out||!e.mutex||!e.task){xSemaphoreGive(_gate);return "RESOURCE_NOT_READY";}
+        if(xSemaphoreTake(e.mutex,0)!=pdTRUE){xSemaphoreGive(_gate);return "RESOURCE_BUSY";}
+        if(e.busy){xSemaphoreGive(e.mutex);xSemaphoreGive(_gate);return "RESOURCE_BUSY";}
+        e.pendingArguments="{}";e.pendingDebugRequest=std::move(settings);e.busy=true;e.automatic=false;
+        e.state=e.commandStatus="QUEUED";++e.sequence;_debugAcquiring=true;
+        xSemaphoreGive(e.mutex);xSemaphoreGive(_gate);xTaskNotifyGive(e.task);return nullptr;
+    }
+    xSemaphoreGive(_gate);return "RESOURCE_NOT_FOUND";
 }
 bool ResourceManager::copyValues(const char *id,JsonDocument &target,uint32_t *timestamp,JsonObject status,JsonObject sample)const {
     if(!status.isNull()){status["received"]=false;status["valid"]=false;status["busy"]=false;status["state"]="UNAVAILABLE";}
