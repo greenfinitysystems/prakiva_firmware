@@ -13,7 +13,8 @@ from product_spec import expand_product
 
 def main():
     # The active developer product is validated without aquarium-specific counts.
-    expand_product(ROOT/'product/product.json')
+    expand_product(ROOT/'products/aquarium/product.json')
+    expand_product(ROOT/'products/bare/product.json')
     path = ROOT / 'tools/tests/fixtures/aquarium-product.json'
     source = json.loads(path.read_text(encoding='utf-8'))
     expanded = expand_product(path)

@@ -95,7 +95,7 @@ ProductSpecResult processProductSpecification(
             return fail(ProductSpecError::InvalidHistoryPolicy, productId);
     }
 
-    if (components.size() == 0 || capabilities.size() == 0 ||
+    if (((components.size() == 0 || capabilities.size() == 0) && source["hardware_capabilities"]["drivers"].size()==0) ||
         components.size() > MAX_COMPONENT_INSTANCES ||
         registry.instanceCount() + components.size() > MAX_COMPONENT_INSTANCES)
         return fail(ProductSpecError::RegistryCapacityExceeded, productId);
@@ -209,7 +209,7 @@ ProductSpecResult processProductSpecification(
         const char *id = component["id"] | "";
         const char *driver = component["driver"] | "";
         if (!registry.create(id, driver)) {
-            PRAKIVA_LOGE("PRODUCT", "Cannot create component=%s driver=%s registry_error=%u; check product/registration.cpp",
+            PRAKIVA_LOGE("PRODUCT", "Cannot create component=%s driver=%s registry_error=%u; check selected product registration.cpp",
                 id,driver,static_cast<unsigned>(registry.lastError()));
             return fail(ProductSpecError::ComponentCreationFailed, productId, result.componentsCreated);
         }

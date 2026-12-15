@@ -1,3 +1,4 @@
+#include "product/prakiva_hardware_contract.h"
 #include "scripting/prakiva_procedures.h"
 #include "scripting/prakiva_native_procedure.h"
 #include "scripting/prakiva_functions.h"
@@ -23,6 +24,26 @@ struct LuaPaths {char values[HANDLES][193]{};};
 uint64_t nowUs(){return uint64_t(esp_timer_get_time());}
 void *resize(void *p,size_t n){if(!n){heap_caps_free(p);return nullptr;}return heap_caps_realloc(p,n,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);}
 struct Target {String capability,channel,component;double safe=0,completion=0;bool hasCompletion=false,cleaned=false,refresh=false;};
+// Resolve a GPIO/driver alias only if an exact channel match is insufficient.
+// One query is shared by all targets, rather than rescanning the product per target.
+class TargetMatcher {
+public:
+    TargetMatcher(const char *capability,const char *channel):capability(capability),channel(channel){}
+    bool matches(const Target &target) {
+        if(target.capability==capability && target.channel==channel)return true;
+        if(target.component.isEmpty())return false;
+        if(!resolved) {
+            const auto binding=productCapabilityResolver().resolve(capability,channel);
+            ownership=actuatorOwnershipKey(activeProductDefinition().document.as<JsonObjectConst>(),binding.componentId.c_str());
+            resolved=true;
+        }
+        return target.component.c_str()==ownership;
+    }
+private:
+    const char *capability,*channel;
+    std::string ownership;
+    bool resolved=false;
+};
 struct Slot {
     String id,error,state="IDLE";
     JsonDocument definition{psramJsonAllocator()},image{psramJsonAllocator()};
@@ -129,12 +150,35 @@ bool beginProcedures(String &error){String text,code;uint32_t timestamp=0;JsonDo
 bool proceduresBusy(){if(runtime)for(size_t i=0;i<runtime->count;++i)if(runtime->slots[i]->running)return true;return false;}
 bool procedureRunning(const char *id){if(runtime)for(size_t i=0;i<runtime->count;++i)if(runtime->slots[i]->id==id)return runtime->slots[i]->running;return false;}
 bool procedureCommandAllowed(const char *cap,const char *channel,uint32_t owner){
-    const auto resolved=productCapabilityResolver().resolve(cap,channel);
-    if(runtime)for(size_t i=0;i<runtime->count;++i){auto &s=*runtime->slots[i];if(!s.running)continue;for(size_t j=0;j<s.count;++j)if((s.targets[j].capability==cap&&s.targets[j].channel==channel)||(!s.targets[j].component.isEmpty()&&s.targets[j].component==resolved.componentId))return owner!=0&&s.invocation==owner;}
+    if(!runtime || !proceduresBusy())return owner==0;
+    TargetMatcher query(cap,channel);
+    for(size_t i=0;i<runtime->count;++i){
+        const auto &slot=*runtime->slots[i];
+        if(!slot.running)continue;
+        for(size_t j=0;j<slot.count;++j)
+            if(query.matches(slot.targets[j]))return owner!=0 && slot.invocation==owner;
+    }
     return owner==0;
 }
-bool procedureNeedsRefresh(const char *cap,const char *channel){const auto resolved=productCapabilityResolver().resolve(cap,channel);if(runtime)for(size_t i=0;i<runtime->count;++i)for(size_t j=0;j<runtime->slots[i]->count;++j){auto &t=runtime->slots[i]->targets[j];if(t.refresh&&((t.capability==cap&&t.channel==channel)||(!t.component.isEmpty()&&t.component==resolved.componentId)))return true;}return false;}
-void procedureCommandAccepted(const char *cap,const char *channel,uint32_t owner){if(owner)return;const auto resolved=productCapabilityResolver().resolve(cap,channel);if(runtime)for(size_t i=0;i<runtime->count;++i)for(size_t j=0;j<runtime->slots[i]->count;++j){auto &t=runtime->slots[i]->targets[j];if((t.capability==cap&&t.channel==channel)||(!t.component.isEmpty()&&t.component==resolved.componentId))t.refresh=false;}}
+bool procedureNeedsRefresh(const char *cap,const char *channel){
+    if(!runtime)return false;
+    TargetMatcher query(cap,channel);
+    for(size_t i=0;i<runtime->count;++i){
+        const auto &slot=*runtime->slots[i];
+        for(size_t j=0;j<slot.count;++j)
+            if(slot.targets[j].refresh && query.matches(slot.targets[j]))return true;
+    }
+    return false;
+}
+void procedureCommandAccepted(const char *cap,const char *channel,uint32_t owner){
+    if(owner || !runtime)return;
+    TargetMatcher query(cap,channel);
+    for(size_t i=0;i<runtime->count;++i){
+        auto &slot=*runtime->slots[i];
+        for(size_t j=0;j<slot.count;++j)
+            if(slot.targets[j].refresh && query.matches(slot.targets[j]))slot.targets[j].refresh=false;
+    }
+}
 void discardPreparedProcedures(){prepared.reset();}
 void commitPreparedProcedures(){runtime=std::move(prepared);}
 bool prepareProcedures(JsonObjectConst configuration,String &error){
@@ -176,7 +220,7 @@ bool prepareProcedures(JsonObjectConst configuration,String &error){
             for(const char *key:{"capability_id","channel_id"})if(!target[key].is<const char*>()||target[key].as<JsonString>().size()!=strlen(target[key].as<const char*>())||!identifier(target[key].as<const char*>())){error="Invalid procedure channel identifier";return false;}
             auto &t=s.targets[s.count++];t.capability=target["capability_id"]|"";t.channel=target["channel_id"]|"";
             for(JsonPairConst field:target){const char *key=field.key().c_str();if(strcmp(key,"capability_id")&&strcmp(key,"channel_id")&&strcmp(key,"safe_value")&&strcmp(key,"completion_value")){error="Unknown procedure channel setting";return false;}}
-            bool found=false;for(JsonObjectConst capability:product["capabilities"].as<JsonArrayConst>())if(capability["id"]==t.capability&&capability["kind"]=="actuator")for(JsonObjectConst channel:capability["channels"].as<JsonArrayConst>())if(channel["id"]==t.channel&&channel["command"]=="state"){found=true;t.component=channel["binding"]["component_id"]|"";}
+            bool found=false;for(JsonObjectConst capability:product["capabilities"].as<JsonArrayConst>())if(capability["id"]==t.capability&&capability["kind"]=="actuator")for(JsonObjectConst channel:capability["channels"].as<JsonArrayConst>())if(channel["id"]==t.channel&&channel["command"]=="state"){found=true;t.component=actuatorOwnershipKey(product.as<JsonObjectConst>(),channel["binding"]["component_id"]|"").c_str();}
             if(!found||t.component.isEmpty()||!target["safe_value"].is<double>()||target["safe_value"].is<bool>()){error="Procedure channels require a state destination and normalized safe value";return false;}
             t.safe=target["safe_value"];t.hasCompletion=!target["completion_value"].isUnbound();t.completion=target["completion_value"]|0.0;
             if(!std::isfinite(t.safe)||t.safe<0||t.safe>1||(t.hasCompletion&&(!target["completion_value"].is<double>()||target["completion_value"].is<bool>()||!std::isfinite(t.completion)||t.completion<0||t.completion>1))){error="Procedure completion/safe values must be finite 0-1 floats";return false;}

@@ -97,6 +97,7 @@ namespace prakiva
             data["product"] = device.productName;
             data["firmware_version"] = device.firmwareVersion;
             data["firmware_build"] = device.firmwareBuild;
+            data["product_version"] = device.productVersion ? device.productVersion : "";
             data["hardware_family"] = device.hardwareFamily;
             appendStationMac(data);
 
@@ -127,6 +128,7 @@ namespace prakiva
             controller["product"] = device.productName;
             controller["firmware_version"] = device.firmwareVersion;
             controller["firmware_build"] = device.firmwareBuild;
+            controller["product_version"] = device.productVersion ? device.productVersion : "";
             controller["hardware_family"] = device.hardwareFamily;
             appendStationMac(controller);
             controller["flash_mb"] = 16;
@@ -202,7 +204,7 @@ namespace prakiva
             if (capabilityProjection["user_resource_capabilities"].is<JsonObjectConst>())
                 data["user_resource_capabilities"].set(capabilityProjection["user_resource_capabilities"]);
             data["product_contract_version"] = 3;
-            for (const char *key : {"specification", "resources", "services", "components", "procedures"}) data[key].set(capabilityProjection[key]);
+            for (const char *key : {"specification", "resources", "services", "components", "procedures", "hardware_capabilities"}) data[key].set(capabilityProjection[key]);
 
             String output;
             serializeJson(response, output);

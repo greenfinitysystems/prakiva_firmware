@@ -48,6 +48,33 @@ bool commandRead(void *context,unsigned object,const char *key,ScriptValue &valu
     return false;
 }
 int main() {
+    {
+        JsonDocument board, config, composed;
+        std::ifstream file("products/bare/product.json");assert(file.good());assert(!deserializeJson(board,file));
+        auto actuator=config["user_actuators"]["led"].to<JsonObject>();
+        actuator["capability_id"]="led";actuator["name"]="LED";actuator["unit"]="";actuator["min"]=0;actuator["max"]=1;actuator["safe_value"]=0;actuator["value_type"]="binary";
+        actuator["hardware"]["driver"]="BinaryActuatorDriver";actuator["hardware"]["resources"]["output"]="gpio_16";
+        std::string error;
+        const auto accepts=[&](){composed.set(board);return composeUserComponentsDocument(config.as<JsonObjectConst>(),composed,error);};
+        assert(accepts());assert(composed["components"][0]["driver"]=="BinaryActuatorDriver");
+        actuator["hardware"]["resources"]["output"]="gpio_48";assert(!accepts());
+        actuator["hardware"]["resources"]["output"]="gpio_16";
+        actuator["hardware"]["settings"]["active_low"]="yes";assert(!accepts());actuator["hardware"].remove("settings");
+        config["user_actuators"]["alias"].set(actuator);config["user_actuators"]["alias"]["capability_id"]="alias";assert(accepts());
+        config["user_actuators"]["alias"]["hardware"]["settings"]["active_low"]=true;assert(!accepts());config["user_actuators"].remove("alias");
+        auto sensor=config["user_sensors"]["button"].to<JsonObject>();sensor["capability_id"]="button";sensor["name"]="Button";sensor["unit"]="";sensor["min"]=0;sensor["max"]=1;
+        sensor["hardware"]["driver"]="DigitalInputDriver";sensor["hardware"]["resources"]["data"]="gpio_16";assert(!accepts());
+        sensor["hardware"]["resources"]["data"]="gpio_17";assert(accepts());assert(composed["components"][0]["source_editable"]==false);
+        config["sensor_sources"]["button"]["resource_id"]="local:button";config["sensor_sources"]["button"]["return_field"]="value";assert(accepts());
+        config["sensor_sources"]["button"]["resource_id"]="local:missing";assert(!accepts());config.remove("sensor_sources");
+        sensor["hardware"]["driver"]="AdcInputDriver";sensor["hardware"]["resources"]["data"]="gpio_47";assert(!accepts());sensor["hardware"]["resources"]["data"]="gpio_17";assert(accepts());
+        actuator["value_type"]="analog";actuator["hardware"]["driver"]="PwmActuatorDriver";board["hardware_capabilities"]["max_pwm_outputs"]=0;assert(!accepts());board["hardware_capabilities"]["max_pwm_outputs"]=1;assert(accepts());
+        config["user_resources"]["feed"]["response_function"]="environment";assert(!accepts());
+        config["functions"]["environment"]["returns"]["temperature"]="float";assert(accepts());
+        config["functions"]["environment"]["returns"]["accepted"]="bool";assert(!accepts());
+        puts("Hardware catalogue: declared pins/roles, typed settings, fixed sensor source, shared output compatibility, PWM limit and snapshot reply references passed.");
+    }
+
     assert(sampleUsable(true,true,100,100,15));assert(!sampleUsable(true,true,115,100,15));
     assert(sampleUsable(true,true,uint64_t(1)<<40,0,0));assert(sampleUsable(true,false,uint64_t(1)<<40,0,15));
     assert(!sampleUsable(false,false,100,0,0));assert(!sampleUsable(true,true,(uint64_t(1)<<32)+100,0,15));

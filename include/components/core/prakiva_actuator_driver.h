@@ -20,6 +20,7 @@ namespace prakiva
         virtual void update() {}
         // Asynchronous drivers may lose a previously queued command after acceptance.
         // Ask the scheduler to reassert its current intent once safe recovery completes.
+        virtual void retire(bool) {}
         virtual bool needsCommandRefresh() { return false; }
         // Convenience semantic operation used by binary and trigger actuators:
         // true=start/on, false=off/stop-request according to the public type.

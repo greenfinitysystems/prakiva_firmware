@@ -22,6 +22,7 @@ SemaphoreHandle_t snapshotMutex = nullptr;
 struct NativeProgress {uint32_t timestamp=0;String numeric,id;uint64_t capturedAt=0;bool valid=false;};
 struct AcquisitionState {
     SensorSnapshot currentSnapshot, stagingSnapshot;
+    uint64_t publishedRevision=0;
     NativeProgress nativeProgress[MAX_COMPONENT_INSTANCES];
 };
 PsramObject<AcquisitionState> state;
@@ -55,7 +56,7 @@ String nextAcquisitionSampleId() {
     char text[64];snprintf(text,sizeof(text),"%08lx-%llu",static_cast<unsigned long>(boot),static_cast<unsigned long long>(++sequence));return String(text);
 }
 
-bool beginDataAcquisition(ComponentRegistry &registry) {
+bool DataAcquisitionService::begin(ComponentRegistry &registry) {
     if (!snapshotMutex) snapshotMutex = xSemaphoreCreateMutex();
     if (!snapshotMutex) return false;
     SnapshotLock lock;
@@ -158,18 +159,12 @@ void updateDataAcquisition() {
     updateFunctions(state->stagingSnapshot);
     // Only the acquisition owner writes state->stagingSnapshot. Readers see a complete cycle.
     SnapshotLock lock;
-    if (lock) state->currentSnapshot = state->stagingSnapshot;
+    if (lock) {state->currentSnapshot = state->stagingSnapshot;++state->publishedRevision;}
 }
 
-size_t sensorSnapshotCount() {
+uint64_t sensorSnapshotRevision() {
     SnapshotLock lock;
-    return (lock && ready) ? state->currentSnapshot.sensorCount : 0;
-}
-bool copySensorSnapshotAt(size_t index, SensorSnapshotEntry &out) {
-    SnapshotLock lock;
-    if (!lock || !ready || index >= state->currentSnapshot.sensorCount) return false;
-    out = state->currentSnapshot.sensors[index];
-    return true;
+    return (lock && ready) ? state->publishedRevision : 0;
 }
 bool copySensorSnapshotEntry(const char *id, SensorSnapshotEntry &out) {
     SnapshotLock lock;
@@ -183,7 +178,6 @@ bool copySensorSnapshotEntry(const char *id, SensorSnapshotEntry &out) {
     return false;
 }
 DataAcquisitionService data_acquisition;
-bool DataAcquisitionService::begin(ComponentRegistry &registry) { return beginDataAcquisition(registry); }
 void DataAcquisitionService::get() { updateDataAcquisition(); }
 
 }

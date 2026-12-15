@@ -12,8 +12,8 @@
 #include "scheduler/prakiva_scheduler.h"
 #include "product/prakiva_product_runtime.h"
 
+#include "components/core/prakiva_actuator_driver.h"
 #include "components/drivers/prakiva_driver_registration.h"
-#include "components/drivers/prakiva_remote_http_actuator_driver.h"
 #include "product/prakiva_product_specification.h"
 #include "product/prakiva_product_spec_processor.h"
 #include "product/prakiva_component_initializer.h"
@@ -286,7 +286,11 @@ bool applyProductConfiguration(JsonObjectConst configuration, String &errorMessa
         const char *id=runtimeRegistry.componentIdAt(i);
         if(bootTopology["user_actuators"][id].isUnbound()||bootTopology["user_actuators"][id]["value_type"]=="trigger")continue;
         auto *component=runtimeRegistry.find(id);auto *driver=component?component->asActuatorDriver():nullptr;
-        if(driver)static_cast<RemoteHttpActuatorDriver *>(driver)->retire(userActuatorRetiring(id,configuration,bootTopology.as<JsonObjectConst>()));
+        const bool retiring=userActuatorRetiring(id,configuration,bootTopology.as<JsonObjectConst>());
+        if(driver){
+            driver->retire(retiring);
+            if(retiring&&!bootTopology["user_actuators"][id]["hardware"].isUnbound())driver->setSafeState();
+        }
     }
     rebootPending=configurationRequiresReboot(configuration);
     if(rebootPending)return true; // Keep a coherent active image until the explicit reboot.

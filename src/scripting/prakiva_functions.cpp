@@ -169,6 +169,9 @@ bool prepare(Runtime &r,JsonObjectConst configuration,String &error) {
     r.config["sensor_sources"].set(configuration["sensor_sources"]);
     for(JsonPairConst endpoint:configuration["user_resources"].as<JsonObjectConst>())r.config["endpoint_ids"][std::string(endpoint.key().c_str())]=true;
     JsonArray commandSources=r.config["command_sources"].to<JsonArray>();
+    for(JsonPairConst endpoint:configuration["user_resources"].as<JsonObjectConst>())if(endpoint.value()["response_function"].is<const char*>()){
+        JsonObject source=commandSources.add<JsonObject>();source["resource_id"]=std::string("function:")+endpoint.value()["response_function"].as<const char*>();
+    }
     for(JsonPairConst control:configuration["app_configuration"]["controls"].as<JsonObjectConst>())for(JsonPairConst policy:control.value()["channelPolicies"].as<JsonObjectConst>())if(std::string(policy.value()|"")=="resource_value")commandSources.add(control.value()["inlineConfigurations"][policy.key()]["source"]);
     r.engine.reset(new(std::nothrow) LuaFunctionEngine({&r,read,[]()->uint64_t{return esp_timer_get_time();},resize,[](void *context)->const char *{return static_cast<Runtime *>(context)->lookupError;}}));
     if(!r.engine || !r.engine->ready()) {error="Lua runtime allocation failed";return false;}
@@ -266,9 +269,22 @@ bool readFunctionNumber(const char *id,const char *field,double &number) {
     if(!value.is<double>()||value.is<bool>()||!isfinite(value.as<double>()))return false;
     number=value.as<double>();return true;
 }
+bool borrowControlImage(ControlImageView &view) {
+    view=ControlImageView{};
+    if(!runtime || !runtime->hasCycle)return false;
+    view.snapshot=&runtime->controlSnapshot;
+    view.endpoints=runtime->image["resources"].as<JsonObjectConst>();
+    view.events=runtime->image["events"].as<JsonObjectConst>();
+    return true;
+}
 bool copyControlImage(SensorSnapshot &snapshot,JsonDocument &endpoints) {
     if(!runtime||!runtime->hasCycle)return false;
     snapshot=runtime->controlSnapshot;return endpoints.set(runtime->image["resources"]);
+}
+bool copyFunctionResult(const char *id,JsonDocument &result){
+    result.clear();if(!runtime||!runtime->hasCycle||!id)return false;
+    const int index=runtime->find(id);if(index<0||!runtime->definitions[index].valid||!runtime->definitions[index].evaluated)return false;
+    return result.set(runtime->image["functions"][id])&&!result.overflowed();
 }
 bool copyScriptImage(JsonDocument &image) {return runtime&&runtime->hasCycle&&image.set(runtime->image);}
 bool copyEventImage(JsonDocument &image) {return runtime&&runtime->hasCycle&&image.set(runtime->image["events"]);}
@@ -309,9 +325,6 @@ bool beginFunctions(String &error) {
     const DeserializationError parsed=parseConfigurationJson(config,text);
     if(parsed) {error=String("Unable to parse function configuration: ")+parsed.c_str();return false;}
     return applyFunctionConfiguration(config.as<JsonObjectConst>(),error);
-}
-bool isFunctionSensor(const char *id) {
-    return runtime && *sourceFunction(runtime->config["sensor_sources"][id]);
 }
 static void updateRuntime(Runtime &r,SensorSnapshot &snapshot,bool debugging) {
     // Acquisition owns the single controller-cycle deadline. Evaluate every

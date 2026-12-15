@@ -45,7 +45,7 @@ def expand_product(path):
             'Product authoring schema_version must be 3.0')
     allowed = {'specification', 'resources', 'services', 'components', 'channel_profiles',
                'capabilities', 'user_resource_capabilities', 'user_component_capabilities',
-               'history_policy', 'procedures'}
+               'history_policy', 'procedures', 'hardware_capabilities'}
     require(not source.keys() - allowed, f'Unknown product fields: {source.keys() - allowed}')
     product = deepcopy(source)
     profiles = product.pop('channel_profiles', {})
@@ -71,7 +71,7 @@ def expand_product(path):
         for collection in ('dependencies', 'sensor_dependencies', 'resource_dependencies', 'actuator_dependencies', 'endpoint_actions'):
             require(isinstance(definition.get(collection), list) and len(definition[collection]) <= 24
                     and all(identifier(item) for item in definition[collection]), f'{name}: invalid {collection}')
-    require(len(resources) <= 32 and 0 < len(components) <= 32, 'Product registry capacity exceeded')
+    require(len(resources) <= 32 and len(components) <= 32 and (components or product.get('hardware_capabilities', {}).get('drivers')), 'Product registry capacity exceeded')
     require(len({r.get('gpio') for r in resources.values() if r.get('type') == 'gpio'}) ==
             sum(r.get('type') == 'gpio' for r in resources.values()), 'GPIO resources must have unique pins; share a resource ID instead')
     for resource in resources.values():
@@ -83,6 +83,18 @@ def expand_product(path):
         if resource.get('type') == 'gpio':
             require(type(resource.get('gpio')) is int and 0 <= resource['gpio'] <= 48,
                     f'{resource["id"]}: invalid ESP32-S3 GPIO')
+    hardware = product.get('hardware_capabilities')
+    if hardware is not None:
+        require(isinstance(hardware, dict) and isinstance(hardware.get('drivers'), list) and 0 < len(hardware['drivers']) <= 16, 'Invalid hardware driver catalogue')
+        drivers = indexed(hardware['drivers'], 'hardware drivers')
+        for driver in drivers.values():
+            require(driver.get('kind') in ('sensor', 'actuator') and isinstance(driver.get('label'), str) and isinstance(driver.get('resources'), dict) and driver['resources'] and isinstance(driver.get('settings'), dict), 'Invalid hardware driver metadata')
+            require(all(role in ('digital_input','digital_output','adc_input','pwm_output') for role in driver['resources'].values()), 'Unknown GPIO role')
+            for name, setting in driver['settings'].items():
+                require(isinstance(setting,dict) and setting.get('type') in ('bool','number','string') and 'default' in setting, 'Invalid driver setting schema')
+        for resource in resources.values():
+            if resource.get('user_assignable'):
+                require(resource.get('type') == 'gpio' and isinstance(resource.get('capabilities'),list) and resource['capabilities'], 'Assignable GPIO needs advertised capabilities')
     users = {}
     for component in components.values():
         require(component.get('driver') and component.get('component_type'),
@@ -101,7 +113,7 @@ def expand_product(path):
     # Sharing is a product wiring decision, not a duplicate catalogue of driver names.
     for reference, owners in users.items():
         if len(owners) > 1:
-            require(resources[reference].get('sharing') == 'shared',
+            require(resources[reference].get('sharing') == 'shared' or resources[reference].get('allow_multiple_writers') is True,
                     f'{reference}: conflicting component ownership')
 
     channel_fields = {'id', 'label', 'profile', 'binding', 'command', 'valueType',
@@ -179,7 +191,9 @@ def expand_product(path):
         for field, sensor in [('sensor_dependencies', True), ('actuator_dependencies', False)]:
             require(all(item in components and (components[item]['component_type'] == 'sensor') == sensor
                         for item in definition[field]), f'{name}: unknown product {field}')
-    rtc = product.get('services', {}).get('rtc', {})
+    rtc = product.get('services', {}).get('rtc')
+    if rtc is None:
+        return product
     require(set(rtc) == {'sda', 'scl'} and rtc['sda'] != rtc['scl'], 'RTC requires distinct sda/scl resources')
     for port, reference in rtc.items():
         require(reference in resources and resources[reference].get('type') == 'gpio'

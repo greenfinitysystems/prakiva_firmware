@@ -21,9 +21,7 @@ struct ComponentConfiguration {
         if(entry.isNull()||strcmp(entry["type"]|"","gpio")||
             strcmp(entry["direction"]|"",direction)||!entry["gpio"].is<int>())return false;
         const int candidate=entry["gpio"].as<int>();
-        // N16R8 board exclusions: straps, USB and flash/PSRAM pins.
-        if(candidate<0||candidate>48||candidate==0||candidate==3||candidate==19||candidate==20||
-            (candidate>=26&&candidate<=37)||candidate==45||candidate==46)return false;
+        if(candidate<0||candidate>48)return false;
         pin=candidate;return true;
     }
 };

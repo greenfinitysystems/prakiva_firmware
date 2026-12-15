@@ -14,8 +14,8 @@ namespace prakiva
 {
     namespace
     {
-        constexpr uint8_t I2C_SDA_PIN = PRAKIVA_RTC_SDA_GPIO;
-        constexpr uint8_t I2C_SCL_PIN = PRAKIVA_RTC_SCL_GPIO;
+        constexpr int I2C_SDA_PIN = PRAKIVA_RTC_SDA_GPIO;
+        constexpr int I2C_SCL_PIN = PRAKIVA_RTC_SCL_GPIO;
 
         constexpr uint32_t MIN_VALID_UNIX_TIME = 1704067200UL; // 2024-01-01 UTC
         constexpr uint32_t NTP_TIMEOUT_MS = 15000;
@@ -118,8 +118,7 @@ namespace prakiva
         if (timeModuleReady)
             return true;
 
-        Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN);
-        rtcAvailable = rtc.begin(&Wire);
+        if(I2C_SDA_PIN>=0&&I2C_SCL_PIN>=0){Wire.begin(I2C_SDA_PIN,I2C_SCL_PIN);rtcAvailable=rtc.begin(&Wire);}
         if (rtcAvailable)
         {
             if (!rtc.lostPower())
@@ -143,7 +142,8 @@ namespace prakiva
         }
         else
         {
-            PRAKIVA_LOGW("TIME", "DS3231 not detected; time will not survive power loss");
+            if(I2C_SDA_PIN>=0&&I2C_SCL_PIN>=0) PRAKIVA_LOGW("TIME", "DS3231 not detected; time will not survive power loss");
+            else PRAKIVA_LOGI("TIME", "No RTC configured; synchronize time after power loss");
         }
 
         // Preferences are separate from Wi-Fi and owner configuration namespaces.

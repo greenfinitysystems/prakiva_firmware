@@ -12,7 +12,8 @@ const DeviceInfo DEVICE_INFO = {
     "Prakiva",
     identity.version,
     identity.family,
-    identity.build
+    identity.build,
+    identity.productVersion
 };
 
 }

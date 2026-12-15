@@ -23,7 +23,7 @@ int main(){using namespace prakiva;RemoteHttpActuatorDriver driver;const double 
     resourceManager.success=false;resourceManager.busy=false;driver.update();assert(!driver.get(value));assert(resourceManager.submitted.size()==2);assert(!driver.needsCommandRefresh());
     tick=6000;driver.update();assert(resourceManager.submitted.size()==3&&resourceManager.submitted.back()==safe);
     resourceManager.success=true;resourceManager.busy=false;driver.update();assert(driver.get(value));assert(driver.needsCommandRefresh());
-    assert(driver.set(normal));assert(!driver.needsCommandRefresh());driver.retire(true);assert(!driver.set(normal));
+    assert(driver.set(normal));assert(!driver.needsCommandRefresh());static_cast<prakiva::IActuatorDriver&>(driver).retire(true);assert(!driver.set(normal));
     resourceManager.busy=false;driver.update();assert(resourceManager.submitted.back()==safe&&resourceManager.submitted.size()==5);
     resourceManager.busy=false;driver.update();assert(driver.get(value)&&value.numericValue.toDouble()==safe);assert(!driver.set(normal));
     driver.retire(false);assert(driver.set(normal));resourceManager.busy=false;driver.update();

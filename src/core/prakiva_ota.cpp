@@ -279,6 +279,7 @@ namespace prakiva
         data["trial_watchdog_timeout_ms"] = TRIAL_DEADLINE_MS;
         data["signed_manifest_required"] = true;
         data["release_sequence"] = getFirmwareIdentity().sequence;
+        data["product_version"] = getFirmwareIdentity().productVersion;
         data["staging_enabled"] = productionEnabled && available;
         data["receive_timeout_ms"] = RECEIVE_TIMEOUT_MS;
         data["staged_timeout_ms"] = STAGED_TIMEOUT_MS;

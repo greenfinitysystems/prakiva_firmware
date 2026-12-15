@@ -1,16 +1,23 @@
+#include "components/core/prakiva_component_configuration.h"
 #include "components/drivers/prakiva_binary_actuator_driver.h"
 #include <Arduino.h>
 namespace prakiva {
+bool BinaryActuatorDriver::configure(const ComponentConfiguration &setup){
+    int pin=-1;if(!setup.gpio("output","output",pin))return false;
+    if(!configurePin(pin))return false;
+    _activeLow=setup.definition["settings"]["active_low"]|false;_safe=(setup.definition["safe_value"]|0.0)>0;
+    return true;
+}
 bool BinaryActuatorDriver::configurePin(int gpio) {
     if (_status != ComponentStatus::NotInitialized || gpio < 0 || gpio > 48) return false;
     _gpio = gpio; return true;
 }
 bool BinaryActuatorDriver::begin() {
     if (_gpio < 0) { _status = ComponentStatus::Error; return false; }
-    digitalWrite(_gpio, LOW);
+    digitalWrite(_gpio, _safe!=_activeLow?HIGH:LOW);
     pinMode(_gpio, OUTPUT);
-    digitalWrite(_gpio, LOW);
-    _on = false; _status = ComponentStatus::Ready; return true;
+    digitalWrite(_gpio, _safe!=_activeLow?HIGH:LOW);
+    _on = _safe; _status = ComponentStatus::Ready; return true;
 }
 bool BinaryActuatorDriver::get(NumericValue &value) {
     if (_status != ComponentStatus::Ready) return false;
@@ -19,7 +26,8 @@ bool BinaryActuatorDriver::get(NumericValue &value) {
 bool BinaryActuatorDriver::set(const NumericValue &value) {
     if (_status != ComponentStatus::Ready || (value.valueType != ValueType::UInt32 && value.valueType != ValueType::Int32)) return false;
     if (value.numericValue != "0" && value.numericValue != "1") return false;
-    _on = value.numericValue == "1";
-    digitalWrite(_gpio, _on ? HIGH : LOW); return true;
+    const bool next=value.numericValue=="1";if(_retiring&&next!=_safe)return false;
+    _on = next;
+    digitalWrite(_gpio, _on!=_activeLow ? HIGH : LOW); return true;
 }
 }

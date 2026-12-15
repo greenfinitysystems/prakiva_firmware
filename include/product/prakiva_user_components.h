@@ -12,6 +12,7 @@ inline bool userTopologyChanged(JsonObjectConst configuration,JsonObjectConst ac
 }
 inline bool userActuatorRetiring(const char *id,JsonObjectConst proposed,JsonObjectConst active) {
     if(proposed["user_actuators"][id].isUnbound())return true;
+    if(proposed["user_actuators"][id]["hardware"]!=active["user_actuators"][id]["hardware"])return true;
     JsonVariantConst oldBinding=active["remote_actuators"][id],newBinding=proposed["remote_actuators"][id];
     if(oldBinding!=newBinding)return true;
     const char *resource=oldBinding["resource_id"]|"";

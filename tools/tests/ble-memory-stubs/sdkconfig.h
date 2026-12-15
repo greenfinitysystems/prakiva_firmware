@@ -1,0 +1,5 @@
+#pragma once
+// Reproduce the conflicting defaults in the pinned Arduino ESP32-S3 SDK.
+#define CONFIG_BT_NIMBLE_ENABLED 1
+#define CONFIG_BT_NIMBLE_MEM_ALLOC_MODE_INTERNAL 1
+#define CONFIG_NIMBLE_MEM_ALLOC_MODE_INTERNAL CONFIG_BT_NIMBLE_MEM_ALLOC_MODE_INTERNAL

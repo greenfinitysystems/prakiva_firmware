@@ -29,6 +29,7 @@ public:
     int lastIndexOf(char c)const{auto i=value.rfind(c);return i==std::string::npos?-1:int(i);}
     String substring(size_t a,size_t b=std::string::npos)const{return String(value.substr(a,b==std::string::npos?b:b-a));}
     void remove(size_t a,size_t count=std::string::npos){value.erase(a,count);}
+    void trim(){const auto first=value.find_first_not_of(" \t\r\n");if(first==std::string::npos){value.clear();return;}const auto last=value.find_last_not_of(" \t\r\n");value=value.substr(first,last-first+1);}
     double toDouble()const{return strtod(value.c_str(),nullptr);}
 };
 inline String operator+(const char *a,const String &b){return String(a)+b;}

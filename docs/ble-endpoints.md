@@ -21,8 +21,9 @@ An IN call updates a cache only; it never directly operates hardware.
 Connections use at most two saved peers. Multiple endpoints share each connection;
 BLE operations are serialized rather than creating one physical link per endpoint.
 The current stack supports three simultaneous links (including incoming peers/tests).
-A test may fail if all link slots are occupied; it never disconnects a running peer
-to make room. Reconnect attempts use a 15-second backoff; endpoint calls also reconnect
+Testing an already-connected saved peer reuses its client rather than creating a
+duplicate link. A test for another device may fail if all link slots are occupied;
+it never disconnects a running peer to make room. Reconnect attempts use a 15-second backoff; endpoint calls also reconnect
 on demand. Wi-Fi and BLE share the radio, so bench-test coexistence and heap headroom.
 The NimBLE stack starts lazily: configured BLE endpoints/connections or an explicit
 Connectivity operation activate it. Ordinary HTTP-only boots do not start BLE tasks.
@@ -31,8 +32,17 @@ Connectivity operation activate it. Ordinary HTTP-only boots do not start BLE ta
 Scan > select replacement > Test > Accept. The connection ID and endpoint declarations
 stay unchanged. Apply and reboot activate replacement; caches start empty at boot.
 Deletion is rejected while proposed endpoint declarations reference the connection.
+When reflashing the same physical board, keep the connection ID and test the existing
+selected address; a connected server may not advertise and therefore may not appear
+in a fresh scan. Update OUT paths/return declarations to match the new IN endpoints.
+Save/Apply and reboot the IN board after declaring its BLE routes before testing.
+
 This version requires a public or static-random identity address, not rotating private
-addresses. Scan names are display text, never device identity. A replacement must
+addresses. Prakiva IN servers advertise as `Prakiva-<first 8 device-ID characters>`. The complete
+name is in the scan response, separate from the service advertisement, so active scans
+can display it without exceeding the BLE packet limit. It persists across ordinary
+reboots; a factory reset that regenerates identity changes the suffix. App controller
+nicknames are local labels and do not rename the radio. Scan names are display text, never device identity. A replacement must
 implement this JSON GATT service and the paths/fields your endpoints require.
 
 ## Saved contract
@@ -164,3 +174,48 @@ commands, debugger real calls, reboot reconnect, peer power loss/recovery, stale
 replacement, shared-endpoint pacing, Wi-Fi API responsiveness, heap minimum/largest
 block and a signed OTA trial with BLE active. Then test two complete Prakiva controllers.
 I2C and the separate lean Runtime build profile remain deferred.
+
+## Host allocation policy (ESP32-S3-N16R8)
+
+`custom_ble_host_psram = 1` in the base PlatformIO environment enables the
+supported PSRAM branch in NimBLE-Arduino 2.3.9's host allocator. Both product
+profiles inherit it. `pre:scripts/configure_ble_memory.py` changes compilation
+of only `exp_nimble_mem.c` and the platform BLE transport's policy guard.
+It does not patch installed SDK files or the dependency cache's source files.
+
+The SDK defines INTERNAL allocation, and the upstream allocator tests that first.
+An EXTERNAL flag alone therefore leaves allocations internal. A generated source shim includes a scoped header which
+loads the upstream configuration, removes conflicting allocation choices, and
+selects EXTERNAL in that allocator translation unit only. Other SDK/NimBLE files
+retain their defaults, including controller/NPL allocations and FreeRTOS stacks.
+Eligible host allocations use PSRAM with no silent internal-memory fallback;
+ordinary C++/Arduino allocations are not globally redirected.
+
+Before starting the radio, Prakiva probes the real linked host allocator and
+checks the returned pointer. A failed allocation or unexpected internal pointer
+leaves BLE unavailable with a clear serial error. On successful initialization,
+normal logging includes:
+
+```text
+[I][BLE] Host allocator=PSRAM; controller/NPL and task stacks remain internal
+```
+
+Set `custom_ble_host_psram = 0` and rebuild to return to the pinned SDK's internal
+host allocator. This is a build choice, not a user endpoint setting. The application
+model, BLE protocol, pairing, worker stacks, radio serialization and OTA admission
+rules remain unchanged.
+
+`tools/check_ble_memory.py` compiles and executes the actual pinned allocator:
+SDK default, ineffective EXTERNAL flag alone, and the scoped PSRAM policy. It tests
+malloc/calloc/free, failure without fallback, rollback and middleware isolation.
+The complete firmware validation includes this check. After both PSRAM-profile builds,
+run `python tools/check_ble_memory.py --images` to inspect the actual linked Xtensa
+allocators for SPIRAM capabilities. Runtime gains still need device readings.
+
+For comparison, restore the same BLE peers/endpoints and control configuration,
+reboot, connect both boards and authenticate from the app. At comparable uptime,
+record internal free/minimum/largest block and PSRAM free. Exercise read feeds,
+LED commands, disconnect/reconnect, scan/test, debug entry/exit and OTA. Removing
+BLE declarations and rebooting prevents stack startup, so an empty configuration
+cannot demonstrate savings for active BLE. Use firmware-only uploads; existing
+files and saved configuration need no reset or migration.

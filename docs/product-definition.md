@@ -1,4 +1,4 @@
-Product developers: start with [product/START_HERE.md](../product/START_HERE.md).
+Product developers: start with [products/START_HERE.md](../products/START_HERE.md).
 
 # Shared product contract v3
 
@@ -8,7 +8,7 @@ firmware and app together. There is no old public projection or legacy-slot cata
 
 ## Definition
 
-`product/product.json` owns identity, resources, service wiring,
+The selected `products/<name>/product.json` owns identity, resources, service wiring,
 driver instances, reusable channel profiles, capabilities and platform limits.
 `channel_profiles` are build-time defaults, expanded by `scripts/product_spec.py`.
 Channel fields use the same `valueType`, `supportedPolicies`, `command` and `binding`

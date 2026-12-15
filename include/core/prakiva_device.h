@@ -10,6 +10,7 @@ namespace prakiva
         const char *firmwareVersion;
         const char *hardwareFamily;
         const char *firmwareBuild;
+        const char *productVersion = nullptr;
     };
 
     const DeviceInfo &getDeviceInfo();

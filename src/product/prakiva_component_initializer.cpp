@@ -46,20 +46,11 @@ int findNode(const ComponentNode *nodes, size_t count, const char *id)
 }
 
 // Bindings are validated against the candidate declarations, not the previous boot's registry.
-bool validateBinding(JsonObjectConst configuration, JsonObjectConst entry, bool input) {
-    if(input && entry["function_id"].is<const char *>()) {
-        if(entry.size()!=2 || !entry["return_field"].is<const char *>()) return false;
-        String type=configuration["functions"][entry["function_id"].as<const char *>()]["returns"][entry["return_field"].as<const char *>()] | "";
-        return type=="float" || type=="int" || type=="bool";
-    }
-    if (entry.size() != (input ? 2u : 1u) || !entry["resource_id"].is<const char *>()) return false;
+bool validateOutBinding(JsonObjectConst configuration, JsonObjectConst entry) {
+    if(entry.size()!=1 || !entry["resource_id"].is<const char *>())return false;
     const char *id=entry["resource_id"].as<const char *>();
     JsonObjectConst resource=configuration["user_resources"][id].as<JsonObjectConst>();
-    if (!*id || resource.isNull()) return false;
-    if (!input) return endpointCanBindActuator(resource);
-    if (!entry["return_field"].is<const char *>()) return false;
-    String type=resource["returns"][entry["return_field"].as<const char *>()] | "";
-    return type=="float" || type=="int" || type=="bool";
+    return *id && !resource.isNull() && endpointCanBindActuator(resource);
 }
 bool configureRemoteActuators(JsonObjectConst manifest, ComponentRegistry &registry,
     JsonObjectConst configuration, bool apply, String &errorMessage) {
@@ -70,7 +61,7 @@ bool configureRemoteActuators(JsonObjectConst manifest, ComponentRegistry &regis
         bool found=false;JsonObjectConst definition;
         for (JsonVariantConst c:manifest["components"].as<JsonArrayConst>())
             if (String(c["id"] | "")==pair.key().c_str() && String(c["driver"] | "")=="RemoteHttpActuatorDriver") {found=true;definition=c.as<JsonObjectConst>();}
-        if (!found || !validateBinding(configuration,pair.value().as<JsonObjectConst>(),false)) {
+        if (!found || !validateOutBinding(configuration,pair.value().as<JsonObjectConst>())) {
             errorMessage=String("Invalid OUT binding: ")+pair.key().c_str(); return false;
         }
         JsonVariantConst endpoint=configuration["user_resources"][pair.value()["resource_id"]|""];
@@ -112,7 +103,7 @@ ProductComponentInitializationResult initializeProductComponents(
         return failure(ProductComponentInitializationError::InvalidRuntimeManifest);
 
     JsonArrayConst components = manifest["components"].as<JsonArrayConst>();
-    if (components.isNull() || components.size() == 0 ||
+    if (components.isNull() || (components.size() == 0 && manifest["hardware_capabilities"]["drivers"].size()==0) ||
         components.size() > MAX_COMPONENT_INSTANCES)
         return failure(ProductComponentInitializationError::InvalidRuntimeManifest);
 
@@ -175,10 +166,8 @@ ProductComponentInitializationResult initializeProductComponents(
         const int pin = resource["gpio"].as<int>();
         // ESP32-S3 pin range alone does not imply electrical suitability.
         // Only GPIOs declared as safe physical outputs in this product are permitted.
-        // These are generic S3 output exclusions, not an aquarium GPIO map.
-        if (pin < 0 || pin > 48 || claimedPins[pin] ||
-            pin == 0 || pin == 3 || pin == 19 || pin == 20 ||
-            (pin >= 26 && pin <= 37) || pin == 45 || pin == 46)
+        // The developer resource catalogue is authoritative; only allocation conflicts are checked.
+        if (pin < 0 || pin > 48 || (claimedPins[pin] && resource["allow_multiple_writers"]!=true))
             return failure(ProductComponentInitializationError::InvalidComponentDeclaration, id);
         IComponent *instance = registry.find(id);
         bool configured = false;

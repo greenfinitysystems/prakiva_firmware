@@ -10,6 +10,7 @@
 #include <WiFi.h>
 #if defined(ARDUINO)
 #include "core/prakiva_ble.h"
+#include "scripting/prakiva_functions.h"
 #endif
 #include <cmath>
 #include <cstring>
@@ -206,12 +207,17 @@ int ResourceManager::receive(const char *path,const char *protocol,const char *k
         if(body.length()>ENDPOINT_BODY_LIMIT)return reject(413,"PAYLOAD_TOO_LARGE");
         JsonDocument input{psramJsonAllocator()},next{psramJsonAllocator()};
         if(deserializeJson(input,body,DeserializationOption::NestingLimit(4))||!input.is<JsonObject>()||!endpointValues(e.declaration["returns"],input.as<JsonObjectConst>(),next,true))return reject(400,"INVALID_BUSINESS_DATA");
+        JsonDocument functionResponse{psramJsonAllocator()};
+#if defined(ARDUINO)
+        const char *responseFunction=e.declaration["response_function"]|"";
+        if(*responseFunction&&!copyFunctionResult(responseFunction,functionResponse))return reject(503,"RESPONSE_UNAVAILABLE");
+#endif
         e.valid=e.declaration["returns"].size()>0;
         if(e.valid){e.receivedSample=true;e.values=std::move(next);e.receivedAtMs=uint64_t(esp_timer_get_time())/1000ULL;++e.sampleSequence;if(!getCurrentUnixTime(e.sampleTime))e.sampleTime=0;}
         e.lastSuccess=now;e.succeeded=true;++e.successes;e.state="AVAILABLE";e.httpCode=200;
         ++e.acceptedIncoming; // Includes accepted action-only calls; not rejected requests.
         e.lastDuration=millis()-e.lastAttempt;e.maxDuration=std::max(e.maxDuration,e.lastDuration);
-        response.set(e.declaration["response"].as<JsonObjectConst>());response["accepted"]=true;response["sample_sequence"]=e.sampleSequence;
+        response.set(e.declaration["response"].as<JsonObjectConst>());for(JsonPairConst field:functionResponse.as<JsonObjectConst>())response[field.key()].set(field.value());response["accepted"]=true;response["sample_sequence"]=e.sampleSequence;
         xSemaphoreGive(e.mutex);return 200;
     }
     return fail(404,"NOT_FOUND");

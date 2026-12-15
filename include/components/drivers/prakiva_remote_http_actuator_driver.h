@@ -6,7 +6,7 @@ public:
     void bindResource(const String &id) { _id=id; _sequence=0; _pending=false; _accepted=NumericValue{}; }
     void configure(double minimum,double maximum,bool binary,double safe) {_minimum=minimum;_maximum=maximum;_binary=binary;_safe=safe;_needsSafe=true;}
     void update() override;
-    void retire(bool retiring) {if(retiring&&!_retiring){_needsSafe=true;_lastSafeAttempt=0;} _retiring=retiring;}
+    void retire(bool retiring) override {if(retiring&&!_retiring){_needsSafe=true;_lastSafeAttempt=0;} _retiring=retiring;}
     bool begin() override { _status=ComponentStatus::Ready; return true; }
     ComponentStatus status() const override { return _status; }
     bool get(NumericValue &value) override;

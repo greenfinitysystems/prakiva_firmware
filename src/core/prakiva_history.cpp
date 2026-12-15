@@ -1,5 +1,4 @@
 #include "core/prakiva_log.h"
-#include "core/prakiva_psram_allocator.h"
 #include "core/prakiva_history.h"
 #include "core/prakiva_history_columns.h"
 #include "core/prakiva_data_acquisition.h"
@@ -14,7 +13,7 @@ namespace {
 constexpr char HISTORY_PATH[] = "/sensor_history.csv";
 constexpr char TEMP_PATH[] = "/sensor_history.tmp";
 constexpr char BACKUP_PATH[] = "/sensor_history.bak";
-uint32_t aggregationWindowSeconds = 12; // Fast demo cadence from Product Specification.
+uint32_t aggregationWindowSeconds = 12; // Overridden by the product history policy.
 size_t retentionPoints = 288;
 constexpr size_t MAX_SENSORS = MAX_COMPONENT_INSTANCES;
 struct Aggregate { double sum=0; size_t count=0; uint64_t lastTimestamp=0; };
@@ -22,6 +21,7 @@ String sensorIds[MAX_SENSORS];
 Aggregate aggregates[MAX_SENSORS];
 size_t sensorCount=0;
 uint32_t nextWindow=0;
+uint64_t lastRecordedRevision=0;
 bool ready=false;
 bool pending=false;
 String pendingRow;
@@ -135,7 +135,7 @@ bool appendWithRetention(const String &row) {
 }
 }
 
-bool beginHistoryService(ComponentRegistry &registry, JsonObjectConst manifest) {
+bool HistoryService::begin(ComponentRegistry &registry, JsonObjectConst manifest) {
     if(!isStorageReady()) { PRAKIVA_LOGW("HISTORY", "Disabled: storage unavailable"); return false; }
     if (!manifest["history_policy"].is<JsonObjectConst>()) {
         PRAKIVA_LOGW("HISTORY", "Disabled: Product Specification has no valid history_policy"); return false;
@@ -153,7 +153,7 @@ bool beginHistoryService(ComponentRegistry &registry, JsonObjectConst manifest) 
         if(!c || !c->asSensorDriver()) continue;
         sensorIds[sensorCount]=id; expectedHeader += ","; expectedHeader += sensorIds[sensorCount]; ++sensorCount;
     }
-    if(sensorCount==0) { PRAKIVA_LOGW("HISTORY", "No sensors registered"); return false; }
+    if(sensorCount==0) { PRAKIVA_LOGI("HISTORY", "No sensors; history idle until hardware is configured"); return true; }
     // Recover interrupted compaction before validating the active CSV.
     if(!LittleFS.exists(HISTORY_PATH) && LittleFS.exists(BACKUP_PATH)) LittleFS.rename(BACKUP_PATH,HISTORY_PATH);
     LittleFS.remove(TEMP_PATH);
@@ -162,24 +162,28 @@ bool beginHistoryService(ComponentRegistry &registry, JsonObjectConst manifest) 
     if(getCurrentUnixTime(now)) nextWindow=((now/aggregationWindowSeconds)+1)*aggregationWindowSeconds;
     else nextWindow=0;
     for(size_t i=0;i<sensorCount;++i) aggregates[i]=Aggregate{};
-    pending=false; ready=true;
+    lastRecordedRevision=0;pending=false; ready=true;
     PRAKIVA_LOGI("HISTORY", "Ready: sensors=%u window=%us retention=%u",static_cast<unsigned>(sensorCount),static_cast<unsigned>(aggregationWindowSeconds),static_cast<unsigned>(retentionPoints));
     return true;
 }
 
-void historyRecord() {
+void HistoryService::record() {
     if(!ready || pending) return;
     uint32_t now=0; if(!getCurrentUnixTime(now)) return;
     if(nextWindow==0) nextWindow=((now/aggregationWindowSeconds)+1)*aggregationWindowSeconds;
-    for(size_t i=0;i<sensorCount;++i) {
-        SensorSnapshotEntry entryCopy;
+    const uint64_t revision=sensorSnapshotRevision();
+    if(revision && revision!=lastRecordedRevision) {
+        for(size_t i=0;i<sensorCount;++i) {
+            SensorSnapshotEntry entryCopy;
             const SensorSnapshotEntry *entry = copySensorSnapshotEntry(sensorIds[i].c_str(), entryCopy) ? &entryCopy : nullptr;
-        if(!entry || !entry->readSucceeded || !entry->reading.valid || !entry->reading.value.isValid()) continue;
-        const uint64_t stamp=entry->reading.timestamp;
-        if(stamp==0 || stamp==aggregates[i].lastTimestamp) continue;
-        const double value=entry->reading.value.numericValue.toDouble();
-        if(!isfinite(value)) continue;
-        aggregates[i].sum+=value; ++aggregates[i].count; aggregates[i].lastTimestamp=stamp;
+            if(!entry || !entry->readSucceeded || !entry->reading.valid || !entry->reading.value.isValid()) continue;
+            const uint64_t stamp=entry->reading.timestamp;
+            if(stamp==0 || stamp==aggregates[i].lastTimestamp) continue;
+            const double value=entry->reading.value.numericValue.toDouble();
+            if(!isfinite(value)) continue;
+            aggregates[i].sum+=value; ++aggregates[i].count; aggregates[i].lastTimestamp=stamp;
+        }
+        lastRecordedRevision=revision;
     }
     if(now<nextWindow) return;
     String row=String(nextWindow);
@@ -188,13 +192,15 @@ void historyRecord() {
         if(aggregates[i].count) row += String(aggregates[i].sum/static_cast<double>(aggregates[i].count),4);
     }
     pendingRow=row; pending=true;
+    // Preserve the held reading at the start of the next aggregation window.
+    lastRecordedRevision=0;
     for(size_t i=0;i<sensorCount;++i) aggregates[i]=Aggregate{};
     nextWindow += aggregationWindowSeconds;
     // If the loop was delayed across multiple windows, skip empty backfill rows.
     while(nextWindow<=now) nextWindow+=aggregationWindowSeconds;
 }
 
-void historyFlush() {
+void HistoryService::flush() {
     static bool failureReported=false;
     if(!ready || !pending) return;
     if(appendWithRetention(pendingRow)) {
@@ -207,7 +213,7 @@ void historyFlush() {
     }
 }
 
-bool appendSensorHistoryInternal(const char *componentId, size_t limit, JsonArray output) {
+bool HistoryService::appendSensorHistory(const char *componentId, size_t limit, JsonArray output) {
     if(!ready || !componentId || !componentId[0]) return false;
     size_t column=MAX_SENSORS+1;
     for(size_t i=0;i<sensorCount;++i) if(sensorIds[i]==componentId) { column=i+1; break; }
@@ -236,9 +242,5 @@ bool appendSensorHistoryInternal(const char *componentId, size_t limit, JsonArra
     return true;
 }
 HistoryService history;
-bool HistoryService::begin(ComponentRegistry &registry, JsonObjectConst manifest) { return beginHistoryService(registry, manifest); }
-void HistoryService::record() { historyRecord(); }
-void HistoryService::flush() { historyFlush(); }
-bool HistoryService::appendSensorHistory(const char *componentId, size_t limit, JsonArray output) { return appendSensorHistoryInternal(componentId, limit, output); }
 
 }

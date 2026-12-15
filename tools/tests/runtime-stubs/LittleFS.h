@@ -17,6 +17,10 @@ public:
     size_t write(uint8_t c){return write(&c,1);}
     size_t write(const uint8_t *bytes,size_t n){if(!opened||hostFilesystem.failWrite)return 0;data->append(reinterpret_cast<const char*>(bytes),n);return n;}
     size_t print(const char *text){return write(reinterpret_cast<const uint8_t*>(text),strlen(text));}
+    size_t println(const String &text){return print(text.c_str())+print("\n");}
+    size_t println(const char *text){return print(text)+print("\n");}
+    int available()const{return opened&&data?int(data->size()-position):0;}
+    String readStringUntil(char delimiter){String text;int c;while((c=read())>=0){if(c==delimiter)break;text+=char(c);}return text;}
     void flush(){if(hostFilesystem.corruptTemp&&path=="/configuration.tmp")*data="corrupt";}
     void close(){opened=false;}
     size_t size()const{return data->size()+(hostFilesystem.badCommittedSize&&path=="/configuration.json"?1:0);}

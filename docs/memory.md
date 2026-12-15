@@ -53,3 +53,11 @@ task control block, mutex and small bounded mailbox/HMAC context. The task remai
 allocated after first use; it is not part of the Lua/procedure task model above.
 Do not move this stack to PSRAM. There is one job/result, not one task per request.
 See `authentication.md`; compare heap and worker stack reserve on the controller.
+
+NimBLE host allocation now uses the library's supported PSRAM branch through a
+project-owned per-file override. The pinned SDK's INTERNAL default must be removed
+after loading nimconfig.h; simply defining EXTERNAL does not win precedence.
+Controller/NPL allocations, task stacks and general malloc remain unchanged.
+A runtime probe verifies the actual linked allocator before radio initialization.
+See `ble-endpoints.md` for rollback and matched before/after measurements. No
+specific byte saving is claimed until the same BLE workload is tested on hardware.

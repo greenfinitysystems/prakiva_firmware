@@ -1,3 +1,60 @@
+## Per-product releases and trust (2026-12-14)
+
+Read products/RELEASING.md. Root firmware_identity.json owns platform version/build
+and family only; selected product release.json owns product_version/release_sequence,
+and ota_public.pem owns its public trust key. Never regenerate deployed keys or reset
+sequences. Initial supplied products retain original key/sequence 11632. Private keys
+stay external. Build/signing must select the product key without a shared fallback.
+FirmwareIdentity retains the exact 244-byte V1 prefix, with productVersion appended
+at offset 244 (276 bytes total). Signed manifests remain version 1; new verification
+requires product_version and compares it to the staged binary. Older firmware can
+verify the unchanged prefix for the first transition. Preserve trial/rollback and
+explicit old-key/new-image-key rotation. Run check_ota_identity.py, product workspace,
+full firmware/app validation and all three builds. Hardware OTA acceptance is separate.
+
+## Hardware build profiles (2026-12-14)
+
+Shared settings live in `[env]`. `esp32-s3-devkitc-1` selects aquarium/COM4;
+`esp32-s3-devkitc-1-dev` inherits it with developer logging enabled.
+`esp32-s3-board` selects bare board/COM3 via `custom_product_dir = products/bare`.
+Keep OneWire/DallasTemperature and aquarium extensions out of bare-board builds.
+`custom_product_dir` selects one complete products/<name> directory: product.json,
+registration.cpp, drivers and procedures. `scripts/build_product.py` compiles it into
+a distinct archive per product. Generic platform drivers remain available in both products.
+See `products/BOARD_BUILDER.md` for commands; never uploadfs for a profile change.
+
+## NimBLE host PSRAM policy (2026-12-14)
+
+Read docs/ble-endpoints.md's host allocation section. custom_ble_host_psram=1
+selects PSRAM in exp_nimble_mem.c only, through configure_ble_memory.py and a
+generated source shim/header after SDK defaults. INTERNAL must be undefined, not set to
+zero. Never edit installed SDK/library headers or globally redirect malloc/stacks.
+The radio startup probes the actual allocator and fails BLE admission if the
+requested PSRAM policy is ineffective. Keep controller/NPL and stacks internal.
+Run check_ble_memory.py, both product builds, full validation and radio/OTA bench
+checks; static build size does not establish runtime savings.
+
+## Rationalized control image and history (2026-12-14)
+
+Read `docs/rationalization-2026-12-14.md`. Scheduler ControlImageView is an
+owner-loop-only read-only borrow: never retain it across acquisition/configuration
+commit or expose it to another task. History gates copies by publication revision,
+while preserving held samples at window boundaries and independent clock/write work.
+Keep procedure GPIO alias matching lazy/shared and retire through IActuatorDriver.
+Run the production history test (included in validate.py), full validation and both
+product builds; linker RAM savings do not prove measured runtime timing gains.
+
+## App-configurable hardware board (2026-12-13)
+
+Read `products/BOARD_BUILDER.md`. Default/aquarium build uses `products/aquarium/product.json`;
+`esp32-s3-board` selects `products/bare/product.json`. Trust developer-advertised
+GPIO roles and drivers. User `hardware` bindings compose into the same product
+before registry initialization; topology changes need explicit reboot. Keep
+app projection, pin sharing/settings checks, fixed local source/destination and
+safe retirement aligned. Procedure output aliases share resource ownership keys.
+IN `response_function` roots a function per CC and copies only its valid completed
+snapshot into the reply; never evaluate Lua or acquire from a transport callback.
+
 ## Incoming endpoint retirement (2026-12-12)
 
 Compare persisted IN declarations without registry-only id/type/origin metadata. Policy-only
@@ -9,6 +66,9 @@ or removal still retire routes immediately. The endpoint runtime test includes b
 Read docs/ble-endpoints.md. ble-json is endpoint v2 with unchanged IN/OUT/cache semantics;
 configuration.ble_connections holds at most two stable peer IDs. Keep connection references,
 explicit reboot topology, safe destination retirement, app drafts/backup and capabilities aligned.
+Connectivity tests reuse an already-connected saved client for the same BLE identity;
+never create a duplicate link or delete the saved client after testing. Report connection,
+encryption and missing-service failures separately. Connected peers may stop advertising.
 NimBLE 2.3.9 initializes lazily; serialize radio work off the owner loop. BLE callbacks copy
 bounded 512-byte frames only; owner-loop service publishes IN caches through ResourceManager.
 Disconnect notifications stay in internal atomic RAM; owner-loop loss handling revokes peer
@@ -56,16 +116,16 @@ editor references and host tests aligned. Advanced network timing remains collap
 
 ## Product customization boundary (2026-12-09)
 
-Firmware developers start at `product/START_HERE.md`. `product/product.json`, custom
-`product/drivers/`, native `product/procedures/` and `product/registration.cpp` are
+Firmware developers start at `products/START_HERE.md`. `products/aquarium/product.json`, custom
+`products/aquarium/drivers/`, native `products/aquarium/procedures/` and `products/aquarium/registration.cpp` are
 product-owned. DHT11/DS18B20/simulators live there; never reintroduce concrete product
 sensor names into the platform initializer. `IComponent::configure()` receives
 borrowed `ComponentConfiguration` before begin(); copy needed settings, validate
 resources and keep hardware work bounded. Product sources compile via
 `scripts/build_product.py`; examples are excluded. Preserve the existing wire IDs
-and expanded product definition when reorganizing. Root release metadata/board
-settings and public trust anchor `config/ota_public.pem` stay outside product.
-The signer is `product/prakiva_sign_release.py` (explicit user-requested placement),
+and expanded product definition when reorganizing. Shared platform release metadata/board settings stay at root; each product owns
+release.json and its public trust anchor ota_public.pem.
+The signer is `products/prakiva_sign_release.py` (explicit user-requested placement),
 with external private keys and verified P-256 signatures. No automatic key generation
 or rotation. Keep firmware and sibling app contract-check paths synchronized.
 
@@ -128,9 +188,9 @@ Native C++ and user Lua procedures share this runtime; read firmware `docs/nativ
 Product-native declarations are read-only, excluded from user configuration/backups and
 cannot be overridden. ProcedureActuatorDriver is the only trigger adapter; the
 virtual-actuator interface/private dependency bindings are retired.
-A fresh app run must require enrolled biometrics before reusing a saved session.
-After authentication, a memory-only device/token unlock allows ordinary Home/theme
-navigation without another prompt or configuration resynchronization. Logout, token
+Reuse each controller's saved token after server validation, including across app restarts.
+Biometrics/passwords mint a new session only when no valid token remains. A memory-only
+device/token validation cache avoids redundant synchronization during navigation. Logout, token
 replacement and server invalidation revoke that unlock. Password fallback remains available;
 never force enrollment. Cached inactive login pages must not auto-prompt.
 
@@ -155,8 +215,8 @@ Read `../AGENTS.md` for architecture, wire contracts and resource-binding verifi
 - `platformio.ini` declares ArduinoJson, RTClib, Adafruit NeoPixel, OneWire and DallasTemperature. DHT11 uses the platform's bounded elapsed-time reader; preserve the pulse/frame deadlines and interrupt restoration. Platform, framework packages and libraries are version-pinned to the tested installation; upgrade deliberately and rerun full validation.
 - `src/main.cpp`: startup sequencing and cooperative loop. `src/core/` + `include/core/`: Wi-Fi/protocol, storage, identity/auth, clock, acquisition/history/calibration, diagnostics and OTA.
 - The active `ProductDefinition` in `prakiva_product_definition.h` owns the immutable canonical PSRAM document, rebuilt at boot. The old on-disk projection cache and mock/simple product loader are retired. Large projection documents use the existing PSRAM allocator.
-- `src/product/` + `include/product/`: product projections, resource registry/manager, component initialization and capability dispatch. `src/components/core/` defines interfaces/registry; `drivers/` implements reusable GPIO/PWM, resource and remote adapters; product hardware and simulators live in root `product/drivers/`. `src/scheduler/` + `include/scheduler/`: policy loading/evaluation.
-- `product/product.json` is canonical for product `prakiva_aquarium_rev1`, revision `1.0`, resources, components and capabilities. Authoring schema v3 uses channel profiles and single bindings; `scripts/product_spec.py` validates/expands it without legacy projection catalogues. `scripts/embed_product_spec.py` embeds minified expanded JSON and generates identity from `firmware_identity.json`. Read `docs/product-definition.md`; run `tools/check_product_spec.py` after schema changes. Never edit `.pio/build/.../generated_include/` headers.
+- `src/product/` + `include/product/`: product projections, resource registry/manager, component initialization and capability dispatch. `src/components/core/` defines interfaces/registry; `drivers/` implements reusable GPIO/PWM, resource and remote adapters; product hardware and simulators live in root `products/aquarium/drivers/`. `src/scheduler/` + `include/scheduler/`: policy loading/evaluation.
+- `products/aquarium/product.json` is canonical for product `prakiva_aquarium_rev1`, revision `1.0`, resources, components and capabilities. Authoring schema v3 uses channel profiles and single bindings; `scripts/product_spec.py` validates/expands it without legacy projection catalogues. `scripts/embed_product_spec.py` embeds minified expanded JSON and generates identity from `firmware_identity.json`. Read `docs/product-definition.md`; run `tools/check_product_spec.py` after schema changes. Never edit `.pio/build/.../generated_include/` headers.
 - `tools/`: Python resource simulator, API/hardware integration checks, OTA checks and release signer. Read each tool's arguments before execution; several change controller state. `lib/` currently contains only its placeholder README.
 
 ## Pinout and behavior
@@ -164,7 +224,7 @@ GPIO numbers below are ESP32 GPIOs, not connector positions. Keep product resour
 
 | Function | GPIO | Current implementation |
 | --- | --- | --- |
-| White / red / green / blue lighting | 4 / 5 / 6 / 7 | PWM, 5 kHz, 8-bit, input 0â€“100%, starts at zero |
+| White / red / green / blue lighting | 4 / 5 / 6 / 7 | PWM, 5 kHz, 8-bit, input 0ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“100%, starts at zero |
 | Fan / CO2 / heater / chiller / filter group | 14 / 15 / 16 / 17 / 18 | Active-high binary, starts LOW; spec records LED-only testing without relay/mains |
 | DS3231 RTC SDA / SCL | 8 / 9 | `Wire.begin(8, 9)` in `prakiva_time.cpp`; service pins generated from product services.rtc references |
 | DS18B20 water temperature | 10 | OneWire, first probe, asynchronous 12-bit conversion (750 ms), 2 s sample interval |
@@ -186,11 +246,11 @@ Do not infer physical driver support from a GPIO declaration alone. Check compon
 - Keep autonomous control running while the app disconnects. The loop updates actuators, acquisition, history, scheduler, HTTP/network, indicator and OTA health. Avoid adding blocking I/O to this path; resource HTTP work uses the resource manager workers.
 - Preserve measurement validity/status separately from driver readiness; a disconnected probe must not fabricate readings or prevent boot. History aggregates 300 s windows and retains 288 points, with gaps for unavailable data.
 - Read complete saved configuration documents with `parseConfigurationJson` in `core/prakiva_json.h` (shared nesting limit 30), including boot topology and Lua startup. Never use the ArduinoJson default depth for the editor document. Keep early boot failures visible on serial as well as in the boot log.
-- Use the existing PSRAM JSON allocator for large documents. Loop task stack is 16 KiB; JSON nesting limit is 30, protocol request limit 64 KiB, persisted configuration record limit 48 KiB. Controller cycles allow 1â€“60 s; remote HTTP intervals allow 1â€“3600 s (default 5 s).
+- Use the existing PSRAM JSON allocator for large documents. Loop task stack is 16 KiB; JSON nesting limit is 30, protocol request limit 64 KiB, persisted configuration record limit 48 KiB. Controller cycles allow 1ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“60 s; remote HTTP intervals allow 1ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“3600 s (default 5 s).
 - Resource registry capacity is 32 total; current product exposes up to 8 user endpoints and up to 8 user sensors/8 user actuators; empty remote slots are retired. User resource declarations and remote bindings activate at boot; saving configuration does not rebuild the live resource registry. Keep persisted, registered and runtime states distinct.
 - Configuration/history use LittleFS on partition label `spiffs`; identity, ownership, Wi-Fi and time settings use Preferences/NVS. Preserve atomic configuration temp/backup verification and `LittleFS.begin(false, ...)` (no automatic destructive format).
 - `default_16MB.csv` resolves from the installed Arduino framework, not this repository. Inspected layout: app0/app1 each `0x640000` (6,553,600 bytes); filesystem `0x360000`; separate NVS, OTA data and coredump partitions. `maximum_size=16777216` in PlatformIO is not the OTA image capacity.
-- Preserve signed-manifest verification, SHA-256, product/hardware checks, monotonic release sequence, OTA admission interlocks and trial/rollback health checks. Release identity belongs in `firmware_identity.json`; do not store private signing keys in the repository.
+- Preserve signed-manifest verification, SHA-256, product/hardware checks, monotonic release sequence, OTA admission interlocks and trial/rollback health checks. Shared platform identity belongs in `firmware_identity.json`; product version/sequence and public key belong in the selected product directory; do not store private signing keys in the repository.
 
 ## Windows PowerShell commands
 The installed PlatformIO executable is outside PATH. Use its explicit location:

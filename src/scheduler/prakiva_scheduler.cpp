@@ -239,13 +239,13 @@ bool Scheduler::loadPolicies(JsonObjectConst configurationDoc) {
                 continue;
             }
 
-            String policyJson;
+            JsonDocument policyDocument{psramJsonAllocator()};
             if (calendar || follow || eventControl)
             {
                 JsonObjectConst inlineConfigurations = control["inlineConfigurations"].as<JsonObjectConst>();
                 JsonObjectConst inlineConfiguration = inlineConfigurations[channelId].as<JsonObjectConst>();
                 if (inlineConfiguration.isNull()) { reject("MISSING_CALENDAR_CONFIGURATION"); continue; }
-                serializeJson(inlineConfiguration, policyJson);
+                policyDocument.set(inlineConfiguration);
             }
             else if (threshold)
             {
@@ -261,7 +261,6 @@ bool Scheduler::loadPolicies(JsonObjectConst configurationDoc) {
                     PRAKIVA_LOGW("POLICY", "%s.%s | REJECTED invalid inline configuration (sensor=%s)", capabilityId, channelId, sensorId.c_str());
                     reject("INVALID_THRESHOLD_CONFIGURATION"); continue;
                 }
-                JsonDocument policyDocument{prakiva::psramJsonAllocator()};
                 if(inlineConfiguration["resource_id"].is<const char *>()) {
                     policyDocument["resource_id"].set(inlineConfiguration["resource_id"]);
                     policyDocument["return_field"].set(inlineConfiguration["return_field"]);
@@ -275,7 +274,6 @@ bool Scheduler::loadPolicies(JsonObjectConst configurationDoc) {
                 policyDocument["lowAction"] = inlineConfiguration["lowAction"];
                 policyDocument["highAction"] = inlineConfiguration["highAction"];
                 for(const char *key:{"failure_mode","failure_grace_seconds","safe_value"})if(!inlineConfiguration[key].isUnbound())policyDocument[key].set(inlineConfiguration[key]);
-                serializeJson(policyDocument, policyJson);
                 // Routine policy-load diagnostic disabled to keep the console quiet.
 
             }
@@ -286,9 +284,7 @@ bool Scheduler::loadPolicies(JsonObjectConst configurationDoc) {
                     control["inlineConfigurations"].as<JsonObjectConst>();
                 JsonObjectConst inlineConfiguration =
                     inlineConfigurations[channelId].as<JsonObjectConst>();
-                JsonDocument policyDocument{prakiva::psramJsonAllocator()};
                 policyDocument["manualOn"] = inlineConfiguration["manualOn"] == true;
-                serializeJson(policyDocument, policyJson);
             }
             else
             {
@@ -311,34 +307,29 @@ bool Scheduler::loadPolicies(JsonObjectConst configurationDoc) {
                     continue;
                 }
 
-                JsonDocument policyDocument{prakiva::psramJsonAllocator()};
                 policyDocument["minimum"] = minimum;
                 policyDocument["maximum"] = maximum;
                 policyDocument["points"] = curve["points"];
                 if(!validateCurvePolicy(policyDocument.as<JsonVariantConst>())){reject("INVALID_CURVE");continue;}
-                serializeJson(policyDocument, policyJson);
             }
-            if (!policyJson.length())
+            if (policyDocument.overflowed() || policyDocument.isNull())
             {
-                reject("EMPTY_POLICY_JSON");
+                reject("POLICY_ALLOCATION_FAILED");
                 continue;
             }
-
+            JsonObject data=prepared.add<JsonObject>();
+            data.set(policyDocument.as<JsonObjectConst>());
+            if(_policyDocument.overflowed()){reject("POLICY_ALLOCATION_FAILED");continue;}
             RuntimePolicy &runtime = _policies[_activePolicyCount++];
             runtime.capabilityId = capabilityId;
             runtime.channelId = channelId;
             runtime.policyType = type;
-            JsonDocument parsed{psramJsonAllocator()};
-            if(deserializeJson(parsed,policyJson,DeserializationOption::NestingLimit(JSON_NESTING_LIMIT))){reject("POLICY_PARSE_FAILED");continue;}
-            JsonObject data=prepared.add<JsonObject>();data.set(parsed.as<JsonObjectConst>());
-            if(_policyDocument.overflowed()){reject("POLICY_ALLOCATION_FAILED");continue;}
             runtime.policyDataIndex=prepared.size()-1;
             runtime.used = true;
         }
     }
 
-    // Keep routine policy inventory out of the bench-test console. The two
-    // selected channels are reported once per diagnostic evaluation interval.
+    // Detailed inventory is available in developer builds.
     PRAKIVA_LOGD("SCHEDULER", "Policy inventory: examined=%u active=%u rejected=%u",
                   static_cast<unsigned>(configuredCurvePolicies),
                   static_cast<unsigned>(_activePolicyCount),
@@ -421,23 +412,21 @@ void Scheduler::step()
     evaluateCalendarTriggers();
     if (_activePolicyCount == 0) return;
 
-    // The main loop remains fast for data acquisition and networking. Policy
-    // evaluation for this bench test is deliberately throttled to one pass
-    // at the configured controller cadence.
+    // Evaluate once per completed acquisition image; other loop services keep running.
     const uint32_t nowMs = static_cast<uint32_t>(millis());
     const uint64_t nextImage=controlImageId();
     if(!nextImage||(_hasEvaluated&&_lastImageId==nextImage))return;
-    // Scheduler runs in the acquisition owner context; avoid a large task-stack allocation.
-    static SensorSnapshot snapshot;
-    JsonDocument endpointImage{psramJsonAllocator()};
-    if(!copyControlImage(snapshot,endpointImage))return;
+    // Acquisition and policy evaluation share the owner loop. Read the immutable
+    // completed image directly; retain no views across this call.
+    ControlImageView image;
+    if(!borrowControlImage(image))return;
+    const SensorSnapshot &snapshot=*image.snapshot;
+    const JsonObjectConst endpointImage=image.endpoints,events=image.events;
     if(_hasEvaluated&&_lastImageId==snapshot.imageId)return;
     _lastImageId=snapshot.imageId;_hasEvaluated=true;
-    const PolicyEvaluationContext context{snapshot, static_cast<uint64_t>(nowMs),endpointImage.as<JsonObjectConst>()};
+    const PolicyEvaluationContext context{snapshot, static_cast<uint64_t>(nowMs),endpointImage};
     const SystemDateTimeValue &dt = snapshot.datetime;
     const bool timestampValid = dt.valid;
-    JsonDocument events{psramJsonAllocator()};
-    if(!copyEventImage(events))return;
 
     for (size_t i = 0; i < _activePolicyCount; ++i)
     {

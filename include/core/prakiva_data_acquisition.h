@@ -46,8 +46,8 @@ void restartAcquisitionCadence();
 // Live schedule clock for calendar observation; does not publish/acquire sensors.
 bool copySnapshotDateTime(SystemDateTimeValue &out);
 void updateDataAcquisition();
-size_t sensorSnapshotCount();
-bool copySensorSnapshotAt(size_t index, SensorSnapshotEntry &out);
+// Changes only when a complete production snapshot is published; zero before the first.
+uint64_t sensorSnapshotRevision();
 bool copySensorSnapshotEntry(const char *componentId, SensorSnapshotEntry &out);
 String nextAcquisitionSampleId();
 }

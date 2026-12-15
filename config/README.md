@@ -1,12 +1,10 @@
-# Platform/release settings
+# Platform configuration
 
-Normal product development happens in `product/`. This directory is for deliberate
-platform/release administration, not driver implementation.
+Product development and release settings live in `products/<name>/`.
+Each product owns `product.json`, `release.json` and `ota_public.pem`.
+The former shared public key was preserved unchanged in both supplied products.
 
-`ota_public.pem` is the **public** EC P-256 trust anchor embedded during the build.
-The existing trust anchor was moved here unchanged. Private keys never belong in
-this repository and builds never generate keys. See `product/START_HERE.md` for
-OpenSSL generation, signing, backup and explicit key rotation.
-
-Version/build/sequence remain in root `firmware_identity.json`; board, dependencies,
-serial ports and platform build settings remain in root `platformio.ini`.
+Root `firmware_identity.json` contains the shared platform version/build/hardware family;
+product versions and OTA release sequences are in each product's release.json.
+Private signing keys stay outside the repository. See `products/RELEASING.md` for
+first USB installation, subsequent USB/OTA updates and deliberate key rotation.

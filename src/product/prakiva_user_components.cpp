@@ -1,4 +1,5 @@
 #include "product/prakiva_user_components.h"
+#include "product/prakiva_hardware_contract.h"
 #include <cmath>
 #include <cstring>
 #if !defined(PRAKIVA_HOST_TEST)
@@ -93,13 +94,14 @@ bool composeUserComponentsDocument(JsonObjectConst config,JsonDocument &product,
             const char *id=pair.key().c_str();JsonObjectConst d=pair.value();const char *capId=d["capability_id"]|"";
             if(pair.key().size()!=strlen(id)||!identifier(id)||!identifier(capId)||d["capability_id"].as<JsonString>().size()!=strlen(capId)||hasId(product["resources"],id)||hasId(product["components"],id)||hasId(product["capabilities"],capId)||!config["user_resources"][id].isUnbound()){error=std::string("Conflicting component identifier: ")+id;return false;}
             if(d.isNull()||!d["name"].is<const char *>()||!strlen(d["name"].as<const char *>())||(d["name"].as<JsonString>().size()>80||d["name"].as<JsonString>().size()!=strlen(d["name"].as<const char *>()))||!d["unit"].is<const char *>()||(d["unit"].as<JsonString>().size()>24||d["unit"].as<JsonString>().size()!=strlen(d["unit"].as<const char *>()))||!finite(d["min"])||!finite(d["max"])||d["min"].as<double>()>=d["max"].as<double>()){error=std::string("Invalid component declaration: ")+id;return false;}
-            for(JsonPairConst field:d){const char *k=field.key().c_str();if(strcmp(k,"capability_id")&&strcmp(k,"name")&&strcmp(k,"unit")&&strcmp(k,"min")&&strcmp(k,"max")&&(sensor||(strcmp(k,"value_type")&&strcmp(k,"safe_value")&&strcmp(k,"procedure_id")))){error="Unknown component setting";return false;}}
+            for(JsonPairConst field:d){const char *k=field.key().c_str();if(strcmp(k,"capability_id")&&strcmp(k,"name")&&strcmp(k,"unit")&&strcmp(k,"min")&&strcmp(k,"max")&&strcmp(k,"hardware")&&(sensor||(strcmp(k,"value_type")&&strcmp(k,"safe_value")&&strcmp(k,"procedure_id")))){error="Unknown component setting";return false;}}
             const char *type=sensor?"analog":d["value_type"]|"";
             if(!sensor && ((fabs(d["min"].as<double>())>1e9 || fabs(d["max"].as<double>())>1e9) || (strcmp(type,"analog")&&strcmp(type,"binary")&&strcmp(type,"trigger"))||!finite(d["safe_value"])||d["safe_value"].as<double>()<d["min"].as<double>()||d["safe_value"].as<double>()>d["max"].as<double>()||(!strcmp(type,"binary")&&(d["min"]!=0||d["max"]!=1||(d["safe_value"]!=0&&d["safe_value"]!=1))))){error="Invalid actuator range or safe value";return false;}
             const bool trigger=!sensor&&!strcmp(type,"trigger");
             if(trigger&&(d["min"]!=0||d["max"]!=1||d["safe_value"]!=0||std::string(d["unit"]|"")!="")){error="Trigger actuators use the 0/1 event domain with safe value 0 and no unit";return false;}
             if(trigger&&(!d["procedure_id"].is<const char*>()||(!config["procedures"][d["procedure_id"].as<const char*>()].is<JsonObjectConst>()&&!product["procedures"][d["procedure_id"].as<const char*>()].is<JsonObjectConst>()))){error="Trigger actuator requires an existing procedure";return false;}
             JsonObject c=product["components"].as<JsonArray>().add<JsonObject>();c["id"]=id;c["driver"]=sensor?"ResourceSensorDriver":trigger?"ProcedureActuatorDriver":"RemoteHttpActuatorDriver";c["component_type"]=sensor?"sensor":trigger?"actuator":"remote_actuator";if(trigger){c["procedure_id"].set(d["procedure_id"]);}c["user_defined"]=true;c["unit"].set(d["unit"]);if(!sensor&&!trigger)c["resource_binding"]="out";else if(sensor)c["source_editable"]=true;
+            if(!d["hardware"].isUnbound()&&!composeHardwareComponent(d,product,c,sensor,type,error))return false;
             if(!sensor){c["min"].set(d["min"]);c["max"].set(d["max"]);c["value_type"]=type;c["safe_value"].set(d["safe_value"]);}
             JsonObject capability=product["capabilities"].as<JsonArray>().add<JsonObject>();capability["id"]=capId;capability["name"].set(d["name"]);capability["kind"]=sensor?"sensor":"actuator";capability["user_defined"]=true;
             JsonObject channel=capability["channels"].to<JsonArray>().add<JsonObject>();channel["id"]=sensor?"value":"output";channel["label"].set(d["name"]);channel["unit"].set(d["unit"]);channel["valueType"]=type;channel["min"].set(d["min"]);channel["max"].set(d["max"]);
@@ -108,6 +110,15 @@ bool composeUserComponentsDocument(JsonObjectConst config,JsonDocument &product,
             JsonArray policies=channel["supportedPolicies"].to<JsonArray>();if(trigger){policies.add("trigger");policies.add("event_control");}else if(!sensor){policies.add(!strcmp(type,"binary")?"binary_curve":"analog_curve");policies.add("manual_binary");policies.add("event_control");policies.add("threshold_rules");policies.add("resource_value");}
         }
     }
+    // Count distinct PWM resources, so aliases do not consume extra hardware channels.
+    unsigned pwmCount=0;
+    for(JsonObjectConst resource:product["resources"].as<JsonArrayConst>()) {
+        bool pwm=false;
+        for(JsonObjectConst component:product["components"].as<JsonArrayConst>())
+            if(component["driver"]=="PwmActuatorDriver" && component["resources"]["output"]==resource["id"])pwm=true;
+        if(pwm)++pwmCount;
+    }
+    if(!product["hardware_capabilities"]["max_pwm_outputs"].isUnbound() && pwmCount>product["hardware_capabilities"]["max_pwm_outputs"].as<unsigned>()) {error="PWM output limit exceeded";return false;}
     // Referential integrity uses the complete proposed declarations, never the live registry.
     auto componentKind=[&](const char *id,const char *kind)->bool {
         for(JsonObjectConst c:product["components"].as<JsonArrayConst>())if(!strcmp(c["id"]|"",id)) {
@@ -120,6 +131,12 @@ bool composeUserComponentsDocument(JsonObjectConst config,JsonDocument &product,
         if(!componentKind(binding.key().c_str(),"sensor")){error="Source belongs to a removed sensor";return false;}
         const char *id=binding.value()["resource_id"]|"",*field=binding.value()["return_field"]|"";
         if(!*id&&!*field)continue;
+        for(JsonObjectConst component:product["components"].as<JsonArrayConst>())
+            if(component["id"]==binding.key().c_str() && component["source_editable"]==false &&
+               (std::string(id)!=std::string("local:")+binding.key().c_str() || strcmp(field,"value"))) {
+                error="Hardware sensor source is fixed to its local resource";return false;
+            }
+
         const char *type="";
         if(!strncmp(id,"function:",9))type=config["functions"][id+9]["returns"][field]|"";
         else if(!strncmp(id,"local:",6)) {for(JsonObjectConst c:product["components"].as<JsonArrayConst>())if(!strcmp(c["id"]|"",id+6)&&!strcmp(c["component_type"]|"","sensor")&&strcmp(c["driver"]|"","ResourceSensorDriver")&&!strcmp(field,"value"))type="float";}
@@ -142,6 +159,12 @@ bool composeUserComponentsDocument(JsonObjectConst config,JsonDocument &product,
             else found=config["functions"][id].is<JsonObjectConst>();
             if(!found){error=std::string("Function ")+function.key().c_str()+" uses removed dependency: "+id;return false;}
         }
+    }
+    for(JsonPairConst endpoint:config["user_resources"].as<JsonObjectConst>())if(!endpoint.value()["response_function"].isUnbound()){
+        const char *id=endpoint.value()["response_function"]|"";
+        JsonObjectConst function=config["functions"][id];
+        if(function.isNull()||!function["returns"]["accepted"].isUnbound()||!function["returns"]["sample_sequence"].isUnbound()){error="IN response requires an existing function without reserved acknowledgement fields";return false;}
+        for(JsonPairConst field:function["returns"].as<JsonObjectConst>())if(!endpoint.value()["response"][field.key()].isUnbound()){error="IN response function conflicts with a static response field";return false;}
     }
     for(JsonPairConst resource:config["user_resources"].as<JsonObjectConst>())for(JsonObjectConst mapping:resource.value()["request"]["sensor_mappings"].as<JsonArrayConst>())if(!componentKind(mapping["component_id"]|"","sensor")){error="Endpoint request uses a removed sensor";return false;}
     for(JsonPairConst control:config["app_configuration"]["controls"].as<JsonObjectConst>()) {

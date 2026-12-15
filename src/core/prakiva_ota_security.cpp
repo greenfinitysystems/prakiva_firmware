@@ -35,7 +35,7 @@ const char *verifyOtaManifest(const String &manifest, const String &sig, size_t 
     if (rc) return "OTA_INVALID_SIGNATURE";
     JsonDocument doc{psramJsonAllocator()}, spec{psramJsonAllocator()}, filter{psramJsonAllocator()};
     if (deserializeJson(doc, manifest) || !doc.is<JsonObject>()) return "OTA_INVALID_MANIFEST";
-    if (!doc["manifest_version"].is<uint32_t>() || doc["manifest_version"].as<uint32_t>()!=1 || !doc["release_sequence"].is<uint32_t>() || !doc["size_bytes"].is<uint32_t>() || !doc["sha256"].is<const char*>() || !doc["firmware_version"].is<const char*>() || !doc["firmware_build"].is<const char*>()) return "OTA_INVALID_MANIFEST";
+    if (!doc["manifest_version"].is<uint32_t>() || doc["manifest_version"].as<uint32_t>()!=1 || !doc["release_sequence"].is<uint32_t>() || !doc["size_bytes"].is<uint32_t>() || !doc["sha256"].is<const char*>() || !doc["firmware_version"].is<const char*>() || !doc["firmware_build"].is<const char*>() || !doc["product_version"].is<const char*>()) return "OTA_INVALID_MANIFEST";
     filter["specification"]["product_id"]=true;
     filter["specification"]["hardware_revision"]=true;
     if (deserializeJson(spec, PRAKIVA_PRODUCT_SPEC, DeserializationOption::Filter(filter))) return "OTA_PRODUCT_SPEC_FAILURE";
@@ -75,10 +75,10 @@ const char *verifyStagedIdentity(const esp_partition_t *partition, size_t size, 
         delay(1); // yield during flash scan
     }
     if (!matches) return "OTA_IDENTITY_MISSING";
-    const char *fields[]={candidate.product,candidate.revision,candidate.family,candidate.version,candidate.build};
-    const size_t limits[]={64,32,32,32,64};
-    const char *keys[]={"product_id","hardware_revision","hardware_family","firmware_version","firmware_build"};
-    for (size_t i=0;i<5;++i) {
+    const char *fields[]={candidate.product,candidate.revision,candidate.family,candidate.version,candidate.build,candidate.productVersion};
+    const size_t limits[]={64,32,32,32,64,32};
+    const char *keys[]={"product_id","hardware_revision","hardware_family","firmware_version","firmware_build","product_version"};
+    for (size_t i=0;i<6;++i) {
         const char *end=static_cast<const char*>(memchr(fields[i],0,limits[i]));
         if (!end || end==fields[i]) return "OTA_IDENTITY_INVALID";
         for (const char *q=fields[i];q<end;++q) {

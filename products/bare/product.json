@@ -1,0 +1,435 @@
+{
+  "specification": {
+    "schema_version": "3.0",
+    "product_id": "prakiva_esp32s3_n16r8",
+    "product_name": "Prakiva ESP32-S3 Builder",
+    "hardware_revision": "1.0"
+  },
+  "resources": [
+    {
+      "id": "gpio_1",
+      "type": "gpio",
+      "gpio": 1,
+      "direction": "available",
+      "user_assignable": true,
+      "capabilities": [
+        "digital_input",
+        "digital_output",
+        "pwm_output",
+        "adc_input"
+      ],
+      "allow_multiple_writers": true
+    },
+    {
+      "id": "gpio_2",
+      "type": "gpio",
+      "gpio": 2,
+      "direction": "available",
+      "user_assignable": true,
+      "capabilities": [
+        "digital_input",
+        "digital_output",
+        "pwm_output",
+        "adc_input"
+      ],
+      "allow_multiple_writers": true
+    },
+    {
+      "id": "gpio_4",
+      "type": "gpio",
+      "gpio": 4,
+      "direction": "available",
+      "user_assignable": true,
+      "capabilities": [
+        "digital_input",
+        "digital_output",
+        "pwm_output",
+        "adc_input"
+      ],
+      "allow_multiple_writers": true
+    },
+    {
+      "id": "gpio_5",
+      "type": "gpio",
+      "gpio": 5,
+      "direction": "available",
+      "user_assignable": true,
+      "capabilities": [
+        "digital_input",
+        "digital_output",
+        "pwm_output",
+        "adc_input"
+      ],
+      "allow_multiple_writers": true
+    },
+    {
+      "id": "gpio_6",
+      "type": "gpio",
+      "gpio": 6,
+      "direction": "available",
+      "user_assignable": true,
+      "capabilities": [
+        "digital_input",
+        "digital_output",
+        "pwm_output",
+        "adc_input"
+      ],
+      "allow_multiple_writers": true
+    },
+    {
+      "id": "gpio_7",
+      "type": "gpio",
+      "gpio": 7,
+      "direction": "available",
+      "user_assignable": true,
+      "capabilities": [
+        "digital_input",
+        "digital_output",
+        "pwm_output",
+        "adc_input"
+      ],
+      "allow_multiple_writers": true
+    },
+    {
+      "id": "gpio_8",
+      "type": "gpio",
+      "gpio": 8,
+      "direction": "available",
+      "user_assignable": true,
+      "capabilities": [
+        "digital_input",
+        "digital_output",
+        "pwm_output",
+        "adc_input"
+      ],
+      "allow_multiple_writers": true
+    },
+    {
+      "id": "gpio_9",
+      "type": "gpio",
+      "gpio": 9,
+      "direction": "available",
+      "user_assignable": true,
+      "capabilities": [
+        "digital_input",
+        "digital_output",
+        "pwm_output",
+        "adc_input"
+      ],
+      "allow_multiple_writers": true
+    },
+    {
+      "id": "gpio_10",
+      "type": "gpio",
+      "gpio": 10,
+      "direction": "available",
+      "user_assignable": true,
+      "capabilities": [
+        "digital_input",
+        "digital_output",
+        "pwm_output",
+        "adc_input"
+      ],
+      "allow_multiple_writers": true
+    },
+    {
+      "id": "gpio_11",
+      "type": "gpio",
+      "gpio": 11,
+      "direction": "available",
+      "user_assignable": true,
+      "capabilities": [
+        "digital_input",
+        "digital_output",
+        "pwm_output",
+        "adc_input"
+      ],
+      "allow_multiple_writers": true
+    },
+    {
+      "id": "gpio_12",
+      "type": "gpio",
+      "gpio": 12,
+      "direction": "available",
+      "user_assignable": true,
+      "capabilities": [
+        "digital_input",
+        "digital_output",
+        "pwm_output",
+        "adc_input"
+      ],
+      "allow_multiple_writers": true
+    },
+    {
+      "id": "gpio_13",
+      "type": "gpio",
+      "gpio": 13,
+      "direction": "available",
+      "user_assignable": true,
+      "capabilities": [
+        "digital_input",
+        "digital_output",
+        "pwm_output",
+        "adc_input"
+      ],
+      "allow_multiple_writers": true
+    },
+    {
+      "id": "gpio_14",
+      "type": "gpio",
+      "gpio": 14,
+      "direction": "available",
+      "user_assignable": true,
+      "capabilities": [
+        "digital_input",
+        "digital_output",
+        "pwm_output",
+        "adc_input"
+      ],
+      "allow_multiple_writers": true
+    },
+    {
+      "id": "gpio_15",
+      "type": "gpio",
+      "gpio": 15,
+      "direction": "available",
+      "user_assignable": true,
+      "capabilities": [
+        "digital_input",
+        "digital_output",
+        "pwm_output",
+        "adc_input"
+      ],
+      "allow_multiple_writers": true
+    },
+    {
+      "id": "gpio_16",
+      "type": "gpio",
+      "gpio": 16,
+      "direction": "available",
+      "user_assignable": true,
+      "capabilities": [
+        "digital_input",
+        "digital_output",
+        "pwm_output",
+        "adc_input"
+      ],
+      "allow_multiple_writers": true
+    },
+    {
+      "id": "gpio_17",
+      "type": "gpio",
+      "gpio": 17,
+      "direction": "available",
+      "user_assignable": true,
+      "capabilities": [
+        "digital_input",
+        "digital_output",
+        "pwm_output",
+        "adc_input"
+      ],
+      "allow_multiple_writers": true
+    },
+    {
+      "id": "gpio_18",
+      "type": "gpio",
+      "gpio": 18,
+      "direction": "available",
+      "user_assignable": true,
+      "capabilities": [
+        "digital_input",
+        "digital_output",
+        "pwm_output",
+        "adc_input"
+      ],
+      "allow_multiple_writers": true
+    },
+    {
+      "id": "gpio_21",
+      "type": "gpio",
+      "gpio": 21,
+      "direction": "available",
+      "user_assignable": true,
+      "capabilities": [
+        "digital_input",
+        "digital_output",
+        "pwm_output"
+      ],
+      "allow_multiple_writers": true
+    },
+    {
+      "id": "gpio_39",
+      "type": "gpio",
+      "gpio": 39,
+      "direction": "available",
+      "user_assignable": true,
+      "capabilities": [
+        "digital_input",
+        "digital_output",
+        "pwm_output"
+      ],
+      "allow_multiple_writers": true
+    },
+    {
+      "id": "gpio_40",
+      "type": "gpio",
+      "gpio": 40,
+      "direction": "available",
+      "user_assignable": true,
+      "capabilities": [
+        "digital_input",
+        "digital_output",
+        "pwm_output"
+      ],
+      "allow_multiple_writers": true
+    },
+    {
+      "id": "gpio_41",
+      "type": "gpio",
+      "gpio": 41,
+      "direction": "available",
+      "user_assignable": true,
+      "capabilities": [
+        "digital_input",
+        "digital_output",
+        "pwm_output"
+      ],
+      "allow_multiple_writers": true
+    },
+    {
+      "id": "gpio_42",
+      "type": "gpio",
+      "gpio": 42,
+      "direction": "available",
+      "user_assignable": true,
+      "capabilities": [
+        "digital_input",
+        "digital_output",
+        "pwm_output"
+      ],
+      "allow_multiple_writers": true
+    },
+    {
+      "id": "gpio_47",
+      "type": "gpio",
+      "gpio": 47,
+      "direction": "available",
+      "user_assignable": true,
+      "capabilities": [
+        "digital_input",
+        "digital_output",
+        "pwm_output"
+      ],
+      "allow_multiple_writers": true
+    }
+  ],
+  "hardware_capabilities": {
+    "max_pwm_outputs": 8,
+    "drivers": [
+      {
+        "id": "BinaryActuatorDriver",
+        "label": "Binary GPIO output",
+        "kind": "actuator",
+        "value_type": "binary",
+        "resources": {
+          "output": "digital_output"
+        },
+        "settings": {
+          "active_low": {
+            "type": "bool",
+            "default": false
+          }
+        }
+      },
+      {
+        "id": "PwmActuatorDriver",
+        "label": "PWM GPIO output",
+        "kind": "actuator",
+        "value_type": "analog",
+        "resources": {
+          "output": "pwm_output"
+        },
+        "settings": {
+          "frequency_hz": {
+            "type": "number",
+            "default": 5000,
+            "min": 1,
+            "max": 40000
+          }
+        }
+      },
+      {
+        "id": "DigitalInputDriver",
+        "label": "Digital GPIO input",
+        "kind": "sensor",
+        "resources": {
+          "data": "digital_input"
+        },
+        "settings": {
+          "active_low": {
+            "type": "bool",
+            "default": false
+          },
+          "pull": {
+            "type": "string",
+            "default": "none",
+            "options": [
+              "none",
+              "up",
+              "down"
+            ]
+          }
+        }
+      },
+      {
+        "id": "AdcInputDriver",
+        "label": "ADC input (raw 12-bit)",
+        "kind": "sensor",
+        "resources": {
+          "data": "adc_input"
+        },
+        "settings": {
+          "scale": {
+            "type": "number",
+            "default": 1,
+            "min": -1000000,
+            "max": 1000000
+          },
+          "offset": {
+            "type": "number",
+            "default": 0,
+            "min": -1000000,
+            "max": 1000000
+          }
+        }
+      }
+    ]
+  },
+  "services": {},
+  "components": [],
+  "capabilities": [],
+  "channel_profiles": {},
+  "user_resource_capabilities": {
+    "max_instances": 8,
+    "supported_protocols": [
+      "http-get",
+      "http-post",
+      "ble-json"
+    ]
+  },
+  "user_component_capabilities": {
+    "max_sensors": 8,
+    "max_actuators": 8,
+    "activation": "reboot",
+    "actuator_value_types": [
+      "analog",
+      "binary",
+      "trigger"
+    ]
+  },
+  "history_policy": {
+    "enabled": true,
+    "aggregation_window_seconds": 300,
+    "retention_points": 288
+  }
+}

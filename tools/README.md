@@ -1,7 +1,7 @@
 # Validation and device tools
 
-Product developers start at [product/START_HERE.md](../product/START_HERE.md).
-The release signer now lives at `product/prakiva_sign_release.py`; it is not a test.
+Product developers start at [products/START_HERE.md](../products/START_HERE.md).
+The release signer now lives at `products/prakiva_sign_release.py`; it is not a test.
 The START_HERE guide owns OpenSSL/key-generation/signing instructions.
 
 ## Automated checks: keep these
@@ -38,7 +38,7 @@ against deterministic SDK/RTOS substitutes and validate shared firmware/app cont
 contract data is frozen in `tests/fixtures/aquarium-product.json`; test expansion goes
 to `.pio/test-product-spec.expanded.json`, separately from the active build product.
 Tests of actual supplied hardware/native example implementations deliberately follow
-those sources in `product/`; update their tests if those implementations are replaced.
+those sources in `products/aquarium/`; update their tests if those implementations are replaced.
 Temporary signer test keys are generated only under ignored `.pio/` and deleted;
 no real private signing key is used.
 

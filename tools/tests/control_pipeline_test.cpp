@@ -68,13 +68,15 @@ int main(){using namespace prakiva;
  hostAllocationFail=true;assert(!data_acquisition.begin(registry));assert(!dataAcquisitionReady());
  SensorSnapshot unavailable;assert(!copySensorSnapshot(unavailable));updateDataAcquisition();
  hostAllocationFail=false;assert(data_acquisition.begin(registry));assert(scheduler.init());
- data_acquisition.get();SensorSnapshotEntry reading;assert(copySensorSnapshotEntry("second",reading));assert(reading.reading.valid&&reading.reading.value.numericValue.toDouble()==66&&reading.freshnessKnown&&!reading.sampleId.isEmpty());
+ assert(sensorSnapshotRevision()==0);data_acquisition.get();assert(sensorSnapshotRevision()>0);const auto firstPublication=sensorSnapshotRevision();SensorSnapshotEntry reading;assert(copySensorSnapshotEntry("second",reading));assert(reading.reading.valid&&reading.reading.value.numericValue.toDouble()==66&&reading.freshnessKnown&&!reading.sampleId.isEmpty());
+ ControlImageView borrowed;assert(borrowControlImage(borrowed));assert(borrowed.snapshot->imageId==controlImageId()&&borrowed.endpoints["incoming"]["value"]==3);
+ hostAllocationFail=true;ControlImageView withoutAllocation;assert(borrowControlImage(withoutAllocation));assert(withoutAllocation.snapshot==borrowed.snapshot);hostAllocationFail=false;
  const String firstSample=reading.sampleId;SensorSnapshot frozen;JsonDocument endpoints;assert(copyControlImage(frozen,endpoints));assert(endpoints["incoming"]["value"]==3);const auto firstImage=frozen.imageId;
  assert(copySensorSnapshotEntry("remote",reading)&&reading.reading.value.numericValue.toDouble()==3);
  nativeValue=20;resourceManager.value=60;resourceManager.sequence=2;tick+=100;data_acquisition.get();assert(copySensorSnapshotEntry("native",reading)&&reading.reading.value.numericValue.toDouble()==11);
  assert(copySensorSnapshotEntry("second",reading)&&reading.reading.value.numericValue.toDouble()==66&&reading.sampleId==firstSample);
  assert(copySensorSnapshotEntry("remote",reading)&&reading.reading.value.numericValue.toDouble()==3);
- assert(copyControlImage(frozen,endpoints)&&frozen.imageId==firstImage&&endpoints["incoming"]["value"]==3);
+ assert(copyControlImage(frozen,endpoints)&&frozen.imageId==firstImage&&endpoints["incoming"]["value"]==3);assert(sensorSnapshotRevision()==firstPublication);
  scheduler.step();assert(!actuator->commands.empty());assert(actuator->commands.back()==0); // Worker changed, but this cycle still uses the same frozen input.
  const auto count=actuator->commands.size();scheduler.step();assert(actuator->commands.size()==count);
  tick+=1000;data_acquisition.get();scheduler.step();assert(copySensorSnapshotEntry("second",reading)&&reading.reading.value.numericValue.toDouble()==126&&reading.sampleId!=firstSample);assert(actuator->commands.back()==1);
@@ -257,7 +259,19 @@ int main(){using namespace prakiva;
  request.clear();assert(!call("enter_debug"));tick+=300001;updateDebug();assert(!debugActive()&&!resourceManager.paused);
  assert(!strcmp(call("debug_evaluate"),"DEBUG_NOT_ACTIVE"));
  puts("Debugger passed: idle admission, revision guards, immutable baseline/production image, recursive Lua reads, frozen derived sensors, forced events, policy command previews without dispatch, explicit acquisition, exit and lease expiry.");
+ // IN response functions are snapshot roots even without any sensor consumer.
+ saved["functions"].clear();saved.remove("events");saved.remove("procedures");saved.remove("sensor_sources");saved.remove("app_configuration");
+ saved["functions"]["ble_reply"]["source"]="return {temperature=23.5, humidity=46.0}";
+ saved["functions"]["ble_reply"]["returns"]["temperature"]="float";saved["functions"]["ble_reply"]["returns"]["humidity"]="float";
+ saved["user_resources"]["ble_feed"]["response_function"]="ble_reply";
+ assert(prepareFunctionConfiguration(saved.as<JsonObjectConst>(),error));commitPreparedFunctions();
+ tick+=1000;data_acquisition.get();JsonDocument reply;const auto readsBeforeReply=nativeReads;
+ assert(copyFunctionResult("ble_reply",reply));assert(reply["temperature"]==23.5);assert(reply["humidity"]==46.0);
+ assert(copyFunctionResult("ble_reply",reply));assert(nativeReads==readsBeforeReply);assert(!copyFunctionResult("missing",reply));
+ puts("IN reply snapshot root: unused function evaluated per acquisition; repeated reply reads do not acquire.");
  puts("Production control pipeline passed: coherent 1/8/15-second snapshots, ordered derived/event inputs, event-only function execution roots, latched commands and Apply preservation, independent hardware servicing and safe recovery.");
 }
 
-namespace prakiva { OtaInterlockPhase otaInterlockPhase(){return OtaInterlockPhase::Normal;} }
+namespace prakiva { OtaInterlockPhase otaInterlockPhase(){return OtaInterlockPhase::Normal;}
+
+}

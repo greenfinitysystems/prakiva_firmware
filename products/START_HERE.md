@@ -1,18 +1,26 @@
 # Build your product with PRAKIVA
 
-Normal customization happens **only in this folder**. The supplied aquarium is a
+Normal customization happens **only in your selected product subfolder**. The supplied aquarium is a
 working product implementation, not special code built into platform startup.
 You do not edit `src/main.cpp`, the scheduler, protocol, registry or generated files.
 
+See [BOARD_BUILDER.md](BOARD_BUILDER.md) for the separate blank-board profile and app-created GPIO components. The aquarium definition is `aquarium/product.json`; the bare template is `bare/product.json`.
+
 ## What you edit
+
+Paths below are relative to `products/<your-product>/`. Shared guides and the
+signing tool stay directly under `products/`. The platform stays in `src/` and
+`include/`; no platform implementation is copied into a product.
 
 | Location | Purpose |
 | --- | --- |
+| `release.json` | Product software version and strictly increasing OTA release sequence |
+| `ota_public.pem` | Public OTA verification key; private key stays outside the repository |
 | `product.json` | Product ID, hardware resources/pins, components, capabilities, ranges, units, native procedure declarations |
 | `drivers/*.h`, `drivers/*.cpp` | Your hardware drivers and driver-specific settings |
 | `registration.cpp` | Register your custom driver names and factories |
 | `procedures/*.cpp` | Optional native operations; the supplied operation file implements `registerProductProcedures()` |
-| `prakiva_sign_release.py` | Run this tool to sign releases; normally do not edit it |
+| `../prakiva_sign_release.py` | Run this tool to sign releases; normally do not edit it |
 
 PlatformIO compiles registration and all `.cpp` files under `drivers/` and
 `procedures/`, including subdirectories. Headers can live beside their source files.
@@ -40,17 +48,43 @@ $pioPython = Join-Path $env:USERPROFILE '.platformio\penv\Scripts\python.exe'
 
 The default board is ESP32-S3 N16R8: 16 MiB flash, 8 MiB OPI PSRAM. Changing board,
 library dependencies or serial ports is an advanced setting in root `platformio.ini`.
+The default aquarium profile targets COM4. `esp32-s3-board` targets COM3 and uses
+`products/bare`, without aquarium drivers or OneWire/DallasTemperature.
+`esp32-s3-devkitc-1-dev` targets COM4 with developer logging. See
+[BOARD_BUILDER.md](BOARD_BUILDER.md#build-profiles) for the profile commands.
 If a new driver uses another library, add it to that file's `lib_deps` list with a
 tested version. This also applies to framework libraries used only by product
 sources, such as SPI; the product build receives explicitly resolved dependencies.
 Build output is `.pio/build/esp32-s3-devkitc-1/firmware.bin`.
 The build validates/expands `product.json`, generates embedded headers, includes
-product sources and uses the public OTA key in `config/ota_public.pem`.
+product sources and uses the public OTA key in the selected product's `ota_public.pem`.
 Never edit `.pio/build/.../generated_include`.
+
+## Create another product
+
+1. Copy `products/bare` to `products/my_product`.
+2. Edit its `product.json`, including a distinct product ID and correct hardware resources.
+3. Add custom sources under its `drivers/` and `procedures/`, and register them in
+   `registration.cpp`. Keep exactly one implementation of each product registration hook.
+4. Add an environment to `platformio.ini`:
+
+```ini
+[env:my-product]
+custom_product_dir = products/my_product
+upload_port = COM5
+monitor_port = COM5
+```
+
+Shared board settings, core dependencies and logging defaults come from `[env]`.
+If the new product needs additional libraries, set `lib_deps` to
+`${env.lib_deps}` followed by its pinned dependencies. To enable debug logging,
+set `custom_developer_logging = 1`. Build with `pio run -e my-product`.
+Only this directory's registration, drivers and procedures compile for that profile;
+files belonging to other products are excluded. No source-filter option is needed.
 
 ## Add a sensor without editing the platform
 
-1. Copy **both** files from `../examples/sensor/` into `drivers/`. Rename the files,
+1. Copy **both** files from repository `examples/sensor/` into your product's `drivers/`. Rename the files,
    class and local include together. The template compiles but returns invalid
    readings until you implement it; it never invents a good zero.
 2. Implement `configure()`, `begin()` and `get()`. Use `update()` only if hardware
@@ -122,16 +156,18 @@ hardware revision. The JSON schema reference is `../docs/product-definition.md`.
   and normal interfaces; do not reach into scheduler/global runtime internals.
 
 For an ordinary GPIO/PWM output, use the built-in driver and declare its output
-resource/channel. For a custom actuator, start with `../examples/actuator/`.
+resource/channel. For a custom actuator, start with repository `examples/actuator/`.
 Commands have already been normalized/scaled by the dispatcher: do not scale twice.
 Sequences belong to Lua/native procedures, not a second driver-specific scheduler.
 
 ## Optional native C++ procedures
 
-The existing `procedures/operation_test.cpp` demonstrates cooperative wait/complete
+The aquarium's `procedures/operation_test.cpp` demonstrates cooperative wait/complete
 and implements `registerProductProcedures()`. Keep exactly one implementation of
-that registration function. When adding a procedure, copy the commented example
-from `../examples/native_procedure/`, call its registration helper from that existing
+that registration function. The bare template supplies an empty implementation
+in `registration.cpp`; extend that function when using the bare template.
+When adding a procedure, copy the commented example
+from repository `examples/native_procedure/`, call its registration helper from that existing
 function, and declare the matching native `entry_point` in `product.json`.
 Declare its helper in the same `prakiva` namespace before calling it, for example
 `bool registerExampleProcedure();`. Extend the existing registration function's
@@ -161,77 +197,21 @@ itself needs neither an internet connection nor an additional server.
 Changing the compiled product requires a firmware update and reboot. App Apply
 still acknowledges before a separately requested reboot for user topology changes.
 
-## OTA signing: key pair, not an expiring certificate
+## Platform versions, product releases and OTA signing
 
-PRAKIVA verifies ECDSA P-256/SHA-256 signatures using a **raw public key**, not an
-X.509 certificate. No certificate or certificate expiry is involved. The public
-key is compiled into firmware; the private key signs a release on your computer.
-The app transports the signed package and never needs the private key.
+Read [RELEASING.md](RELEASING.md) for the complete first-USB-installation,
+development USB, signed OTA and deliberate key-rotation workflow.
 
-**Existing controllers:** keep the existing `config/ota_public.pem` and use its
-matching original private key. Generating another key will not recover a lost key
-or make existing controllers trust it. This reorganization preserves the supplied
-public key unchanged. Builds never generate or replace keys automatically.
+Root `firmware_identity.json` owns shared platform version/build/hardware family.
+Each product owns `release.json` (product version and release sequence) and
+`ota_public.pem` (its public verification key). Selecting `custom_product_dir`
+selects all of them automatically. Private keys remain outside the checkout.
 
-### Generate keys with OpenSSL for your own new product
-
-Do this **before its first USB flash**, not casually on an established controller.
-Use OpenSSL on PATH, or Git for Windows' executable:
-
-```powershell
-$opensslPath = 'C:\Program Files\Git\usr\bin\openssl.exe'
-& $opensslPath version
-$keyDirectory = Join-Path $env:USERPROFILE 'prakiva-signing'
-New-Item -ItemType Directory -Force -Path $keyDirectory | Out-Null
-$privateKey = Join-Path $keyDirectory 'prakiva_ota_private.pem'
-if (Test-Path -LiteralPath $privateKey) { throw 'Key already exists. Keep it; do not overwrite it.' }
-& $opensslPath genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -aes-256-cbc -out $privateKey
-& $opensslPath pkey -in $privateKey -pubout -out config\ota_public.pem
-```
-
-OpenSSL prompts for a private-key passphrase. Keep both passphrase and a protected
-backup of the private key **outside the repository**. Only the public PEM belongs
-in Git. Rebuild and USB-flash your new product so that its firmware trusts this key.
-Copying a different public key into the checkout does not change an already running
-controller. No self-signed certificate or CSR is required.
-
-### Build and sign an update
-
-Update root `firmware_identity.json` with your version/build and a strictly increasing
-`release_sequence`; the controller rejects equal/older OTA sequences. Product identity
-and hardware revision must match the target. Then:
-
-```powershell
-& $pioPython -m platformio run -e esp32-s3-devkitc-1
-& $pioPython product\prakiva_sign_release.py .pio\build\esp32-s3-devkitc-1\firmware.bin --key $privateKey
-```
-
-The signer detects OpenSSL on PATH or in Git for Windows. For another installation,
-add `--openssl 'C:\your\openssl.exe'`. Encrypted keys can prompt for their passphrase
-while checking key identity and signing; do not put the passphrase on the command line.
-
-Outputs beside the image are `manifest.json`, `manifest.sig`, and
-`prakiva-<product_id>-<release_sequence>.prkfw`. Select the **`.prkfw`** file in the app's
-firmware update screen. It contains the application image, manifest and signature.
-The signer checks image identity, selected product, matching signing/public keys and
-the image's embedded key, then verifies the generated signature before publication.
-It refuses existing outputs unless you explicitly add `--force`. You can instead use
-`--output .pio\releases\new-release\update.prkfw` to choose a clean release directory.
-
-### Deliberate key rotation
-
-Keep a copy of the old public key and its private key. Put the new public key in
-`config/ota_public.pem`, increase release metadata and build. Sign this transition
-image with the **old** key, explicitly identifying the new image key:
-
-```powershell
-& $pioPython product\prakiva_sign_release.py .pio\build\esp32-s3-devkitc-1\firmware.bin --key 'C:\keys\old_private.pem' --public-key 'C:\keys\old_public.pem' --image-public-key config\ota_public.pem
-```
-
-After the update successfully boots/validates, subsequent releases use the new key.
-Account for rollback: devices still running the old firmware still trust the old
-key. If the trusted private key is lost, recovery requires a physical reflash with
-an appropriate image; a new key alone cannot authorize OTA on the old firmware.
+The supplied products retain the original trust key and release sequence 11632.
+Their key files are independently editable but currently contain the same key.
+No replacement key was generated. Use the original matching private key for existing
+controllers; increment the selected product sequence above the installed sequence
+before preparing an OTA update. USB uploads do not require a signed package.
 
 ## Troubleshooting
 

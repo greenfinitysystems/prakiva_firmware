@@ -1,4 +1,7 @@
 #include "core/prakiva_ble.h"
+#include "core/prakiva_log.h"
+#include <esp_memory_utils.h>
+#include <nimble/esp_port/port/include/esp_nimble_mem.h>
 #include "core/prakiva_psram_allocator.h"
 #include "core/prakiva_psram_object.h"
 #include "core/prakiva_storage.h"
@@ -12,6 +15,11 @@
 #include <cstring>
 #include <atomic>
 #include "core/prakiva_device.h"
+#include "core/prakiva_identity.h"
+
+#ifndef PRAKIVA_BLE_HOST_PSRAM
+#error "BLE memory policy missing: configure_ble_memory.py must run before compilation"
+#endif
 
 namespace prakiva {
 namespace {
@@ -65,7 +73,19 @@ class PeerCallbacks final:public NimBLEClientCallbacks {
 } peerCallbacks;
 bool initializeRadio(){
     if(state->initialized)return true;
-    if(!NimBLEDevice::init("Prakiva"))return false;
+    // Check the real linked allocator before starting the radio. No internal
+    // fallback is allowed when this profile requests PSRAM host allocations.
+    void *probe=nimble_platform_mem_malloc(sizeof(uint32_t));
+    if(!probe){PRAKIVA_LOGE("BLE", "Host allocator probe failed; BLE remains unavailable");return false;}
+    const bool external=esp_ptr_external_ram(probe);
+    nimble_platform_mem_free(probe);
+#if PRAKIVA_BLE_HOST_PSRAM
+    if(!external){PRAKIVA_LOGE("BLE", "Host allocator is internal despite PSRAM profile; inspect build configuration");return false;}
+#endif
+    if(!isIdentityReady())return false;
+    const std::string radioName=std::string("Prakiva-")+std::string(getDeviceId(),8);
+    if(!NimBLEDevice::init(radioName))return false;
+    PRAKIVA_LOGI("BLE", "Host allocator=%s; controller/NPL and task stacks remain internal",external?"PSRAM":"internal");
     NimBLEDevice::setMTU(517);
     // LE Secure Connections with encrypted attributes plus an endpoint-specific key.
     // Just Works has no MITM protection: commission only in a trusted environment.
@@ -82,27 +102,42 @@ bool initializeRadio(){
         if(!request||!state->response)return false;
         request->setCallbacks(&mailbox);state->response->setCallbacks(&mailbox);
         service->start();auto *advertising=NimBLEDevice::getAdvertising();
-        advertising->setName("Prakiva");advertising->addServiceUUID(BLE_ENDPOINT_SERVICE);advertising->enableScanResponse(true);advertising->start();
+        // Keep the 128-bit service in the primary packet and the complete name
+        // in the separate scan response: both must fit legacy 31-byte packets.
+        NimBLEAdvertisementData advertisement,scanResponse;
+        if(!advertisement.setFlags(BLE_HS_ADV_F_DISC_GEN|BLE_HS_ADV_F_BREDR_UNSUP)||
+           !advertisement.addServiceUUID(BLE_ENDPOINT_SERVICE)||!scanResponse.setName(radioName)||
+           !advertising->setAdvertisementData(advertisement)||!advertising->setScanResponseData(scanResponse))return false;
+        advertising->enableScanResponse(true);
+        if(!advertising->start())return false;
+        PRAKIVA_LOGI("BLE", "Advertising as %s",radioName.c_str());
     }
     state->initialized=true;return true;
 }
-bool connectPeer(Peer &peer,JsonObjectConst settings){
-    if(!initializeRadio())return false;
+bool connectPeer(Peer &peer,JsonObjectConst settings,String *error=nullptr){
+    const auto fail=[&](const char *reason){
+        if(error){*error=reason;if(peer.client)*error+=String(" (BLE error ")+String(peer.client->getLastError())+")";}
+        return false;
+    };
+    if(!initializeRadio())return fail("BLE initialization failed");
     const NimBLEAddress address(std::string(settings["address"]|""),settings["address_type"]|uint8_t(0));
     if(peer.client&&peer.client->getPeerAddress()!=address){NimBLEDevice::deleteClient(peer.client);peer.client=nullptr;}
-    if(!peer.client){peer.client=NimBLEDevice::createClient();if(!peer.client)return false;peer.client->setConnectTimeout(3000);if(!peer.id.isEmpty())peer.client->setClientCallbacks(&peerCallbacks,false);}
-    if(!peer.client->isConnected()&&!peer.client->connect(address))return false;
-    if(!peer.client->getConnInfo().isEncrypted()&&!peer.client->secureConnection()){peer.client->disconnect();return false;}
+    if(!peer.client){peer.client=NimBLEDevice::createClient();if(!peer.client)return fail("No BLE client slot available");peer.client->setConnectTimeout(3000);if(!peer.id.isEmpty())peer.client->setClientCallbacks(&peerCallbacks,false);}
+    if(!peer.client->isConnected()&&!peer.client->connect(address))return fail("Could not connect to the selected BLE address; check that the peer is advertising");
+    if(!peer.client->getConnInfo().isEncrypted()&&!peer.client->secureConnection()){fail("BLE encryption failed");peer.client->disconnect();return false;}
     auto *service=peer.client->getService(BLE_ENDPOINT_SERVICE);
     auto *request=service?service->getCharacteristic(BLE_ENDPOINT_REQUEST):nullptr;
     auto *response=service?service->getCharacteristic(BLE_ENDPOINT_RESPONSE):nullptr;
-    if(!request||!request->canWrite()||!response||!response->canRead()){peer.client->disconnect();return false;}
+    if(!request||!request->canWrite()||!response||!response->canRead()){fail("Prakiva BLE endpoint service or required characteristics are unavailable; apply IN endpoints and reboot the peer");peer.client->disconnect();return false;}
     return true;
 }
 Peer *findPeer(const char *id){for(auto &peer:state->peers)if(peer.id==id)return &peer;return nullptr;}
 void publishPeers(){
     if(!locked())return;
-    auto connections=state->status["connections"].to<JsonObject>();
+    // The boot-owned peer catalogue is fixed. Update fields in place instead of
+    // discarding and rebuilding the entire status tree on every worker turn.
+    auto connections=state->status["connections"].as<JsonObject>();
+    if(connections.isNull())connections=state->status["connections"].to<JsonObject>();
     for(auto &peer:state->peers)if(!peer.id.isEmpty()){
         connections[peer.id]["connected"]=peer.client&&peer.client->isConnected();
         connections[peer.id]["state"]=peer.client&&peer.client->isConnected()?"CONNECTED":"DISCONNECTED";
@@ -124,10 +159,18 @@ void task(void*){
                         item["address"]=device->getAddress().toString();item["address_type"]=device->getAddress().getType();item["name"]=device->getName();item["rssi"]=device->getRSSI();item["compatible"]=device->isAdvertisingService(NimBLEUUID(BLE_ENDPOINT_SERVICE));}
                     scan->clearResults();result["success"]=true;
                 }else{
-                    // Unsaved/replacement tests never replace a saved client or its configuration.
-                    Peer candidate;result["success"]=connectPeer(candidate,job["connection"]);
-                    if(candidate.client)NimBLEDevice::deleteClient(candidate.client);
-                    if(!result["success"].as<bool>())result["error"]="Connection, encryption or endpoint-service check failed";
+                    // NimBLE rejects a second client connection to the same address.
+                    // Reuse a connected saved peer under the radio lock; a test must
+                    // never delete that client or replace its saved configuration.
+                    const NimBLEAddress address(std::string(job["connection"]["address"]|""),job["connection"]["address_type"]|uint8_t(0));
+                    Peer *connected=nullptr;
+                    for(auto &peer:state->peers)
+                        if(peer.client&&peer.client->isConnected()&&peer.client->getPeerAddress()==address){connected=&peer;break;}
+                    Peer candidate;
+                    String testError;
+                    result["success"]=connectPeer(connected?*connected:candidate,job["connection"],&testError);
+                    if(!result["success"].as<bool>())result["error"]=testError;
+                    if(!connected&&candidate.client)NimBLEDevice::deleteClient(candidate.client);
                 }
             }else result["error"]="BLE unavailable during debug or OTA";
             xSemaphoreGive(state->radio);

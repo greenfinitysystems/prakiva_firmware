@@ -16,7 +16,7 @@
 #include "components/drivers/prakiva_procedure_actuator_driver.h"
 #include "product/prakiva_resource_manager.h"
 HostSerial Serial;bool hostAllocationFail=false;static uint64_t tick=1000000;
-static unsigned nativeMode=0;
+static unsigned nativeMode=0,resolutionCalls=0;
 struct NativeState{unsigned step,cancel;};
 prakiva::NativeProcedureStep nativePulse(prakiva::NativeProcedureContext &context,NativeState &state){
  using Result=prakiva::NativeProcedureStep;
@@ -34,7 +34,8 @@ prakiva::NativeProcedureStep stopNative(prakiva::NativeProcedureContext &context
 uint32_t millis(){return uint32_t(tick/1000);}int64_t esp_timer_get_time(){return tick;}
 struct Driver:prakiva::IActuatorDriver {double value=0;bool reject=false;unsigned writes=0;bool begin()override{return true;}prakiva::ComponentStatus status()const override{return prakiva::ComponentStatus::Ready;}bool get(prakiva::NumericValue &out)override{out.numericValue=String(value,3);out.valueType=prakiva::ValueType::Float64;return true;}bool set(const prakiva::NumericValue &in)override{if(reject)return false;value=in.numericValue.toDouble();++writes;return true;}} driver;
 namespace prakiva {
-JsonDocument product,image;bool reboot=false;OtaInterlockPhase phase=OtaInterlockPhase::Normal;CapabilityResolver resolver;
+ProductDefinition definition;JsonDocument &product=definition.document;JsonDocument image;
+const ProductDefinition &activeProductDefinition(){return definition;}bool reboot=false;OtaInterlockPhase phase=OtaInterlockPhase::Normal;CapabilityResolver resolver;
 HostResourceManager resourceManager;
 struct Allocator:ArduinoJson::Allocator {void *allocate(size_t n)override{return hostAllocationFail?nullptr:malloc(n);}void *reallocate(void *p,size_t n)override{return hostAllocationFail?nullptr:realloc(p,n);}void deallocate(void *p)override{free(p);}};
 ArduinoJson::Allocator *psramJsonAllocator(){static Allocator a;return &a;}
@@ -43,7 +44,7 @@ bool copyScriptImage(JsonDocument &out){return out.set(image);}
 bool pendingConfigurationReboot(){return reboot;}OtaInterlockPhase otaInterlockPhase(){return phase;}
 bool loadConfigurationJson(String &,uint32_t &,String &code,String &){code="CONFIGURATION_NOT_FOUND";return false;}
 CapabilityResolver &productCapabilityResolver(){return resolver;}
-CapabilityChannelResolution CapabilityResolver::resolve(const char *cap,const char *channel)const{CapabilityChannelResolution r;r.capabilityId=cap;r.channelId=channel;r.componentId="pump_driver";r.kind="actuator";r.declaredValueType="analog";r.status=CapabilityResolutionStatus::Operational;r.component=&driver;r.hasMinimum=r.hasMaximum=true;r.minimum=0;r.maximum=100;return r;}
+CapabilityChannelResolution CapabilityResolver::resolve(const char *cap,const char *channel)const{++resolutionCalls;CapabilityChannelResolution r;r.capabilityId=cap;r.channelId=channel;r.componentId=(!strcmp(cap,"alias")&&product["components"].size()==2)?"alias_driver":"pump_driver";r.kind="actuator";r.declaredValueType="analog";r.status=CapabilityResolutionStatus::Operational;r.component=&driver;r.hasMinimum=r.hasMaximum=true;r.minimum=0;r.maximum=100;return r;}
 }
 int main(){using namespace prakiva;
  assert(registerProductProcedures());
@@ -55,7 +56,7 @@ int main(){using namespace prakiva;
  hostAllocationFail=true;assert(!prepareProcedures(config.as<JsonObjectConst>(),error));hostAllocationFail=false;
  auto install=[&]{assert(prepareProcedures(config.as<JsonObjectConst>(),error));commitPreparedProcedures();};install();
  assert(!startProcedure("pulse",invocation)&&invocation==1);assert(proceduresBusy());assert(!prepareProcedures(config.as<JsonObjectConst>(),error));
- assert(!procedureCommandAllowed("pump","output",0));assert(!strcmp(startProcedure("pulse",invocation),"PROCEDURE_BUSY"));
+ resolutionCalls=0;assert(!procedureCommandAllowed("pump","output",0));assert(resolutionCalls==0);assert(!strcmp(startProcedure("pulse",invocation),"PROCEDURE_BUSY"));
  updateProcedures();assert(driver.value==100);auto resolved=resolver.resolve("pump","output");NumericValue command;command.numericValue="0.5";command.valueType=ValueType::Float64;assert(!dispatchActuatorCommand(resolved,command));
  tick+=99000;updateProcedures();assert(driver.value==100);tick+=1000;updateProcedures();updateProcedures();assert(!proceduresBusy()&&driver.value==0);
  assert(procedureNeedsRefresh("pump","output"));assert(dispatchActuatorCommand(resolved,command)&&driver.value==50);assert(!procedureNeedsRefresh("pump","output"));
@@ -63,7 +64,7 @@ int main(){using namespace prakiva;
  auto alias=product["capabilities"].as<JsonArray>().add<JsonObject>();alias.set(product["capabilities"][0]);alias["id"]="alias";
  config["procedures"]["other"].set(config["procedures"]["pulse"]);config["procedures"]["other"]["channels"][0]["capability_id"]="alias";
  install();assert(!startProcedure("pulse",invocation));assert(!strcmp(startProcedure("other",invocation),"CHANNEL_BUSY"));
- assert(!procedureCommandAllowed("alias","output",0));assert(cancelProcedure("pulse"));updateProcedures();assert(!proceduresBusy());
+ resolutionCalls=0;assert(!procedureCommandAllowed("alias","output",0));assert(resolutionCalls==1);assert(cancelProcedure("pulse"));updateProcedures();assert(!proceduresBusy());
  assert(!startProcedure("other",invocation));assert(cancelProcedure("other"));updateProcedures();config["procedures"].remove("other");
  // A cached Lua object resolves against the next frozen image after a wait.
  config["procedures"]["pulse"]["source"]="local sample=sensors.probe; ctrl.wait(100); ctrl.set('pump','output',sample.value)";
@@ -124,5 +125,14 @@ int main(){using namespace prakiva;
  tick+=500000;updateProcedures();updateProcedures();assert(!proceduresBusy()&&driver.value==0);
  config.remove("procedures");install();config["procedures"].to<JsonObject>();install();
  assert(!startProcedure("operation_test",invocation));updateProcedures();assert(procedureRunning("operation_test"));tick+=10000000;updateProcedures();updateProcedures();assert(!procedureRunning("operation_test"));
+ // Distinct component IDs sharing a GPIO still share procedure ownership/refresh.
+ assert(!deserializeJson(product,R"JSON({"components":[{"id":"pump_driver","resources":{"output":"gpio_16"}},{"id":"alias_driver","resources":{"output":"gpio_16"}}],"capabilities":[{"id":"pump","kind":"actuator","channels":[{"id":"output","command":"state","binding":{"component_id":"pump_driver"}}]},{"id":"alias","kind":"actuator","channels":[{"id":"output","command":"state","binding":{"component_id":"alias_driver"}}]}]})JSON"));
+ assert(!deserializeJson(config,R"JSON({"procedures":{"pulse":{"source":"ctrl.wait(1000)","channels":[{"capability_id":"pump","channel_id":"output","safe_value":0,"completion_value":0}],"max_run_ms":5000,"dependencies":[],"sensor_dependencies":[],"resource_dependencies":[],"actuator_dependencies":[]}}})JSON"));
+ config["procedures"]["other"].set(config["procedures"]["pulse"]);config["procedures"]["other"]["channels"][0]["capability_id"]="alias";
+ install();assert(!startProcedure("pulse",invocation));assert(!strcmp(startProcedure("other",invocation),"CHANNEL_BUSY"));
+ resolutionCalls=0;assert(!procedureCommandAllowed("alias","output",0));assert(resolutionCalls==1);
+ assert(cancelProcedure("pulse"));updateProcedures();assert(!proceduresBusy());assert(procedureNeedsRefresh("alias","output"));
+ assert(dispatchActuatorCommand(resolver.resolve("alias","output"),command));assert(!procedureNeedsRefresh("pump","output"));
+ puts("Procedure GPIO aliases passed: distinct components share ownership, one lazy resolution, and accepted commands clear alias refresh.");
  puts("Procedures: real Lua/dispatcher ownership, nonblocking waits, refreshed snapshots, reassertion, timeout, budget/error/return guards, safe cancellation retry, OUT argument escaping/busy admission and OTA/reboot admission passed. Mixed Lua/native ownership, snapshots, cancellation retries, callback budget, OUT permissions, protected built-ins, actual product heater blink and migrated native operation passed.");
 }

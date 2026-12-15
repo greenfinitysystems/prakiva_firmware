@@ -105,8 +105,9 @@ bool validateEndpointDeclaration(JsonObjectConst r,std::string &error) {
     if(protocol!="http-get"&&protocol!="http-post"&&protocol!="ble-json")return fail("unsupported protocol");
     for(JsonPairConst field:r) {
         const std::string key=field.key().c_str();
-        if(key!="contract_version"&&key!="direction"&&key!="protocol"&&key!="endpoint_uri"&&key!="path"&&key!="secret_key"&&key!="request"&&key!="returns"&&key!="arguments"&&key!="command_field"&&key!="poll_interval_seconds"&&key!="flood_control_seconds"&&key!="stale_after_seconds"&&key!="response"&&key!="ble") return fail("unknown declaration field");
+        if(key!="contract_version"&&key!="direction"&&key!="protocol"&&key!="endpoint_uri"&&key!="path"&&key!="secret_key"&&key!="request"&&key!="returns"&&key!="arguments"&&key!="command_field"&&key!="poll_interval_seconds"&&key!="flood_control_seconds"&&key!="stale_after_seconds"&&key!="response"&&key!="ble"&&key!="response_function") return fail("unknown declaration field");
     }
+    if(!r["response_function"].isUnbound()&&(direction!="in"||!r["response_function"].is<const char*>()||!identifier(r["response_function"]|"")))return fail("Response function applies only to an IN endpoint and must be a function ID");
     if(!fieldsValid(r["returns"])||!fieldsValid(r["arguments"]))return fail("invalid business field or argument declarations");
     for(const char *key:{"poll_interval_seconds","flood_control_seconds","stale_after_seconds"})if(!r[key].isUnbound()&&(!r[key].is<uint32_t>()||r[key].as<uint32_t>()>86400U||(std::string(key)!="stale_after_seconds"&&r[key].as<uint32_t>()>3600U)))return fail("invalid endpoint timing");
     if(protocol=="ble-json"&&direction=="out") {
