@@ -1,0 +1,2036 @@
+[
+  {
+    "slide": 1,
+    "text": "LOCAL AUTOMATION • EXECUTIVE BRIEFING",
+    "font_pt": 10.5,
+    "x": 0.62,
+    "y": 0.33,
+    "w": 10,
+    "h": 0.24
+  },
+  {
+    "slide": 1,
+    "text": "PRAKIVA  /  EXECUTIVE BRIEFING",
+    "font_pt": 9.2,
+    "x": 0.64,
+    "y": 7.16,
+    "w": 7,
+    "h": 0.18
+  },
+  {
+    "slide": 1,
+    "text": "01",
+    "font_pt": 9.2,
+    "x": 9.05,
+    "y": 7.16,
+    "w": 3.65,
+    "h": 0.18
+  },
+  {
+    "slide": 1,
+    "text": "P R A K I V A",
+    "font_pt": 16,
+    "x": 1.52,
+    "y": 0.75,
+    "w": 3,
+    "h": 0.3
+  },
+  {
+    "slide": 1,
+    "text": "Practical automation.\nOn your terms.",
+    "font_pt": 46,
+    "x": 0.65,
+    "y": 2.02,
+    "w": 7.1,
+    "h": 2.0
+  },
+  {
+    "slide": 1,
+    "text": "A complete local control workflow\non an ESP32 and a smartphone.",
+    "font_pt": 22,
+    "x": 0.69,
+    "y": 4.25,
+    "w": 5.8,
+    "h": 1.0
+  },
+  {
+    "slide": 1,
+    "text": "LOCAL CONTROL",
+    "font_pt": 10.5,
+    "x": 0.7899999999999999,
+    "y": 5.75,
+    "w": 1.45,
+    "h": 0.23
+  },
+  {
+    "slide": 1,
+    "text": "A FOUNDATION FOR A FOCUSED PILOT",
+    "font_pt": 10.5,
+    "x": 2.62,
+    "y": 5.75,
+    "w": 3.52,
+    "h": 0.23
+  },
+  {
+    "slide": 2,
+    "text": "THE OPPORTUNITY",
+    "font_pt": 10.5,
+    "x": 0.62,
+    "y": 0.33,
+    "w": 10,
+    "h": 0.24
+  },
+  {
+    "slide": 2,
+    "text": "The control task can be small.\nThe surrounding stack often isn’t.",
+    "font_pt": 36,
+    "x": 0.62,
+    "y": 0.84,
+    "w": 12.05,
+    "h": 1.34
+  },
+  {
+    "slide": 2,
+    "text": "PRAKIVA  /  EXECUTIVE BRIEFING",
+    "font_pt": 9.2,
+    "x": 0.64,
+    "y": 7.16,
+    "w": 7,
+    "h": 0.18
+  },
+  {
+    "slide": 2,
+    "text": "02",
+    "font_pt": 9.2,
+    "x": 9.05,
+    "y": 7.16,
+    "w": 3.65,
+    "h": 0.18
+  },
+  {
+    "slide": 2,
+    "text": "01",
+    "font_pt": 20,
+    "x": 0.88,
+    "y": 2.83,
+    "w": 0.55,
+    "h": 0.35
+  },
+  {
+    "slide": 2,
+    "text": "Integration effort",
+    "font_pt": 22,
+    "x": 0.89,
+    "y": 3.55,
+    "w": 3.05,
+    "h": 0.8
+  },
+  {
+    "slide": 2,
+    "text": "Every new device can create another driver, UI and operating workflow.",
+    "font_pt": 17,
+    "x": 0.89,
+    "y": 4.45,
+    "w": 3.05,
+    "h": 1.4200000000000002
+  },
+  {
+    "slide": 2,
+    "text": "02",
+    "font_pt": 20,
+    "x": 5.130000000000001,
+    "y": 2.83,
+    "w": 0.55,
+    "h": 0.35
+  },
+  {
+    "slide": 2,
+    "text": "Deployment overhead",
+    "font_pt": 22,
+    "x": 5.140000000000001,
+    "y": 3.55,
+    "w": 3.05,
+    "h": 0.8
+  },
+  {
+    "slide": 2,
+    "text": "A local process may not need a server or a mandatory cloud service.",
+    "font_pt": 17,
+    "x": 5.140000000000001,
+    "y": 4.45,
+    "w": 3.05,
+    "h": 1.4200000000000002
+  },
+  {
+    "slide": 2,
+    "text": "03",
+    "font_pt": 20,
+    "x": 9.38,
+    "y": 2.83,
+    "w": 0.55,
+    "h": 0.35
+  },
+  {
+    "slide": 2,
+    "text": "Opaque behavior",
+    "font_pt": 22,
+    "x": 9.39,
+    "y": 3.55,
+    "w": 3.05,
+    "h": 0.8
+  },
+  {
+    "slide": 2,
+    "text": "Troubleshooting is harder when readings, rules and outputs live in different tools.",
+    "font_pt": 17,
+    "x": 9.39,
+    "y": 4.45,
+    "w": 3.05,
+    "h": 1.4200000000000002
+  },
+  {
+    "slide": 2,
+    "text": "Reuse the local platform. Focus engineering effort on the product.",
+    "font_pt": 19,
+    "x": 0.7,
+    "y": 6.39,
+    "w": 11.9,
+    "h": 0.43
+  },
+  {
+    "slide": 3,
+    "text": "THE PLATFORM",
+    "font_pt": 10.5,
+    "x": 0.62,
+    "y": 0.33,
+    "w": 10,
+    "h": 0.24
+  },
+  {
+    "slide": 3,
+    "text": "One controller. One app.\nA complete local workflow.",
+    "font_pt": 36,
+    "x": 0.62,
+    "y": 0.84,
+    "w": 12.05,
+    "h": 1.34
+  },
+  {
+    "slide": 3,
+    "text": "PRAKIVA  /  EXECUTIVE BRIEFING",
+    "font_pt": 9.2,
+    "x": 0.64,
+    "y": 7.16,
+    "w": 7,
+    "h": 0.18
+  },
+  {
+    "slide": 3,
+    "text": "03",
+    "font_pt": 9.2,
+    "x": 9.05,
+    "y": 7.16,
+    "w": 3.65,
+    "h": 0.18
+  },
+  {
+    "slide": 3,
+    "text": "Your devices",
+    "font_pt": 23,
+    "x": 1.2,
+    "y": 4.08,
+    "w": 2.92,
+    "h": 0.4
+  },
+  {
+    "slide": 3,
+    "text": "Local I/O and connected peers",
+    "font_pt": 15,
+    "x": 1.18,
+    "y": 4.65,
+    "w": 2.96,
+    "h": 0.55
+  },
+  {
+    "slide": 3,
+    "text": "Prakiva runtime",
+    "font_pt": 23,
+    "x": 5.2,
+    "y": 4.08,
+    "w": 2.92,
+    "h": 0.4
+  },
+  {
+    "slide": 3,
+    "text": "ESP32-S3 controller",
+    "font_pt": 15,
+    "x": 5.18,
+    "y": 4.65,
+    "w": 2.96,
+    "h": 0.55
+  },
+  {
+    "slide": 3,
+    "text": "Prakiva app",
+    "font_pt": 23,
+    "x": 9.2,
+    "y": 4.08,
+    "w": 2.92,
+    "h": 0.4
+  },
+  {
+    "slide": 3,
+    "text": "Configure, inspect and operate",
+    "font_pt": 15,
+    "x": 9.18,
+    "y": 4.65,
+    "w": 2.96,
+    "h": 0.55
+  },
+  {
+    "slide": 3,
+    "text": "GPIO / HTTP / BLE",
+    "font_pt": 13,
+    "x": 3.6,
+    "y": 5.55,
+    "w": 2.4,
+    "h": 0.3
+  },
+  {
+    "slide": 3,
+    "text": "LOCAL WI-FI",
+    "font_pt": 13,
+    "x": 7.88,
+    "y": 5.55,
+    "w": 1.75,
+    "h": 0.3
+  },
+  {
+    "slide": 3,
+    "text": "Local control needs no separate server or internet service.",
+    "font_pt": 20,
+    "x": 0.75,
+    "y": 6.24,
+    "w": 11.85,
+    "h": 0.45
+  },
+  {
+    "slide": 4,
+    "text": "THE EXPERIENCE",
+    "font_pt": 10.5,
+    "x": 0.62,
+    "y": 0.33,
+    "w": 10,
+    "h": 0.24
+  },
+  {
+    "slide": 4,
+    "text": "A working environment, not just firmware.",
+    "font_pt": 36,
+    "x": 0.62,
+    "y": 0.84,
+    "w": 12.05,
+    "h": 1.34
+  },
+  {
+    "slide": 4,
+    "text": "One app spans adoption, configuration, operation and troubleshooting.",
+    "font_pt": 17,
+    "x": 0.64,
+    "y": 2.06,
+    "w": 11.9,
+    "h": 0.5
+  },
+  {
+    "slide": 4,
+    "text": "PRAKIVA  /  EXECUTIVE BRIEFING",
+    "font_pt": 9.2,
+    "x": 0.64,
+    "y": 7.16,
+    "w": 7,
+    "h": 0.18
+  },
+  {
+    "slide": 4,
+    "text": "04",
+    "font_pt": 9.2,
+    "x": 9.05,
+    "y": 7.16,
+    "w": 3.65,
+    "h": 0.18
+  },
+  {
+    "slide": 4,
+    "text": "1",
+    "font_pt": 14,
+    "x": 8.61,
+    "y": 2.8099999999999996,
+    "w": 0.2,
+    "h": 0.25
+  },
+  {
+    "slide": 4,
+    "text": "Adopt & connect",
+    "font_pt": 21,
+    "x": 9.07,
+    "y": 2.76,
+    "w": 3.45,
+    "h": 0.4
+  },
+  {
+    "slide": 4,
+    "text": "Keep several controllers in one local workspace.",
+    "font_pt": 16,
+    "x": 9.07,
+    "y": 3.2399999999999998,
+    "w": 3.4,
+    "h": 0.72
+  },
+  {
+    "slide": 4,
+    "text": "2",
+    "font_pt": 14,
+    "x": 8.61,
+    "y": 4.05,
+    "w": 0.2,
+    "h": 0.25
+  },
+  {
+    "slide": 4,
+    "text": "Build & operate",
+    "font_pt": 21,
+    "x": 9.07,
+    "y": 4.0,
+    "w": 3.45,
+    "h": 0.4
+  },
+  {
+    "slide": 4,
+    "text": "Configure sensors, channels, resources and reusable behavior.",
+    "font_pt": 16,
+    "x": 9.07,
+    "y": 4.48,
+    "w": 3.4,
+    "h": 0.72
+  },
+  {
+    "slide": 4,
+    "text": "3",
+    "font_pt": 14,
+    "x": 8.61,
+    "y": 5.35,
+    "w": 0.2,
+    "h": 0.25
+  },
+  {
+    "slide": 4,
+    "text": "Inspect & maintain",
+    "font_pt": 21,
+    "x": 9.07,
+    "y": 5.3,
+    "w": 3.45,
+    "h": 0.4
+  },
+  {
+    "slide": 4,
+    "text": "Follow dependencies, diagnose the controller and export reports.",
+    "font_pt": 16,
+    "x": 9.07,
+    "y": 5.779999999999999,
+    "w": 3.4,
+    "h": 0.72
+  },
+  {
+    "slide": 4,
+    "text": "Actual Prakiva app • representative demonstration configuration",
+    "font_pt": 10.5,
+    "x": 0.78,
+    "y": 6.69,
+    "w": 8,
+    "h": 0.22
+  },
+  {
+    "slide": 5,
+    "text": "THE AUTOMATION MODEL",
+    "font_pt": 10.5,
+    "x": 0.62,
+    "y": 0.33,
+    "w": 10,
+    "h": 0.24
+  },
+  {
+    "slide": 5,
+    "text": "Separate information, decisions and actions.",
+    "font_pt": 36,
+    "x": 0.62,
+    "y": 0.84,
+    "w": 12.05,
+    "h": 1.34
+  },
+  {
+    "slide": 5,
+    "text": "A shared vocabulary makes behavior reusable and easier to understand.",
+    "font_pt": 17,
+    "x": 0.64,
+    "y": 2.06,
+    "w": 11.9,
+    "h": 0.5
+  },
+  {
+    "slide": 5,
+    "text": "PRAKIVA  /  EXECUTIVE BRIEFING",
+    "font_pt": 9.2,
+    "x": 0.64,
+    "y": 7.16,
+    "w": 7,
+    "h": 0.18
+  },
+  {
+    "slide": 5,
+    "text": "05",
+    "font_pt": 9.2,
+    "x": 9.05,
+    "y": 7.16,
+    "w": 3.65,
+    "h": 0.18
+  },
+  {
+    "slide": 5,
+    "text": "INFORMATION",
+    "font_pt": 12,
+    "x": 0.7,
+    "y": 2.75,
+    "w": 3.42,
+    "h": 0.3
+  },
+  {
+    "slide": 5,
+    "text": "Sensors",
+    "font_pt": 21,
+    "x": 0.8799999999999999,
+    "y": 3.39,
+    "w": 3.06,
+    "h": 0.36
+  },
+  {
+    "slide": 5,
+    "text": "Readings with meaning",
+    "font_pt": 14,
+    "x": 0.8799999999999999,
+    "y": 3.86,
+    "w": 3.06,
+    "h": 0.26
+  },
+  {
+    "slide": 5,
+    "text": "Endpoints",
+    "font_pt": 21,
+    "x": 0.8799999999999999,
+    "y": 4.64,
+    "w": 3.06,
+    "h": 0.36
+  },
+  {
+    "slide": 5,
+    "text": "Cached external data",
+    "font_pt": 14,
+    "x": 0.8799999999999999,
+    "y": 5.11,
+    "w": 3.06,
+    "h": 0.26
+  },
+  {
+    "slide": 5,
+    "text": "DECISIONS",
+    "font_pt": 12,
+    "x": 4.95,
+    "y": 2.75,
+    "w": 3.42,
+    "h": 0.3
+  },
+  {
+    "slide": 5,
+    "text": "Functions",
+    "font_pt": 21,
+    "x": 5.13,
+    "y": 3.39,
+    "w": 3.06,
+    "h": 0.36
+  },
+  {
+    "slide": 5,
+    "text": "Read-only Lua calculations",
+    "font_pt": 14,
+    "x": 5.13,
+    "y": 3.86,
+    "w": 3.06,
+    "h": 0.26
+  },
+  {
+    "slide": 5,
+    "text": "Events",
+    "font_pt": 21,
+    "x": 5.13,
+    "y": 4.64,
+    "w": 3.06,
+    "h": 0.36
+  },
+  {
+    "slide": 5,
+    "text": "Reusable conditions and timing",
+    "font_pt": 14,
+    "x": 5.13,
+    "y": 5.11,
+    "w": 3.06,
+    "h": 0.26
+  },
+  {
+    "slide": 5,
+    "text": "ACTIONS",
+    "font_pt": 12,
+    "x": 9.2,
+    "y": 2.75,
+    "w": 3.42,
+    "h": 0.3
+  },
+  {
+    "slide": 5,
+    "text": "Actuator channels",
+    "font_pt": 21,
+    "x": 9.379999999999999,
+    "y": 3.39,
+    "w": 3.06,
+    "h": 0.36
+  },
+  {
+    "slide": 5,
+    "text": "Policies and destinations",
+    "font_pt": 14,
+    "x": 9.379999999999999,
+    "y": 3.86,
+    "w": 3.06,
+    "h": 0.26
+  },
+  {
+    "slide": 5,
+    "text": "Procedures",
+    "font_pt": 21,
+    "x": 9.379999999999999,
+    "y": 4.64,
+    "w": 3.06,
+    "h": 0.36
+  },
+  {
+    "slide": 5,
+    "text": "Cooperative action sequences",
+    "font_pt": 14,
+    "x": 9.379999999999999,
+    "y": 5.11,
+    "w": 3.06,
+    "h": 0.26
+  },
+  {
+    "slide": 5,
+    "text": "One model for configuration, dependency views and debugging.",
+    "font_pt": 20,
+    "x": 0.78,
+    "y": 6.25,
+    "w": 11.8,
+    "h": 0.44
+  },
+  {
+    "slide": 6,
+    "text": "LOCAL EXECUTION",
+    "font_pt": 10.5,
+    "x": 0.62,
+    "y": 0.33,
+    "w": 10,
+    "h": 0.24
+  },
+  {
+    "slide": 6,
+    "text": "Keep decisions close to the process.",
+    "font_pt": 36,
+    "x": 0.62,
+    "y": 0.84,
+    "w": 12.05,
+    "h": 1.34
+  },
+  {
+    "slide": 6,
+    "text": "PRAKIVA  /  EXECUTIVE BRIEFING",
+    "font_pt": 9.2,
+    "x": 0.64,
+    "y": 7.16,
+    "w": 7,
+    "h": 0.18
+  },
+  {
+    "slide": 6,
+    "text": "06",
+    "font_pt": 9.2,
+    "x": 9.05,
+    "y": 7.16,
+    "w": 3.65,
+    "h": 0.18
+  },
+  {
+    "slide": 6,
+    "text": "ON THE CONTROLLER",
+    "font_pt": 10.5,
+    "x": 1.1,
+    "y": 2.49,
+    "w": 2.25,
+    "h": 0.23
+  },
+  {
+    "slide": 6,
+    "text": "01",
+    "font_pt": 38,
+    "x": 1.04,
+    "y": 3.1,
+    "w": 1,
+    "h": 0.65
+  },
+  {
+    "slide": 6,
+    "text": "Acquire",
+    "font_pt": 26,
+    "x": 1.04,
+    "y": 3.94,
+    "w": 2.15,
+    "h": 0.5
+  },
+  {
+    "slide": 6,
+    "text": "Local readings + endpoint caches",
+    "font_pt": 16,
+    "x": 1.04,
+    "y": 4.62,
+    "w": 2.1,
+    "h": 0.85
+  },
+  {
+    "slide": 6,
+    "text": "02",
+    "font_pt": 38,
+    "x": 3.55,
+    "y": 3.1,
+    "w": 1,
+    "h": 0.65
+  },
+  {
+    "slide": 6,
+    "text": "Evaluate",
+    "font_pt": 26,
+    "x": 3.55,
+    "y": 3.94,
+    "w": 2.15,
+    "h": 0.5
+  },
+  {
+    "slide": 6,
+    "text": "One completed process image",
+    "font_pt": 16,
+    "x": 3.55,
+    "y": 4.62,
+    "w": 2.1,
+    "h": 0.85
+  },
+  {
+    "slide": 6,
+    "text": "03",
+    "font_pt": 38,
+    "x": 6.05,
+    "y": 3.1,
+    "w": 1,
+    "h": 0.65
+  },
+  {
+    "slide": 6,
+    "text": "Act",
+    "font_pt": 26,
+    "x": 6.05,
+    "y": 3.94,
+    "w": 2.15,
+    "h": 0.5
+  },
+  {
+    "slide": 6,
+    "text": "Policies + procedure servicing",
+    "font_pt": 16,
+    "x": 6.05,
+    "y": 4.62,
+    "w": 2.1,
+    "h": 0.85
+  },
+  {
+    "slide": 6,
+    "text": "The phone can disconnect.\nLocal policies keep running.",
+    "font_pt": 27,
+    "x": 9.1,
+    "y": 2.9,
+    "w": 3.38,
+    "h": 1.7
+  },
+  {
+    "slide": 6,
+    "text": "External services remain optional dependencies of the model you choose.",
+    "font_pt": 17,
+    "x": 9.12,
+    "y": 5.0,
+    "w": 3.25,
+    "h": 0.85
+  },
+  {
+    "slide": 6,
+    "text": "Local decisions need no cloud round trip.",
+    "font_pt": 21,
+    "x": 0.83,
+    "y": 6.38,
+    "w": 11.8,
+    "h": 0.4
+  },
+  {
+    "slide": 7,
+    "text": "CONNECTIVITY",
+    "font_pt": 10.5,
+    "x": 0.62,
+    "y": 0.33,
+    "w": 10,
+    "h": 0.24
+  },
+  {
+    "slide": 7,
+    "text": "Change the connection.\nKeep the automation model.",
+    "font_pt": 36,
+    "x": 0.62,
+    "y": 0.84,
+    "w": 12.05,
+    "h": 1.34
+  },
+  {
+    "slide": 7,
+    "text": "PRAKIVA  /  EXECUTIVE BRIEFING",
+    "font_pt": 9.2,
+    "x": 0.64,
+    "y": 7.16,
+    "w": 7,
+    "h": 0.18
+  },
+  {
+    "slide": 7,
+    "text": "07",
+    "font_pt": 9.2,
+    "x": 9.05,
+    "y": 7.16,
+    "w": 3.65,
+    "h": 0.18
+  },
+  {
+    "slide": 7,
+    "text": "Local hardware",
+    "font_pt": 23,
+    "x": 0.8,
+    "y": 3.65,
+    "w": 3.44,
+    "h": 0.6
+  },
+  {
+    "slide": 7,
+    "text": "Approved GPIO resources and supplied drivers",
+    "font_pt": 17,
+    "x": 0.8,
+    "y": 4.38,
+    "w": 3.43,
+    "h": 0.85
+  },
+  {
+    "slide": 7,
+    "text": "HTTP endpoints",
+    "font_pt": 23,
+    "x": 4.95,
+    "y": 3.65,
+    "w": 3.44,
+    "h": 0.6
+  },
+  {
+    "slide": 7,
+    "text": "GET / POST, incoming and outgoing exchanges",
+    "font_pt": 17,
+    "x": 4.95,
+    "y": 4.38,
+    "w": 3.43,
+    "h": 0.85
+  },
+  {
+    "slide": 7,
+    "text": "Compatible BLE",
+    "font_pt": 23,
+    "x": 9.1,
+    "y": 3.65,
+    "w": 3.44,
+    "h": 0.6
+  },
+  {
+    "slide": 7,
+    "text": "Prakiva JSON service, stable connection identities",
+    "font_pt": 17,
+    "x": 9.1,
+    "y": 4.38,
+    "w": 3.43,
+    "h": 0.85
+  },
+  {
+    "slide": 7,
+    "text": "SOURCES & DESTINATIONS  →  FUNCTIONS, EVENTS & POLICIES",
+    "font_pt": 14,
+    "x": 1.05,
+    "y": 6.02,
+    "w": 11.25,
+    "h": 0.3
+  },
+  {
+    "slide": 8,
+    "text": "INSPECTABILITY",
+    "font_pt": 10.5,
+    "x": 0.62,
+    "y": 0.33,
+    "w": 10,
+    "h": 0.24
+  },
+  {
+    "slide": 8,
+    "text": "See why the system would act.",
+    "font_pt": 36,
+    "x": 0.62,
+    "y": 0.84,
+    "w": 12.05,
+    "h": 1.34
+  },
+  {
+    "slide": 8,
+    "text": "A controlled debugging workflow connects inputs, dependencies and policy outcomes.",
+    "font_pt": 17,
+    "x": 0.64,
+    "y": 2.06,
+    "w": 11.9,
+    "h": 0.5
+  },
+  {
+    "slide": 8,
+    "text": "PRAKIVA  /  EXECUTIVE BRIEFING",
+    "font_pt": 9.2,
+    "x": 0.64,
+    "y": 7.16,
+    "w": 7,
+    "h": 0.18
+  },
+  {
+    "slide": 8,
+    "text": "08",
+    "font_pt": 9.2,
+    "x": 9.05,
+    "y": 7.16,
+    "w": 3.65,
+    "h": 0.18
+  },
+  {
+    "slide": 8,
+    "text": "1",
+    "font_pt": 13,
+    "x": 8.79,
+    "y": 2.8299999999999996,
+    "w": 0.18,
+    "h": 0.23
+  },
+  {
+    "slide": 8,
+    "text": "Capture an input image",
+    "font_pt": 19,
+    "x": 9.24,
+    "y": 2.8,
+    "w": 3.2,
+    "h": 0.61
+  },
+  {
+    "slide": 8,
+    "text": "2",
+    "font_pt": 13,
+    "x": 8.79,
+    "y": 3.67,
+    "w": 0.18,
+    "h": 0.23
+  },
+  {
+    "slide": 8,
+    "text": "Edit and recompute inputs",
+    "font_pt": 19,
+    "x": 9.24,
+    "y": 3.64,
+    "w": 3.2,
+    "h": 0.61
+  },
+  {
+    "slide": 8,
+    "text": "3",
+    "font_pt": 13,
+    "x": 8.79,
+    "y": 4.51,
+    "w": 0.18,
+    "h": 0.23
+  },
+  {
+    "slide": 8,
+    "text": "Evaluate policies",
+    "font_pt": 19,
+    "x": 9.24,
+    "y": 4.4799999999999995,
+    "w": 3.2,
+    "h": 0.61
+  },
+  {
+    "slide": 8,
+    "text": "4",
+    "font_pt": 13,
+    "x": 8.79,
+    "y": 5.35,
+    "w": 0.18,
+    "h": 0.23
+  },
+  {
+    "slide": 8,
+    "text": "Inspect inputs and outcomes",
+    "font_pt": 19,
+    "x": 9.24,
+    "y": 5.319999999999999,
+    "w": 3.2,
+    "h": 0.61
+  },
+  {
+    "slide": 8,
+    "text": "Actual app with demonstration data. Debug mode pauses normal control and holds outputs.",
+    "font_pt": 10.5,
+    "x": 0.78,
+    "y": 6.72,
+    "w": 11.8,
+    "h": 0.22
+  },
+  {
+    "slide": 9,
+    "text": "PLATFORM REUSE",
+    "font_pt": 10.5,
+    "x": 0.62,
+    "y": 0.33,
+    "w": 10,
+    "h": 0.24
+  },
+  {
+    "slide": 9,
+    "text": "Build different products\non one platform foundation.",
+    "font_pt": 36,
+    "x": 0.62,
+    "y": 0.84,
+    "w": 12.05,
+    "h": 1.34
+  },
+  {
+    "slide": 9,
+    "text": "PRAKIVA  /  EXECUTIVE BRIEFING",
+    "font_pt": 9.2,
+    "x": 0.64,
+    "y": 7.16,
+    "w": 7,
+    "h": 0.18
+  },
+  {
+    "slide": 9,
+    "text": "09",
+    "font_pt": 9.2,
+    "x": 9.05,
+    "y": 7.16,
+    "w": 3.65,
+    "h": 0.18
+  },
+  {
+    "slide": 9,
+    "text": "PRODUCT-OWNED",
+    "font_pt": 12,
+    "x": 1.02,
+    "y": 2.87,
+    "w": 4.55,
+    "h": 0.3
+  },
+  {
+    "slide": 9,
+    "text": "Hardware & product definition",
+    "font_pt": 19,
+    "x": 1.05,
+    "y": 3.48,
+    "w": 4.45,
+    "h": 0.39
+  },
+  {
+    "slide": 9,
+    "text": "Custom C++ drivers",
+    "font_pt": 19,
+    "x": 1.05,
+    "y": 4.06,
+    "w": 4.45,
+    "h": 0.39
+  },
+  {
+    "slide": 9,
+    "text": "Native procedures",
+    "font_pt": 19,
+    "x": 1.05,
+    "y": 4.64,
+    "w": 4.45,
+    "h": 0.39
+  },
+  {
+    "slide": 9,
+    "text": "Product release & OTA trust key",
+    "font_pt": 19,
+    "x": 1.05,
+    "y": 5.22,
+    "w": 4.45,
+    "h": 0.39
+  },
+  {
+    "slide": 9,
+    "text": "SHARED PRAKIVA CORE",
+    "font_pt": 12,
+    "x": 6.97,
+    "y": 2.87,
+    "w": 5.3,
+    "h": 0.3
+  },
+  {
+    "slide": 9,
+    "text": "Acquisition • scheduling • Lua\nEndpoints • ownership • storage\nDiagnostics • authentication • OTA",
+    "font_pt": 23,
+    "x": 6.98,
+    "y": 3.53,
+    "w": 5.22,
+    "h": 1.65
+  },
+  {
+    "slide": 9,
+    "text": "One app discovers the selected product’s capabilities.",
+    "font_pt": 17,
+    "x": 6.98,
+    "y": 5.55,
+    "w": 5.2,
+    "h": 0.5
+  },
+  {
+    "slide": 10,
+    "text": "WHERE TO START",
+    "font_pt": 10.5,
+    "x": 0.62,
+    "y": 0.33,
+    "w": 10,
+    "h": 0.24
+  },
+  {
+    "slide": 10,
+    "text": "Choose a problem with a clear local boundary.",
+    "font_pt": 36,
+    "x": 0.62,
+    "y": 0.84,
+    "w": 12.05,
+    "h": 1.34
+  },
+  {
+    "slide": 10,
+    "text": "Candidate pilot settings—not claims of certified or proven customer deployments.",
+    "font_pt": 17,
+    "x": 0.64,
+    "y": 2.06,
+    "w": 11.9,
+    "h": 0.5
+  },
+  {
+    "slide": 10,
+    "text": "PRAKIVA  /  EXECUTIVE BRIEFING",
+    "font_pt": 9.2,
+    "x": 0.64,
+    "y": 7.16,
+    "w": 7,
+    "h": 0.18
+  },
+  {
+    "slide": 10,
+    "text": "10",
+    "font_pt": 9.2,
+    "x": 9.05,
+    "y": 7.16,
+    "w": 3.65,
+    "h": 0.18
+  },
+  {
+    "slide": 10,
+    "text": "Environmental control",
+    "font_pt": 24,
+    "x": 0.72,
+    "y": 4.57,
+    "w": 3.36,
+    "h": 0.76
+  },
+  {
+    "slide": 10,
+    "text": "Aquatic systems, growing environments or small monitored spaces.",
+    "font_pt": 17,
+    "x": 0.72,
+    "y": 5.47,
+    "w": 3.36,
+    "h": 0.98
+  },
+  {
+    "slide": 10,
+    "text": "Engineering & test rigs",
+    "font_pt": 24,
+    "x": 4.98,
+    "y": 4.57,
+    "w": 3.36,
+    "h": 0.76
+  },
+  {
+    "slide": 10,
+    "text": "Reusable measurements, scripts and coordinated output sequences.",
+    "font_pt": 17,
+    "x": 4.98,
+    "y": 5.47,
+    "w": 3.36,
+    "h": 0.98
+  },
+  {
+    "slide": 10,
+    "text": "Connected equipment",
+    "font_pt": 24,
+    "x": 9.24,
+    "y": 4.57,
+    "w": 3.36,
+    "h": 0.76
+  },
+  {
+    "slide": 10,
+    "text": "Local devices exchanging typed values and commands over HTTP or BLE.",
+    "font_pt": 17,
+    "x": 9.24,
+    "y": 5.47,
+    "w": 3.36,
+    "h": 0.98
+  },
+  {
+    "slide": 11,
+    "text": "OPERATIONS & MAINTENANCE",
+    "font_pt": 10.5,
+    "x": 0.62,
+    "y": 0.33,
+    "w": 10,
+    "h": 0.24
+  },
+  {
+    "slide": 11,
+    "text": "Designed for more than the first demo.",
+    "font_pt": 36,
+    "x": 0.62,
+    "y": 0.84,
+    "w": 12.05,
+    "h": 1.34
+  },
+  {
+    "slide": 11,
+    "text": "PRAKIVA  /  EXECUTIVE BRIEFING",
+    "font_pt": 9.2,
+    "x": 0.64,
+    "y": 7.16,
+    "w": 7,
+    "h": 0.18
+  },
+  {
+    "slide": 11,
+    "text": "11",
+    "font_pt": 9.2,
+    "x": 9.05,
+    "y": 7.16,
+    "w": 3.65,
+    "h": 0.18
+  },
+  {
+    "slide": 11,
+    "text": "Access",
+    "font_pt": 22,
+    "x": 1.02,
+    "y": 3.62,
+    "w": 2.94,
+    "h": 0.8
+  },
+  {
+    "slide": 11,
+    "text": "Controller ownership, session validation and optional phone biometrics.",
+    "font_pt": 17,
+    "x": 1.02,
+    "y": 4.5200000000000005,
+    "w": 2.94,
+    "h": 1.5499999999999996
+  },
+  {
+    "slide": 11,
+    "text": "Inspect",
+    "font_pt": 22,
+    "x": 5.2,
+    "y": 3.62,
+    "w": 2.94,
+    "h": 0.8
+  },
+  {
+    "slide": 11,
+    "text": "Device diagnostics, boot logs, alerts and exportable PDF reports.",
+    "font_pt": 17,
+    "x": 5.2,
+    "y": 4.5200000000000005,
+    "w": 2.94,
+    "h": 1.5499999999999996
+  },
+  {
+    "slide": 11,
+    "text": "Update",
+    "font_pt": 22,
+    "x": 9.38,
+    "y": 3.62,
+    "w": 2.94,
+    "h": 0.8
+  },
+  {
+    "slide": 11,
+    "text": "Signed firmware packages, product compatibility and trial/rollback handling.",
+    "font_pt": 17,
+    "x": 9.38,
+    "y": 4.5200000000000005,
+    "w": 2.94,
+    "h": 1.5499999999999996
+  },
+  {
+    "slide": 11,
+    "text": "These mechanisms support disciplined operation. They do not replace product qualification.",
+    "font_pt": 16,
+    "x": 0.79,
+    "y": 6.57,
+    "w": 11.8,
+    "h": 0.32
+  },
+  {
+    "slide": 12,
+    "text": "THE ADOPTION PATH",
+    "font_pt": 10.5,
+    "x": 0.62,
+    "y": 0.33,
+    "w": 10,
+    "h": 0.24
+  },
+  {
+    "slide": 12,
+    "text": "Start with a pilot that produces evidence.",
+    "font_pt": 36,
+    "x": 0.62,
+    "y": 0.84,
+    "w": 12.05,
+    "h": 1.34
+  },
+  {
+    "slide": 12,
+    "text": "One environment. One accountable team. Acceptance criteria agreed before deployment.",
+    "font_pt": 17,
+    "x": 0.64,
+    "y": 2.06,
+    "w": 11.9,
+    "h": 0.5
+  },
+  {
+    "slide": 12,
+    "text": "PRAKIVA  /  EXECUTIVE BRIEFING",
+    "font_pt": 9.2,
+    "x": 0.64,
+    "y": 7.16,
+    "w": 7,
+    "h": 0.18
+  },
+  {
+    "slide": 12,
+    "text": "12",
+    "font_pt": 9.2,
+    "x": 9.05,
+    "y": 7.16,
+    "w": 3.65,
+    "h": 0.18
+  },
+  {
+    "slide": 12,
+    "text": "01",
+    "font_pt": 18,
+    "x": 0.85,
+    "y": 2.89,
+    "w": 0.4,
+    "h": 0.3
+  },
+  {
+    "slide": 12,
+    "text": "Bench validation",
+    "font_pt": 24,
+    "x": 0.75,
+    "y": 3.72,
+    "w": 3.35,
+    "h": 0.83
+  },
+  {
+    "slide": 12,
+    "text": "Prove the model and its intended outputs.",
+    "font_pt": 18,
+    "x": 0.75,
+    "y": 4.72,
+    "w": 3.35,
+    "h": 0.85
+  },
+  {
+    "slide": 12,
+    "text": "02",
+    "font_pt": 18,
+    "x": 5.08,
+    "y": 2.89,
+    "w": 0.4,
+    "h": 0.3
+  },
+  {
+    "slide": 12,
+    "text": "Supervised operation",
+    "font_pt": 24,
+    "x": 4.98,
+    "y": 3.72,
+    "w": 3.35,
+    "h": 0.83
+  },
+  {
+    "slide": 12,
+    "text": "Observe workload, connectivity and recovery.",
+    "font_pt": 18,
+    "x": 4.98,
+    "y": 4.72,
+    "w": 3.35,
+    "h": 0.85
+  },
+  {
+    "slide": 12,
+    "text": "03",
+    "font_pt": 18,
+    "x": 9.31,
+    "y": 2.89,
+    "w": 0.4,
+    "h": 0.3
+  },
+  {
+    "slide": 12,
+    "text": "Adoption decision",
+    "font_pt": 24,
+    "x": 9.21,
+    "y": 3.72,
+    "w": 3.35,
+    "h": 0.83
+  },
+  {
+    "slide": 12,
+    "text": "Assess fit, effort and remaining product work.",
+    "font_pt": 18,
+    "x": 9.21,
+    "y": 4.72,
+    "w": 3.35,
+    "h": 0.85
+  },
+  {
+    "slide": 12,
+    "text": "MEASURE: setup effort • repeatable behavior • fault recovery • operator understanding",
+    "font_pt": 15,
+    "x": 1.0,
+    "y": 6.19,
+    "w": 11.3,
+    "h": 0.28
+  },
+  {
+    "slide": 13,
+    "text": "READINESS",
+    "font_pt": 10.5,
+    "x": 0.62,
+    "y": 0.33,
+    "w": 10,
+    "h": 0.24
+  },
+  {
+    "slide": 13,
+    "text": "A substantial local foundation.\nA deliberate route to deployment.",
+    "font_pt": 36,
+    "x": 0.62,
+    "y": 0.84,
+    "w": 12.05,
+    "h": 1.34
+  },
+  {
+    "slide": 13,
+    "text": "PRAKIVA  /  EXECUTIVE BRIEFING",
+    "font_pt": 9.2,
+    "x": 0.64,
+    "y": 7.16,
+    "w": 7,
+    "h": 0.18
+  },
+  {
+    "slide": 13,
+    "text": "13",
+    "font_pt": 9.2,
+    "x": 9.05,
+    "y": 7.16,
+    "w": 3.65,
+    "h": 0.18
+  },
+  {
+    "slide": 13,
+    "text": "PLATFORM CAPABILITIES",
+    "font_pt": 10.5,
+    "x": 1.1300000000000001,
+    "y": 3.1,
+    "w": 2.42,
+    "h": 0.23
+  },
+  {
+    "slide": 13,
+    "text": "App + firmware workflow\nLocal policies and scripting\nHTTP + compatible BLE\nDebugging, reports + OTA",
+    "font_pt": 23,
+    "x": 1.04,
+    "y": 3.75,
+    "w": 5.05,
+    "h": 2.28
+  },
+  {
+    "slide": 13,
+    "text": "VALIDATE FOR YOUR PRODUCT",
+    "font_pt": 10.5,
+    "x": 7.02,
+    "y": 3.1,
+    "w": 3.01,
+    "h": 0.23
+  },
+  {
+    "slide": 13,
+    "text": "Hardware and load behavior\nNetwork and failure recovery\nMemory / radio soak tests\nSecurity, licensing and support",
+    "font_pt": 23,
+    "x": 6.94,
+    "y": 3.75,
+    "w": 5.33,
+    "h": 2.28
+  },
+  {
+    "slide": 14,
+    "text": "THE NEXT STEP",
+    "font_pt": 10.5,
+    "x": 0.62,
+    "y": 0.33,
+    "w": 10,
+    "h": 0.24
+  },
+  {
+    "slide": 14,
+    "text": "PRAKIVA  /  EXECUTIVE BRIEFING",
+    "font_pt": 9.2,
+    "x": 0.64,
+    "y": 7.16,
+    "w": 7,
+    "h": 0.18
+  },
+  {
+    "slide": 14,
+    "text": "14",
+    "font_pt": 9.2,
+    "x": 9.05,
+    "y": 7.16,
+    "w": 3.65,
+    "h": 0.18
+  },
+  {
+    "slide": 14,
+    "text": "P R A K I V A",
+    "font_pt": 16,
+    "x": 1.62,
+    "y": 0.75,
+    "w": 3,
+    "h": 0.3
+  },
+  {
+    "slide": 14,
+    "text": "Prove one useful system.\nThen decide how far\nto take it.",
+    "font_pt": 41,
+    "x": 0.7,
+    "y": 2.0,
+    "w": 7.15,
+    "h": 2.65
+  },
+  {
+    "slide": 14,
+    "text": "The proposal: a focused technical pilot.",
+    "font_pt": 23,
+    "x": 0.76,
+    "y": 5.17,
+    "w": 6.5,
+    "h": 0.55
+  },
+  {
+    "slide": 14,
+    "text": "A working model. An operator walkthrough.\nA clear record of fit, limits and next steps.",
+    "font_pt": 18,
+    "x": 0.77,
+    "y": 5.96,
+    "w": 6.5,
+    "h": 0.76
+  },
+  {
+    "slide": 15,
+    "text": "APPENDIX A • CAPABILITY SNAPSHOT",
+    "font_pt": 10.5,
+    "x": 0.62,
+    "y": 0.33,
+    "w": 10,
+    "h": 0.24
+  },
+  {
+    "slide": 15,
+    "text": "What the current platform includes.",
+    "font_pt": 36,
+    "x": 0.62,
+    "y": 0.84,
+    "w": 12.05,
+    "h": 1.34
+  },
+  {
+    "slide": 15,
+    "text": "PRAKIVA  /  EXECUTIVE BRIEFING",
+    "font_pt": 9.2,
+    "x": 0.64,
+    "y": 7.16,
+    "w": 7,
+    "h": 0.18
+  },
+  {
+    "slide": 15,
+    "text": "15",
+    "font_pt": 9.2,
+    "x": 9.05,
+    "y": 7.16,
+    "w": 3.65,
+    "h": 0.18
+  },
+  {
+    "slide": 15,
+    "text": "Local control",
+    "font_pt": 21,
+    "x": 0.95,
+    "y": 2.69,
+    "w": 5.42,
+    "h": 0.36
+  },
+  {
+    "slide": 15,
+    "text": "Sensor acquisition, curves, manual control and event-driven channel policies.",
+    "font_pt": 15,
+    "x": 0.95,
+    "y": 3.1399999999999997,
+    "w": 5.42,
+    "h": 0.55
+  },
+  {
+    "slide": 15,
+    "text": "Reusable logic",
+    "font_pt": 21,
+    "x": 7.08,
+    "y": 2.69,
+    "w": 5.42,
+    "h": 0.36
+  },
+  {
+    "slide": 15,
+    "text": "Read-only Lua functions; yielding Lua/native procedures with channel ownership.",
+    "font_pt": 15,
+    "x": 7.08,
+    "y": 3.1399999999999997,
+    "w": 5.42,
+    "h": 0.55
+  },
+  {
+    "slide": 15,
+    "text": "Connections",
+    "font_pt": 21,
+    "x": 0.95,
+    "y": 4.04,
+    "w": 5.42,
+    "h": 0.36
+  },
+  {
+    "slide": 15,
+    "text": "Local approved I/O, HTTP endpoints, BLE JSON peers and optional MQTT brokers.",
+    "font_pt": 15,
+    "x": 0.95,
+    "y": 4.49,
+    "w": 5.42,
+    "h": 0.55
+  },
+  {
+    "slide": 15,
+    "text": "User workflow",
+    "font_pt": 21,
+    "x": 7.08,
+    "y": 4.04,
+    "w": 5.42,
+    "h": 0.36
+  },
+  {
+    "slide": 15,
+    "text": "Controls, Resources, Connectivity and tiles/list/graph/hardware views.",
+    "font_pt": 15,
+    "x": 7.08,
+    "y": 4.49,
+    "w": 5.42,
+    "h": 0.55
+  },
+  {
+    "slide": 15,
+    "text": "Inspection",
+    "font_pt": 21,
+    "x": 0.95,
+    "y": 5.39,
+    "w": 5.42,
+    "h": 0.36
+  },
+  {
+    "slide": 15,
+    "text": "Frozen-image debugging, device diagnostics, history, alerts and PDF reports.",
+    "font_pt": 15,
+    "x": 0.95,
+    "y": 5.84,
+    "w": 5.42,
+    "h": 0.55
+  },
+  {
+    "slide": 15,
+    "text": "Product lifecycle",
+    "font_pt": 21,
+    "x": 7.08,
+    "y": 5.39,
+    "w": 5.42,
+    "h": 0.36
+  },
+  {
+    "slide": 15,
+    "text": "Product-scoped extensions, ownership/session access and signed OTA packages.",
+    "font_pt": 15,
+    "x": 7.08,
+    "y": 5.84,
+    "w": 5.42,
+    "h": 0.55
+  },
+  {
+    "slide": 16,
+    "text": "APPENDIX B • ADOPTION BOUNDARIES",
+    "font_pt": 10.5,
+    "x": 0.62,
+    "y": 0.33,
+    "w": 10,
+    "h": 0.24
+  },
+  {
+    "slide": 16,
+    "text": "Keep the next decision grounded.",
+    "font_pt": 36,
+    "x": 0.62,
+    "y": 0.84,
+    "w": 12.05,
+    "h": 1.34
+  },
+  {
+    "slide": 16,
+    "text": "PRAKIVA  /  EXECUTIVE BRIEFING",
+    "font_pt": 9.2,
+    "x": 0.64,
+    "y": 7.16,
+    "w": 7,
+    "h": 0.18
+  },
+  {
+    "slide": 16,
+    "text": "16",
+    "font_pt": 9.2,
+    "x": 9.05,
+    "y": 7.16,
+    "w": 3.65,
+    "h": 0.18
+  },
+  {
+    "slide": 16,
+    "text": "Deployment fit",
+    "font_pt": 22,
+    "x": 1.02,
+    "y": 3.5700000000000003,
+    "w": 2.94,
+    "h": 0.8
+  },
+  {
+    "slide": 16,
+    "text": "Which outputs, recovery behavior and local dependencies must be proven?",
+    "font_pt": 17,
+    "x": 1.02,
+    "y": 4.470000000000001,
+    "w": 2.94,
+    "h": 1.5699999999999996
+  },
+  {
+    "slide": 16,
+    "text": "Integration scope",
+    "font_pt": 22,
+    "x": 5.2,
+    "y": 3.5700000000000003,
+    "w": 2.94,
+    "h": 0.8
+  },
+  {
+    "slide": 16,
+    "text": "Which protocols and peer services are already compatible, and which need engineering?",
+    "font_pt": 17,
+    "x": 5.2,
+    "y": 4.470000000000001,
+    "w": 2.94,
+    "h": 1.5699999999999996
+  },
+  {
+    "slide": 16,
+    "text": "Product ownership",
+    "font_pt": 22,
+    "x": 9.38,
+    "y": 3.5700000000000003,
+    "w": 2.94,
+    "h": 0.8
+  },
+  {
+    "slide": 16,
+    "text": "Who owns hardware validation, signing keys, distribution terms and ongoing support?",
+    "font_pt": 17,
+    "x": 9.38,
+    "y": 4.470000000000001,
+    "w": 2.94,
+    "h": 1.5699999999999996
+  },
+  {
+    "slide": 16,
+    "text": "Not claimed: I2C endpoints, locked-runtime build, central fleet management or certification.",
+    "font_pt": 14,
+    "x": 0.81,
+    "y": 6.5,
+    "w": 11.7,
+    "h": 0.36
+  },
+  {
+    "slide": 17,
+    "text": "CONNECTIVITY / MQTT",
+    "font_pt": 10.5,
+    "x": 0.62,
+    "y": 0.33,
+    "w": 10,
+    "h": 0.24
+  },
+  {
+    "slide": 17,
+    "text": "Connect infrastructure. Keep decisions local.",
+    "font_pt": 36,
+    "x": 0.62,
+    "y": 0.84,
+    "w": 12.05,
+    "h": 1.34
+  },
+  {
+    "slide": 17,
+    "text": "MQTT extends interoperability; it is optional in the firmware build.",
+    "font_pt": 17,
+    "x": 0.64,
+    "y": 2.06,
+    "w": 11.9,
+    "h": 0.5
+  },
+  {
+    "slide": 17,
+    "text": "PRAKIVA  /  EXECUTIVE BRIEFING",
+    "font_pt": 9.2,
+    "x": 0.64,
+    "y": 7.16,
+    "w": 7,
+    "h": 0.18
+  },
+  {
+    "slide": 17,
+    "text": "17",
+    "font_pt": 9.2,
+    "x": 9.05,
+    "y": 7.16,
+    "w": 3.65,
+    "h": 0.18
+  },
+  {
+    "slide": 17,
+    "text": "One endpoint model",
+    "font_pt": 22,
+    "x": 1.02,
+    "y": 3.67,
+    "w": 2.94,
+    "h": 0.8
+  },
+  {
+    "slide": 17,
+    "text": "HTTP, BLE and MQTT keep the same typed caches, consumers and control policies.",
+    "font_pt": 17,
+    "x": 1.02,
+    "y": 4.57,
+    "w": 2.94,
+    "h": 1.78
+  },
+  {
+    "slide": 17,
+    "text": "Local broker option",
+    "font_pt": 22,
+    "x": 5.2,
+    "y": 3.67,
+    "w": 2.94,
+    "h": 0.8
+  },
+  {
+    "slide": 17,
+    "text": "Connect to an existing LAN broker. Cloud and internet remain optional; MQTT needs a broker.",
+    "font_pt": 17,
+    "x": 5.2,
+    "y": 4.57,
+    "w": 2.94,
+    "h": 1.78
+  },
+  {
+    "slide": 17,
+    "text": "Deliberate delivery",
+    "font_pt": 22,
+    "x": 9.38,
+    "y": 3.67,
+    "w": 2.94,
+    "h": 0.8
+  },
+  {
+    "slide": 17,
+    "text": "Bounded JSON, verified TLS and no offline command replay. Feedback confirms physical results.",
+    "font_pt": 17,
+    "x": 9.38,
+    "y": 4.57,
+    "w": 2.94,
+    "h": 1.78
+  },
+  {
+    "slide": 18,
+    "text": "ENGINEERING WORKFLOW",
+    "font_pt": 10.5,
+    "x": 0.62,
+    "y": 0.33,
+    "w": 10,
+    "h": 0.24
+  },
+  {
+    "slide": 18,
+    "text": "Make a small system easier to engineer.",
+    "font_pt": 36,
+    "x": 0.62,
+    "y": 0.84,
+    "w": 12.05,
+    "h": 1.34
+  },
+  {
+    "slide": 18,
+    "text": "Recent improvements connect setup, understanding and diagnosis.",
+    "font_pt": 17,
+    "x": 0.64,
+    "y": 2.06,
+    "w": 11.9,
+    "h": 0.5
+  },
+  {
+    "slide": 18,
+    "text": "PRAKIVA  /  EXECUTIVE BRIEFING",
+    "font_pt": 9.2,
+    "x": 0.64,
+    "y": 7.16,
+    "w": 7,
+    "h": 0.18
+  },
+  {
+    "slide": 18,
+    "text": "18",
+    "font_pt": 9.2,
+    "x": 9.05,
+    "y": 7.16,
+    "w": 3.65,
+    "h": 0.18
+  },
+  {
+    "slide": 18,
+    "text": "Create confidently",
+    "font_pt": 22,
+    "x": 1.02,
+    "y": 3.67,
+    "w": 2.94,
+    "h": 0.8
+  },
+  {
+    "slide": 18,
+    "text": "Guided workflows and Lua completion/highlighting reduce repetitive setup.",
+    "font_pt": 17,
+    "x": 1.02,
+    "y": 4.57,
+    "w": 2.94,
+    "h": 1.78
+  },
+  {
+    "slide": 18,
+    "text": "See the whole system",
+    "font_pt": 22,
+    "x": 5.2,
+    "y": 3.67,
+    "w": 2.94,
+    "h": 0.8
+  },
+  {
+    "slide": 18,
+    "text": "A physical schematic complements the dependency graph and guided debug inspector.",
+    "font_pt": 17,
+    "x": 5.2,
+    "y": 4.57,
+    "w": 2.94,
+    "h": 1.78
+  },
+  {
+    "slide": 18,
+    "text": "Choose the footprint",
+    "font_pt": 22,
+    "x": 9.38,
+    "y": 3.67,
+    "w": 2.94,
+    "h": 0.8
+  },
+  {
+    "slide": 18,
+    "text": "Select platform/custom drivers and optional transports; repair invalid configurations explicitly.",
+    "font_pt": 17,
+    "x": 9.38,
+    "y": 4.57,
+    "w": 2.94,
+    "h": 1.78
+  }
+]

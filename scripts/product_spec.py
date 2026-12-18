@@ -71,7 +71,7 @@ def expand_product(path):
         for collection in ('dependencies', 'sensor_dependencies', 'resource_dependencies', 'actuator_dependencies', 'endpoint_actions'):
             require(isinstance(definition.get(collection), list) and len(definition[collection]) <= 24
                     and all(identifier(item) for item in definition[collection]), f'{name}: invalid {collection}')
-    require(len(resources) <= 32 and len(components) <= 32 and (components or product.get('hardware_capabilities', {}).get('drivers')), 'Product registry capacity exceeded')
+    require(len(resources) <= 32 and len(components) <= 32, 'Product registry capacity exceeded')
     require(len({r.get('gpio') for r in resources.values() if r.get('type') == 'gpio'}) ==
             sum(r.get('type') == 'gpio' for r in resources.values()), 'GPIO resources must have unique pins; share a resource ID instead')
     for resource in resources.values():
@@ -85,7 +85,7 @@ def expand_product(path):
                     f'{resource["id"]}: invalid ESP32-S3 GPIO')
     hardware = product.get('hardware_capabilities')
     if hardware is not None:
-        require(isinstance(hardware, dict) and isinstance(hardware.get('drivers'), list) and 0 < len(hardware['drivers']) <= 16, 'Invalid hardware driver catalogue')
+        require(isinstance(hardware, dict) and isinstance(hardware.get('drivers'), list) and 0 <= len(hardware['drivers']) <= 16, 'Invalid hardware driver catalogue')
         drivers = indexed(hardware['drivers'], 'hardware drivers')
         for driver in drivers.values():
             require(driver.get('kind') in ('sensor', 'actuator') and isinstance(driver.get('label'), str) and isinstance(driver.get('resources'), dict) and driver['resources'] and isinstance(driver.get('settings'), dict), 'Invalid hardware driver metadata')

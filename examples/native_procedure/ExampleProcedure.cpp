@@ -8,7 +8,7 @@ NativeProcedureStep exampleStep(NativeProcedureContext &,ExampleState &state) {
     return NativeProcedureStep::complete();
 }
 }
-// Call this from registerProductProcedures() in the product procedure file.
+// Call this from registerProductProcedures() in the product registration.cpp.
 // Declare the matching entry_point and channel permissions in product.json.
 bool registerExampleProcedure() {
     static const auto entry=nativeProcedure<ExampleState,exampleStep>("example_step");

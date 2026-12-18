@@ -1,4 +1,3 @@
-#include "product/prakiva_product_procedures.h"
 #include "scripting/prakiva_native_procedure.h"
 namespace prakiva {
 namespace {
@@ -10,7 +9,7 @@ NativeProcedureStep timedOperation(NativeProcedureContext &,TimedOperationState 
     return NativeProcedureStep::complete();
 }
 }
-bool registerProductProcedures(){
+bool registerTimedOperation(){
     static const auto timed=nativeProcedure<TimedOperationState,timedOperation>("timed_operation");
     return registerNativeProcedure(timed);
 }

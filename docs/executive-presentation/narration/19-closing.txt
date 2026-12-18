@@ -1,0 +1,7 @@
+Prakiva's proposition is a complete local automation workflow on a small controller, supported by a smartphone app and an extensible product architecture.
+
+For a self-contained system, that offers a practical foundation to evaluate: configure locally, inspect behaviour, and retain control over deployment dependencies.
+
+The next step is one useful pilot, with clear acceptance criteria and measured results.
+
+Thank you for your time.

@@ -316,7 +316,7 @@ namespace prakiva
         scheduleOffsetMinutes = offsetMinutes;
         errorCode = "";
         errorMessage = "";
-        PRAKIVA_LOGI("TIME", "Aquarium schedule offset set to %d minutes", scheduleOffsetMinutes);
+        PRAKIVA_LOGI("TIME", "Schedule offset set to %d minutes", scheduleOffsetMinutes);
         return true;
     }
 

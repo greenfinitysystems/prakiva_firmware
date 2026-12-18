@@ -1,0 +1,7 @@
+This snapshot brings the platform's main capabilities together.
+
+Local control includes measurements, curves, manual operation, and event-driven policies. Reusable logic includes read-only calculations and cooperative procedures. Connectivity includes approved local hardware, H T T P, compatible Bluetooth peers, and optional M Q T T brokers.
+
+The app provides configuration, several dashboard views, inspection, and maintenance tools. Product-specific extensions and signed updates support the development lifecycle.
+
+The strength is the combination: the same declared objects support configuration, operation, dependency views, and diagnosis, rather than appearing as unrelated features in separate tools.

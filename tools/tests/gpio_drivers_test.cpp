@@ -12,7 +12,9 @@
 using namespace prakiva;
 static int level=0,adc=2048,mode=-1;static unsigned frequency=0,duty=0;
 static std::vector<int> writes;
-void pinMode(int,int value){mode=value;}void digitalWrite(int,int value){level=value;writes.push_back(value);}
+void pinMode(int,int value){mode=value;}
+int gpio_set_level(int,unsigned value){assert(mode!=OUTPUT);level=value;writes.push_back(value);return 0;}
+void digitalWrite(int,int value){assert(mode==OUTPUT);level=value;writes.push_back(value);}
 int digitalRead(int){return level;}int analogRead(int){return adc;}
 void analogWrite(int,uint32_t value){duty=value;}void analogWriteResolution(int,int){}void analogWriteFrequency(int,unsigned value){frequency=value;}
 namespace prakiva {bool getCurrentUnixTime(uint32_t &value){value=1800000000;return true;}}

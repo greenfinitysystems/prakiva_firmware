@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE svg
+  PUBLIC '-//W3C//DTD SVG 1.0//EN'
+  'http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd'>
+<svg width="511.27599999999995" height="278" preserveAspectRatio="xMinYMin meet" viewBox="0 0 511 278" xmlns="http://www.w3.org/2000/svg" version="1.0" fill-rule="evenodd" xmlns:xlink="http://www.w3.org/1999/xlink">
+	<title>...</title>
+	<desc>...</desc>
+	<clipPath id="clip">
+		<rect x="0" y="0" width="511.27599999999995" height="278"/>
+	</clipPath>
+	<g id="group" transform="scale(1,-1) translate(0,-278)" style="clip-path: url(#clip)">
+		<g transform="">
+			<rect x="141" y="191" width="228" height="80" rx="4" ry="4" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="236.0311" y="261" style="font-family: Noto; font-size: 6.2px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,522) scale(1,-1)">&lt;&lt;abstract&gt;&gt;</text>
+			<text x="221.6465" y="248" style="font-family: NotoBold; font-size: 8.2px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,496) scale(1,-1)">IPolicyEvaluator</text>
+			<path d="M 141,241 L 369,241 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<text x="147" y="229" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,458) scale(1,-1)">+ policyType(): const char*</text>
+			<text x="147" y="219" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,438) scale(1,-1)">+ evaluate(data, context, state): result</text>
+			<rect x="3" y="80" width="157" height="63" rx="4" ry="4" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="35.4898" y="128" style="font-family: NotoBold; font-size: 8.2px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,256) scale(1,-1)">AnalogCurveEvaluator</text>
+			<path d="M 3,120 L 160,120 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<text x="9" y="108" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,216) scale(1,-1)">+ policyType / evaluate</text>
+			<path d="M 81,143 L 255,191 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<polygon points="255 191, 248.2742 192.9401, 250.2202 185.886" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1; fill: rgb(96%,96%,94%); fill-rule: evenodd;"/>
+			<rect x="177" y="80" width="157" height="63" rx="4" ry="4" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="210.5025" y="128" style="font-family: NotoBold; font-size: 8.2px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,256) scale(1,-1)">BinaryCurveEvaluator</text>
+			<path d="M 177,120 L 334,120 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<text x="183" y="108" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,216) scale(1,-1)">+ policyType / evaluate</text>
+			<path d="M 255,143 L 255,191 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<polygon points="255 191, 251.3412 185.0323, 258.6588 185.0323" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1; fill: rgb(96%,96%,94%); fill-rule: evenodd;"/>
+			<rect x="351" y="80" width="157" height="63" rx="4" ry="4" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="378.2172" y="128" style="font-family: NotoBold; font-size: 8.2px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,256) scale(1,-1)">ThresholdRulesEvaluator</text>
+			<path d="M 351,120 L 508,120 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<text x="357" y="108" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,216) scale(1,-1)">+ policyType / evaluate</text>
+			<path d="M 429,143 L 255,191 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<polygon points="255 191, 259.7798 185.886, 261.7258 192.9401" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1; fill: rgb(96%,96%,94%); fill-rule: evenodd;"/>
+			<rect x="111" y="4" width="292" height="52" rx="4" ry="4" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="215.6105" y="41" style="font-family: NotoBold; font-size: 8.2px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,82) scale(1,-1)">PrakivaCurveEngine</text>
+			<path d="M 111,33 L 403,33 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<text x="117" y="21" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,42) scale(1,-1)">+ prepareTangents / interpolate / evaluate</text>
+			<path d="M 82,80 L 160,56 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9; stroke-dasharray: 3, 2;"/>
+			<polygon points="160 56, 157.3556 59.00116, 156.1258 55.00457" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="114.045" y="74.0" style="font-family: Noto; font-size: 6.5px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,148) scale(1,-1)">uses</text>
+			<path d="M 255,80 L 306,56 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9; stroke-dasharray: 3, 2;"/>
+			<polygon points="306 56, 303.8047 59.34376, 302.0242 55.56026" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="273.545" y="74.0" style="font-family: Noto; font-size: 6.5px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,148) scale(1,-1)">uses</text>
+			<text x="3" y="280" style="font-family: Noto; font-size: 7px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,560) scale(1,-1)"></text>
+		</g>
+	</g>
+</svg>

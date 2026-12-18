@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE svg
+  PUBLIC '-//W3C//DTD SVG 1.0//EN'
+  'http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd'>
+<svg width="511.27599999999995" height="278" preserveAspectRatio="xMinYMin meet" viewBox="0 0 511 278" xmlns="http://www.w3.org/2000/svg" version="1.0" fill-rule="evenodd" xmlns:xlink="http://www.w3.org/1999/xlink">
+	<title>...</title>
+	<desc>...</desc>
+	<clipPath id="clip">
+		<rect x="0" y="0" width="511.27599999999995" height="278"/>
+	</clipPath>
+	<g id="group" transform="scale(1,-1) translate(0,-278)" style="clip-path: url(#clip)">
+		<g transform="">
+			<rect x="3" y="190" width="228" height="80" rx="4" ry="4" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="69.5507" y="255" style="font-family: NotoBold; font-size: 8.2px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,510) scale(1,-1)">DataAcquisitionService</text>
+			<path d="M 3,247 L 231,247 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<text x="9" y="235" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,470) scale(1,-1)">+ begin(ComponentRegistry&amp;)</text>
+			<text x="9" y="225" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,450) scale(1,-1)">+ get()</text>
+			<text x="9" y="215" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,430) scale(1,-1)">snapshot state is module-owned</text>
+			<rect x="291" y="190" width="217" height="80" rx="4" ry="4" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="384.0" y="260" style="font-family: Noto; font-size: 6.2px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,520) scale(1,-1)">&lt;&lt;struct&gt;&gt;</text>
+			<text x="366.6139" y="247" style="font-family: NotoBold; font-size: 8.2px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,494) scale(1,-1)">SensorSnapshot</text>
+			<path d="M 291,240 L 508,240 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<text x="297" y="228" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,456) scale(1,-1)">+ imageId / monotonic time</text>
+			<text x="297" y="218" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,436) scale(1,-1)">+ datetime; sensors[32]; count</text>
+			<path d="M 231,230 L 291,230 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9; stroke-dasharray: 3, 2;"/>
+			<polygon points="291 230, 287.5899 232.0907, 287.5899 227.9093" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="246.362" y="236.0" style="font-family: Noto; font-size: 6.5px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,472) scale(1,-1)">publishes</text>
+			<rect x="291" y="41" width="217" height="100" rx="4" ry="4" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="355.6505" y="126" style="font-family: NotoBold; font-size: 8.2px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,252) scale(1,-1)">SensorSnapshotEntry</text>
+			<path d="M 291,118 L 508,118 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<text x="297" y="106" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,212) scale(1,-1)">+ componentId / readSucceeded</text>
+			<text x="297" y="96" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,192) scale(1,-1)">+ reading / rawReading: SensorValue</text>
+			<text x="297" y="86" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,172) scale(1,-1)">+ sampleId / sampleAtMs</text>
+			<text x="297" y="76" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,152) scale(1,-1)">+ freshnessLimitMs / freshnessKnown</text>
+			<polygon points="400 190, 403 185, 400 180, 397 185" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<path d="M 400,180 L 400,141 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<text x="392.681" y="170.5" style="font-family: Noto; font-size: 6.5px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,341) scale(1,-1)">0..32</text>
+			<rect x="3" y="41" width="228" height="100" rx="4" ry="4" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="101.5" y="131" style="font-family: Noto; font-size: 6.2px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,262) scale(1,-1)">&lt;&lt;struct&gt;&gt;</text>
+			<text x="91.67840000000001" y="118" style="font-family: NotoBold; font-size: 8.2px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,236) scale(1,-1)">SensorValue</text>
+			<path d="M 3,111 L 231,111 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<text x="9" y="99" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,198) scale(1,-1)">+ value: NumericValue</text>
+			<text x="9" y="89" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,178) scale(1,-1)">+ unit / timestamp / valid / status</text>
+			<polygon points="291 90, 286 87, 281 90, 286 93" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<path d="M 281,90 L 231,90 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<text x="244.75" y="95.0" style="font-family: Noto; font-size: 6.5px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,190) scale(1,-1)">two values</text>
+			<text x="3" y="280" style="font-family: Noto; font-size: 7px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,560) scale(1,-1)"></text>
+		</g>
+	</g>
+</svg>

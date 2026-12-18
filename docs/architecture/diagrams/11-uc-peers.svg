@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE svg
+  PUBLIC '-//W3C//DTD SVG 1.0//EN'
+  'http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd'>
+<svg width="511.27599999999995" height="278" preserveAspectRatio="xMinYMin meet" viewBox="0 0 511 278" xmlns="http://www.w3.org/2000/svg" version="1.0" fill-rule="evenodd" xmlns:xlink="http://www.w3.org/1999/xlink">
+	<title>...</title>
+	<desc>...</desc>
+	<clipPath id="clip">
+		<rect x="0" y="0" width="511.27599999999995" height="278"/>
+	</clipPath>
+	<g id="group" transform="scale(1,-1) translate(0,-278)" style="clip-path: url(#clip)">
+		<g transform="">
+			<rect x="100" y="16" width="321.27599999999995" height="246" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: none; fill-rule: evenodd;"/>
+			<text x="112" y="247" style="font-family: NotoBold; font-size: 8px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,494) scale(1,-1)">Prakiva controller</text>
+			<circle cx="40" cy="216" r="5" style="stroke: rgb(14%,17%,18%); stroke-linecap: butt; stroke-width: 1; fill: none; fill-rule: evenodd;"/>
+			<path d="M 40,211 L 40,192 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<path d="M 31,205 L 49,205 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<path d="M 40,192 L 32,179 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<path d="M 40,192 L 48,179 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<text x="25.177500000000002" y="166" style="font-family: NotoBold; font-size: 7px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,332) scale(1,-1)">IN caller</text>
+			<circle cx="469.27599999999995" cy="216" r="5" style="stroke: rgb(14%,17%,18%); stroke-linecap: butt; stroke-width: 1; fill: none; fill-rule: evenodd;"/>
+			<path d="M 469.276,211 L 469.276,192 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<path d="M 460.276,205 L 478.276,205 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<path d="M 469.276,192 L 461.276,179 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<path d="M 469.276,192 L 477.276,179 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<text x="448.58399999999995" y="166" style="font-family: NotoBold; font-size: 7px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,332) scale(1,-1)">OUT service</text>
+			<circle cx="40" cy="86" r="5" style="stroke: rgb(14%,17%,18%); stroke-linecap: butt; stroke-width: 1; fill: none; fill-rule: evenodd;"/>
+			<path d="M 40,81 L 40,62 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<path d="M 31,75 L 49,75 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<path d="M 40,62 L 32,49 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<path d="M 40,62 L 48,49 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<text x="17.3025" y="36" style="font-family: NotoBold; font-size: 7px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,72) scale(1,-1)">Environment</text>
+			<circle cx="469.27599999999995" cy="86" r="5" style="stroke: rgb(14%,17%,18%); stroke-linecap: butt; stroke-width: 1; fill: none; fill-rule: evenodd;"/>
+			<path d="M 469.276,81 L 469.276,62 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<path d="M 460.276,75 L 478.276,75 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<path d="M 469.276,62 L 461.276,49 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<path d="M 469.276,62 L 477.276,49 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<text x="435.95949999999993" y="36" style="font-family: NotoBold; font-size: 7px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,72) scale(1,-1)">Actuator hardware</text>
+			<ellipse cx="202.0" cy="200.0" rx="65.0" ry="20.0" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="171.0236" y="203" style="font-family: Noto; font-size: 7.4px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,406) scale(1,-1)">Accept IN request</text>
+			<ellipse cx="352.0" cy="200.0" rx="65.0" ry="20.0" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="331.6648" y="203" style="font-family: Noto; font-size: 7.4px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,406) scale(1,-1)">Invoke OUT</text>
+			<ellipse cx="202.0" cy="79.0" rx="65.0" ry="20.0" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="174.3092" y="82" style="font-family: Noto; font-size: 7.4px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,164) scale(1,-1)">Acquire sensors</text>
+			<ellipse cx="352.0" cy="79.0" rx="65.0" ry="20.0" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="321.2752" y="82" style="font-family: Noto; font-size: 7.4px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,164) scale(1,-1)">Deliver command</text>
+			<path d="M 50,200 L 137,200 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<path d="M 417,200 L 459.276,200 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<path d="M 50,70 L 137,79 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<path d="M 417,79 L 459.276,70 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<ellipse cx="277.0" cy="139.0" rx="66.5" ry="20.0" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="247.7071" y="142" style="font-family: Noto; font-size: 7.4px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,284) scale(1,-1)">Validate contract</text>
+			<path d="M 202,180 L 242,151 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9; stroke-dasharray: 3, 2;"/>
+			<polygon points="242 151, 240.4664 154.6943, 238.0119 151.3089" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="203.47825" y="171.5" style="font-family: Noto; font-size: 6.5px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,343) scale(1,-1)">&lt;&lt;include&gt;&gt;</text>
+			<path d="M 352,180 L 312,151 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9; stroke-dasharray: 3, 2;"/>
+			<polygon points="312 151, 315.9881 151.3089, 313.5336 154.6943" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="313.47825" y="171.5" style="font-family: Noto; font-size: 6.5px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,343) scale(1,-1)">&lt;&lt;include&gt;&gt;</text>
+		</g>
+	</g>
+</svg>

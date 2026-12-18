@@ -1,0 +1,332 @@
+[
+  {
+    "page": 2,
+    "title": "A map of the architecture",
+    "content_bottom": 94.89
+  },
+  {
+    "page": 3,
+    "title": "A platform inside the controller",
+    "content_bottom": 160.89
+  },
+  {
+    "page": 4,
+    "title": "The release, the evidence, the vocabulary",
+    "content_bottom": 382.89
+  },
+  {
+    "page": 5,
+    "title": "One core, multiple products",
+    "content_bottom": 160.89
+  },
+  {
+    "page": 6,
+    "title": "The domain model",
+    "content_bottom": 175.89
+  },
+  {
+    "page": 7,
+    "title": "Product definition and build composition",
+    "content_bottom": 173.89
+  },
+  {
+    "page": 8,
+    "title": "Hardware resources are product contracts",
+    "content_bottom": 226.89
+  },
+  {
+    "page": 9,
+    "title": "Driver contracts and lifetime",
+    "content_bottom": 175.89
+  },
+  {
+    "page": 10,
+    "title": "Actors and system boundaries",
+    "content_bottom": 153.09
+  },
+  {
+    "page": 11,
+    "title": "External peers exchange typed data",
+    "content_bottom": 138.69
+  },
+  {
+    "page": 12,
+    "title": "Develop, release and maintain a product",
+    "content_bottom": 153.09
+  },
+  {
+    "page": 13,
+    "title": "UC-01 / adopt; UC-02 / apply",
+    "content_bottom": 420.29
+  },
+  {
+    "page": 14,
+    "title": "UC-03 / control; UC-04 / exchange",
+    "content_bottom": 391.49
+  },
+  {
+    "page": 15,
+    "title": "UC-05 / sequence; UC-06 / debug",
+    "content_bottom": 405.89
+  },
+  {
+    "page": 16,
+    "title": "UC-07 / build; UC-08 / upgrade",
+    "content_bottom": 405.89
+  },
+  {
+    "page": 17,
+    "title": "Component interfaces and inheritance",
+    "content_bottom": 153.09
+  },
+  {
+    "page": 18,
+    "title": "Concrete driver responsibilities",
+    "content_bottom": 109.89
+  },
+  {
+    "page": 19,
+    "title": "Registries, configuration and resolution",
+    "content_bottom": 109.29
+  },
+  {
+    "page": 20,
+    "title": "Endpoint declarations and live state",
+    "content_bottom": 109.89
+  },
+  {
+    "page": 21,
+    "title": "Scheduler and evaluator interfaces",
+    "content_bottom": 138.69
+  },
+  {
+    "page": 22,
+    "title": "Curve evaluators and shared mathematics",
+    "content_bottom": 109.09
+  },
+  {
+    "page": 23,
+    "title": "Acquisition and image data types",
+    "content_bottom": 124.29
+  },
+  {
+    "page": 24,
+    "title": "Lua engine, host and return contracts",
+    "content_bottom": 109.89
+  },
+  {
+    "page": 25,
+    "title": "Native procedure and event contracts",
+    "content_bottom": 123.69
+  },
+  {
+    "page": 26,
+    "title": "Modules that are not classes",
+    "content_bottom": 241.29
+  },
+  {
+    "page": 27,
+    "title": "Boot constructs a runtime",
+    "content_bottom": 190.89
+  },
+  {
+    "page": 28,
+    "title": "The owner loop and its clocks",
+    "content_bottom": 160.89
+  },
+  {
+    "page": 29,
+    "title": "Tasks, cores and ownership",
+    "content_bottom": 205.89
+  },
+  {
+    "page": 30,
+    "title": "Locks, borrows and publication",
+    "content_bottom": 370.89
+  },
+  {
+    "page": 31,
+    "title": "Acquire, derive, publish",
+    "content_bottom": 190.89
+  },
+  {
+    "page": 32,
+    "title": "Quality, freshness and calibration",
+    "content_bottom": 396.89
+  },
+  {
+    "page": 33,
+    "title": "Dependency order is explicit",
+    "content_bottom": 175.89
+  },
+  {
+    "page": 34,
+    "title": "From a value to a channel command",
+    "content_bottom": 175.89
+  },
+  {
+    "page": 35,
+    "title": "Events make occurrences reusable",
+    "content_bottom": 175.89
+  },
+  {
+    "page": 36,
+    "title": "Schedules, Boolean tests and incoming calls",
+    "content_bottom": 397.89
+  },
+  {
+    "page": 37,
+    "title": "A constrained Lua value engine",
+    "content_bottom": 333.89
+  },
+  {
+    "page": 38,
+    "title": "Helpers, clock and object status",
+    "content_bottom": 426.89
+  },
+  {
+    "page": 39,
+    "title": "Procedures span cycles cooperatively",
+    "content_bottom": 160.89
+  },
+  {
+    "page": 40,
+    "title": "Ownership, completion and safe release",
+    "content_bottom": 175.89
+  },
+  {
+    "page": 41,
+    "title": "Endpoints describe who initiates",
+    "content_bottom": 190.89
+  },
+  {
+    "page": 42,
+    "title": "OUT work, flood control and caches",
+    "content_bottom": 175.89
+  },
+  {
+    "page": 43,
+    "title": "Incoming HTTP admission",
+    "content_bottom": 333.89
+  },
+  {
+    "page": 44,
+    "title": "BLE is another endpoint transport",
+    "content_bottom": 245.89
+  },
+  {
+    "page": 45,
+    "title": "Recovery preserves current intent",
+    "content_bottom": 175.89
+  },
+  {
+    "page": 46,
+    "title": "Discovery and the controller API",
+    "content_bottom": 314.89
+  },
+  {
+    "page": 47,
+    "title": "Authentication without blocking control",
+    "content_bottom": 190.89
+  },
+  {
+    "page": 48,
+    "title": "Prepare, persist, then activate",
+    "content_bottom": 175.89
+  },
+  {
+    "page": 49,
+    "title": "Saved is not always active",
+    "content_bottom": 175.89
+  },
+  {
+    "page": 50,
+    "title": "Storage is a set of distinct budgets",
+    "content_bottom": 232.89
+  },
+  {
+    "page": 51,
+    "title": "Time, calibration and retained history",
+    "content_bottom": 396.89
+  },
+  {
+    "page": 52,
+    "title": "Trust begins with the first USB image",
+    "content_bottom": 175.89
+  },
+  {
+    "page": 53,
+    "title": "Transfer, stage, activate, verify",
+    "content_bottom": 160.89
+  },
+  {
+    "page": 54,
+    "title": "Use PSRAM deliberately",
+    "content_bottom": 426.89
+  },
+  {
+    "page": 55,
+    "title": "Explain behavior without logging secrets",
+    "content_bottom": 426.89
+  },
+  {
+    "page": 56,
+    "title": "Freeze inputs, then reason forward",
+    "content_bottom": 175.89
+  },
+  {
+    "page": 57,
+    "title": "Revisions prevent misleading traces",
+    "content_bottom": 396.89
+  },
+  {
+    "page": 58,
+    "title": "Recover at the owning boundary",
+    "content_bottom": 232.89
+  },
+  {
+    "page": 59,
+    "title": "Why the boundaries matter",
+    "content_bottom": 426.89
+  },
+  {
+    "page": 60,
+    "title": "Capacity and budget catalogue",
+    "content_bottom": 228.89
+  },
+  {
+    "page": 61,
+    "title": "API operation map",
+    "content_bottom": 381.89
+  },
+  {
+    "page": 62,
+    "title": "Source navigation / runtime",
+    "content_bottom": 381.89
+  },
+  {
+    "page": 63,
+    "title": "Source navigation / integration",
+    "content_bottom": 396.89
+  },
+  {
+    "page": 64,
+    "title": "A shared vocabulary",
+    "content_bottom": 262.89
+  },
+  {
+    "page": 65,
+    "title": "Selectable transport providers",
+    "content_bottom": 249.89
+  },
+  {
+    "page": 66,
+    "title": "MQTT is cached input and explicit output",
+    "content_bottom": 232.89
+  },
+  {
+    "page": 67,
+    "title": "Assistance from creation to inspection",
+    "content_bottom": 396.89
+  }
+]

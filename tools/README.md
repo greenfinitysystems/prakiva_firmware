@@ -19,13 +19,15 @@ against deterministic SDK/RTOS substitutes and validate shared firmware/app cont
 
 | Check | What it protects |
 | --- | --- |
+| `check_build_manifest.py` | Explicit driver sources, dependency/collision/capacity guards, promotion and selective capabilities |
 | `check_product_spec.py` | Active product schema plus frozen aquarium-schema regressions |
-| `check_product_workspace.py` | Compilable templates, generic configuration boundary, built public key, real P-256 signing/verification, tamper/mismatch/overwrite/rotation guards |
+| `check_product_workspace.py` | Compilable templates and mixed platform/custom registration, generic configuration boundary, built public key, real P-256 signing/verification, tamper/mismatch/overwrite/rotation guards |
 | `check_logging.py` | Log filtering/format/ownership; `--images` checks both built profiles |
 | `check_authentication.py` | Threaded PBKDF2, cancellation/expiry/revocation and integration-client polling |
 | `check_system_diagnostics.py` | Storage, NVS, partitions, timing and unavailable data |
 | `check_product_definition.py` | Canonical PSRAM product and resolver ownership |
 | `check_functions.py` | Lua budgets/types, snapshots, migration and channel command contract |
+| `check_transport_providers.py` | Third-provider registration, non-HTTP success, validators, lifecycle, API/capabilities, optional exclusion and registry failure |
 | `check_endpoints.py` | IN/OUT declaration/admission/cache/pacing contracts and actual workers |
 | `check_events.py` | Sampled edges, hysteresis, schedules and event state |
 | `check_control_pipeline.py` | Actual acquisition/scheduler/Lua pipeline plus physical sensor servicing/fault containment |
@@ -37,8 +39,9 @@ against deterministic SDK/RTOS substitutes and validate shared firmware/app cont
 `tests/` contains required fixtures, C++ checks and SDK substitutes. Aquarium-specific
 contract data is frozen in `tests/fixtures/aquarium-product.json`; test expansion goes
 to `.pio/test-product-spec.expanded.json`, separately from the active build product.
-Tests of actual supplied hardware/native example implementations deliberately follow
-those sources in `products/aquarium/`; update their tests if those implementations are replaced.
+Hardware-driver tests follow reusable implementations in `src/components/drivers/`; native
+example tests follow `products/aquarium/procedures/`. Update tests when those implementations
+are replaced.
 Temporary signer test keys are generated only under ignored `.pio/` and deleted;
 no real private signing key is used.
 

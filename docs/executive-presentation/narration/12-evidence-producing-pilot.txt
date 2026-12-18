@@ -1,0 +1,7 @@
+The proposed adoption path is intentionally focused.
+
+First, validate the model on the bench and confirm that it produces the intended outputs. Next, observe supervised operation under realistic workload, connectivity loss, and restart conditions.
+
+Then assess the evidence: how much effort configuration required, whether behaviour was repeatable, how clearly faults could be diagnosed, and what the intended operator understood.
+
+The purpose of the pilot is not simply to demonstrate features. It is to establish whether the platform fits a real application, and identify the remaining engineering work before a wider deployment.

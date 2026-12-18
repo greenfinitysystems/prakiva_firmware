@@ -30,10 +30,11 @@ public:
     JsonObjectConst incomingDeclaration(const char *path) const;
     int admitIncoming(const char *path, uint32_t &retryMs);
     int receive(const char *path, const char *protocol, const char *key, const String &body, JsonDocument &response, uint32_t &retryMs, bool admitted = false);
+    int receiveTransport(const char *id,const char *protocol,const String &body,JsonDocument &response,uint32_t &retryMs);
     void retireIncoming(JsonObjectConst configuration);
     bool readNumeric(const char *id, const char *field, double &value, uint32_t &timestamp) const;
     // Owner-loop transport loss invalidates caches and acknowledgements for this peer.
-    void invalidateBleConnection(const char *connectionId);
+    void invalidateTransportConnection(const char *transportId,const char *connectionId);
     bool commandCompleted(const char *id, uint32_t sequence, bool &success) const;
     // Copy optional script status and usable business values under the same lock; no I/O.
     bool copyValues(const char *id, JsonDocument &target, uint32_t *timestamp = nullptr, JsonObject status = JsonObject(), JsonObject sample = JsonObject()) const;
@@ -66,6 +67,8 @@ private:
         bool completedSuccess = false, automatic = false;
         const char *commandStatus = "NONE";
     };
+    int admitEntry(Entry &entry,uint32_t &retryMs);
+    int receiveEntry(Entry &entry,const char *protocol,const char *key,const String &body,JsonDocument &response,uint32_t &retryMs,bool admitted,bool authenticated);
     static void taskEntry(void *context);
     static void runOut(Entry &entry);
     bool reserveOutgoing(Entry &entry);

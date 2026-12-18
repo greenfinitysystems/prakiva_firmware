@@ -1,0 +1,28 @@
+{
+  "date": "2026-12-17",
+  "scope": "development update after 0.1.0; no new release tag",
+  "firmware_profiles": [
+    "esp32-s3-board",
+    "esp32-s3-devkitc-1",
+    "esp32-s3-devkitc-1-dev",
+    "esp32-s3-board-http"
+  ],
+  "firmware_builds": "passed",
+  "http_only_mqtt_symbol_exclusion": "passed",
+  "firmware_host_suite": "passed",
+  "mqtt_contract_cache_regression": "passed",
+  "app_validation": "passed",
+  "android_unit_tests_and_apk": "passed",
+  "browser_cases": {
+    "mqtt": 8,
+    "ble": 8,
+    "hardware": 16
+  },
+  "documents": {
+    "executive_slides": 18,
+    "architecture_pages": 67,
+    "handbook_pages": 70,
+    "layout_checks": "passed"
+  },
+  "hardware_bench_acceptance": "pending: broker/TLS/reconnect/heap/BLE/OTA; no controller flashed"
+}

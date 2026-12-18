@@ -23,6 +23,7 @@ namespace prakiva
         StorageInitialization = 3, // E003
         WifiServiceInitialization = 4, // E004
         DiscoveryInitialization = 5, // E005
+        AutomationConfiguration = 6, // E006: automation halted; HTTP recovery available
     };
 
     void beginIndicator();

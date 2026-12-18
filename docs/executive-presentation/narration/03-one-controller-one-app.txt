@@ -1,0 +1,5 @@
+At the centre is an E S P thirty-two controller running the automation model. It acquires information, evaluates policies, and operates the configured outputs.
+
+The smartphone app provides the human interface: configuration, inspection, operation, and maintenance over the local network. Once configured, local automation does not require the phone to remain connected.
+
+This is particularly useful for a self-contained installation. The system can continue its local work without internet access. External integrations remain optional dependencies of whichever automation model the designer chooses.

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE svg
+  PUBLIC '-//W3C//DTD SVG 1.0//EN'
+  'http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd'>
+<svg width="511.27599999999995" height="218" preserveAspectRatio="xMinYMin meet" viewBox="0 0 511 218" xmlns="http://www.w3.org/2000/svg" version="1.0" fill-rule="evenodd" xmlns:xlink="http://www.w3.org/1999/xlink">
+	<title>...</title>
+	<desc>...</desc>
+	<clipPath id="clip">
+		<rect x="0" y="0" width="511.27599999999995" height="218"/>
+	</clipPath>
+	<g id="group" transform="scale(1,-1) translate(0,-218)" style="clip-path: url(#clip)">
+		<g transform="">
+			<rect x="0" y="150" width="99" height="49" rx="7" ry="7" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="40.484" y="178.5" style="font-family: NotoBold; font-size: 8px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,357) scale(1,-1)">IDLE</text>
+			<rect x="143" y="150" width="99" height="49" rx="7" ry="7" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="170.972" y="178.5" style="font-family: NotoBold; font-size: 8px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,357) scale(1,-1)">RECEIVING</text>
+			<rect x="286" y="150" width="99" height="49" rx="7" ry="7" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="320.124" y="178.5" style="font-family: NotoBold; font-size: 8px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,357) scale(1,-1)">STAGED</text>
+			<rect x="405" y="150" width="106" height="49" rx="7" ry="7" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="434.056" y="178.5" style="font-family: NotoBold; font-size: 8px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,357) scale(1,-1)">TRIAL BOOT</text>
+			<rect x="144" y="32" width="105" height="49" rx="7" ry="7" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="182.528" y="60.5" style="font-family: NotoBold; font-size: 8px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,121) scale(1,-1)">FAILED</text>
+			<rect x="357" y="32" width="140" height="49" rx="7" ry="7" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="390.13599999999997" y="60.5" style="font-family: NotoBold; font-size: 8px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,121) scale(1,-1)">VALID / ROLLBACK</text>
+			<path d="M 99,175 L 143,175 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1.2;"/>
+			<polygon points="143 175, 138.6121 177.3971, 138.6121 172.6029" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="112.189" y="180.0" style="font-family: Noto; font-size: 6.6px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,360) scale(1,-1)">begin</text>
+			<path d="M 242,175 L 286,175 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1.2;"/>
+			<polygon points="286 175, 281.6121 177.3971, 281.6121 172.6029" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="255.5025" y="180.0" style="font-family: Noto; font-size: 6.6px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,360) scale(1,-1)">finish</text>
+			<path d="M 385,175 L 405,175 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1.2;"/>
+			<polygon points="405 175, 400.6121 177.3971, 400.6121 172.6029" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="383.2058" y="180.0" style="font-family: Noto; font-size: 6.6px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,360) scale(1,-1)">commit</text>
+			<path d="M 192,150 L 192,81 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1.2;"/>
+			<polygon points="192 81, 194.3971 85.38791, 189.6029 85.38791" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="168.89339999999999" y="120.5" style="font-family: Noto; font-size: 6.6px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,241) scale(1,-1)">error / timeout</text>
+			<path d="M 458,150 L 427,81 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1.2;"/>
+			<polygon points="427 81, 430.9848 84.02014, 426.6116 85.9849" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="419.0139" y="120.5" style="font-family: Noto; font-size: 6.6px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,241) scale(1,-1)">health decision</text>
+			<text x="8" y="8" style="font-family: Noto; font-size: 7px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,16) scale(1,-1)">Transfer state and boot image state are separate state machines shown together here.</text>
+		</g>
+	</g>
+</svg>

@@ -22,16 +22,22 @@ Hardware watchdogs remain enabled. This backend is not a C++ sandbox.
 
 ## Register the implementation
 
-Product-specific code lives in `products/aquarium/procedures/operation_test.cpp`; see `products/START_HERE.md` for registration and compiled source boundaries.
-`registerProductProcedures()` runs during platform registration. The shipped
-`timed_operation` entry migrates the old developer proof of concept: wait ten seconds,
-then finish. Every registration must have static lifetime.
+Keep native implementations under `products/<name>/procedures/`. Each implementation
+exposes a named registration helper. Call these helpers from the product's single
+`registerProductProcedures()` in `registration.cpp`; driver registration is generated
+separately. Products without native procedures keep an empty function returning true.
+See `products/START_HERE.md` for the complete pattern.
+
+The aquarium example calls `registerTimedOperation()` from its registration file.
+That helper lives in `procedures/operation_test.cpp` and registers `timed_operation`:
+wait ten seconds, then finish. Registration entries have static lifetime. Keep runtime
+entry IDs stable when reorganizing their C++ files/functions.
 
 For example, blink the heater twice:
 
 ```cpp
 #include "scripting/prakiva_native_procedure.h"
-using namespace prakiva;
+namespace prakiva {
 struct BlinkState { unsigned edge; }; // Zero-initialized by the runtime on each run.
 
 NativeProcedureStep blinkHeater(NativeProcedureContext &ctx, BlinkState &state) {
@@ -42,9 +48,12 @@ NativeProcedureStep blinkHeater(NativeProcedureContext &ctx, BlinkState &state) 
     return NativeProcedureStep::wait(500);
 }
 
-// Add this to registerProductProcedures(), alongside the existing registration:
-// static const auto blink = nativeProcedure<BlinkState, blinkHeater>("blink_heater");
-// if (!registerNativeProcedure(blink)) return false;
+// Call this helper from registerProductProcedures() in registration.cpp.
+bool registerBlinkHeater() {
+    static const auto blink = nativeProcedure<BlinkState, blinkHeater>("blink_heater");
+    return registerNativeProcedure(blink);
+}
+} // namespace prakiva
 ```
 
 State must be trivially default-constructible/copyable/destructible, at most 1 KiB,

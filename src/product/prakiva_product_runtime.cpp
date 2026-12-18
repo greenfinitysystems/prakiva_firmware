@@ -1,3 +1,5 @@
+#include "transports/prakiva_transport_contract.h"
+#include "core/prakiva_recovery.h"
 #include "core/prakiva_log.h"
 #include "scripting/prakiva_procedures.h"
 #include "product/prakiva_channel_contract.h"
@@ -49,6 +51,7 @@ bool beginProductRuntime()
 
     if (!registerPlatformDrivers(runtimeRegistry))
     {
+        enterConfigurationRecovery("product","driver_registration","Compiled driver or native procedure registration failed");
         PRAKIVA_LOGE("PRODUCT", "driver factory registration failed");
         return false;
     }
@@ -59,10 +62,10 @@ bool beginProductRuntime()
     // slots never enter the registry. Existing IDs survive configuration migration.
     String savedConfigurationJson, configurationErrorCode, configurationErrorMessage;
     uint32_t savedConfigurationTimestamp=0;
-    if(!isStorageReady() || !loadConfigurationJson(savedConfigurationJson,savedConfigurationTimestamp,configurationErrorCode,configurationErrorMessage)) {
-        if(configurationErrorCode!="CONFIGURATION_NOT_FOUND" && !configurationErrorCode.isEmpty()) {
-            bootLogWarning("saved_configuration",configurationErrorMessage);
-            PRAKIVA_LOGW("PRODUCT", "Saved configuration unavailable: %s | %s",configurationErrorCode.c_str(),configurationErrorMessage.c_str());
+    if(!isStorageReady()){enterConfigurationRecovery("storage","mount","Configuration storage unavailable; no automatic format performed");return false;}
+    if(!loadConfigurationJson(savedConfigurationJson,savedConfigurationTimestamp,configurationErrorCode,configurationErrorMessage)) {
+        if(configurationErrorCode!="CONFIGURATION_NOT_FOUND") {
+            enterConfigurationRecovery("user_configuration","read",configurationErrorMessage);return false;
         }
         savedConfigurationJson="{}";
     }
@@ -71,19 +74,23 @@ bool beginProductRuntime()
     if(topologyParse || !savedTopology.is<JsonObject>()) {
         compositionError=topologyParse?topologyParse.c_str():"Configuration must be an object";
         PRAKIVA_LOGE("PRODUCT", "saved configuration parse failed: %s (bytes=%u, nesting_limit=%u)",compositionError.c_str(),static_cast<unsigned>(savedConfigurationJson.length()),JSON_NESTING_LIMIT);
-        bootLogFailure("user_components",compositionError);return false;
+        bootLogFailure("user_components",compositionError);enterConfigurationRecovery("user_configuration","composition",compositionError);return false;
+    }
+    if(!validateCompiledConfiguration(savedTopology.as<JsonObjectConst>(),compositionError)){
+        enterConfigurationRecovery("user_configuration","build_capabilities",compositionError);return false;
     }
     if(!prepareUserComponentSpecification(savedTopology.as<JsonObjectConst>(),composed,compositionError)) {
         PRAKIVA_LOGE("PRODUCT", "user component composition failed: %s",compositionError.c_str());
-        bootLogFailure("user_components",compositionError);return false;
+        bootLogFailure("user_components",compositionError);enterConfigurationRecovery("user_configuration","composition",compositionError);return false;
     }
     const ProductSpecResult processed=processProductSpecification(composed,runtimeRegistry,
         runtimeProduct.document);
     if(!processed.success){
         PRAKIVA_LOGE("PRODUCT", "specification processing failed (code=%u, components_created=%u)",static_cast<unsigned>(processed.error),static_cast<unsigned>(processed.componentsCreated));
-        bootLogFailure("components","Component specification processing failed");return false;
+        bootLogFailure("components","Component specification processing failed");enterConfigurationRecovery("configuration","product_specification",String("Specification rejected, code=")+String(static_cast<unsigned>(processed.error)));return false;
     }
-    for(const char *key:{"user_sensors","user_actuators","remote_actuators","user_resources","ble_connections"})bootTopology[key].set(savedTopology[key]);
+    for(const char *key:{"user_sensors","user_actuators","remote_actuators","user_resources"})bootTopology[key].set(savedTopology[key]);
+    for(size_t index=0;index<endpointTransportContractCount();++index){const auto &transport=endpointTransportContractAt(index);if(*transport.configurationKey)bootTopology[transport.configurationKey].set(savedTopology[transport.configurationKey]);}
     // The validated composed document now belongs to the immutable PSRAM product owner.
     savedTopology.clear();composed.clear();
 
@@ -96,6 +103,7 @@ bool beginProductRuntime()
         {
             PRAKIVA_LOGE("PRODUCT", "resource registry initialization failed");
             bootLogFailure("resources", "Resource registry initialization failed");
+            enterConfigurationRecovery("product","resources","Product resource registry rejected its declarations");
             return false;
         }
     }
@@ -119,6 +127,7 @@ bool beginProductRuntime()
             if (resourceError.isEmpty()) resourceError = "Unable to load user resource declarations";
             bootLogWarning("user_resources", resourceError);
             PRAKIVA_LOGW("RESOURCES", "%s; user resources inactive", resourceError.c_str());
+            enterConfigurationRecovery("user_configuration","endpoints",resourceError);return false;
         }
     }
     PRAKIVA_LOGD("PRODUCT", "Registered %u user resources",
@@ -147,6 +156,10 @@ bool beginProductRuntime()
                       static_cast<unsigned>(initialization.initializedCount));
     }
 
+    if(!componentsReady){
+        bool user=false;for(JsonObjectConst c:runtimeProduct.document["components"].as<JsonArrayConst>())if(c["id"]==initialization.componentId)user=c["user_defined"]|false;
+        enterConfigurationRecovery(user?"user_configuration":"product","component_initialization",String("Component ")+initialization.componentId+" rejected its configuration or failed initialization; code="+String(static_cast<unsigned>(initialization.error)));return false;
+    }
     capabilityResolverReady = runtimeCapabilityResolver.initialize(
         runtimeProduct,
         runtimeRegistry);
@@ -161,6 +174,7 @@ bool beginProductRuntime()
     {
         PRAKIVA_LOGE("PRODUCT", "capability resolver initialization failed");
         bootLogWarning("capability_resolver", "Capability resolver initialization failed");
+        enterConfigurationRecovery("configuration","capability_resolver","Channel bindings could not be resolved");return false;
     }
 
     runtimeReady = true;
@@ -213,6 +227,7 @@ bool validateProductConfiguration(JsonObjectConst configuration, String &errorMe
         if (errorCode) *errorCode = "PRODUCT_RUNTIME_NOT_READY";
         return false;
     }
+    if(!validateCompiledConfiguration(configuration,errorMessage)){if(errorCode)*errorCode="FEATURE_NOT_COMPILED";return false;}
     const auto published=runtimeProduct.document.as<JsonObjectConst>();
     std::string fixedError;
     if(!validateFixedSensorSources(configuration,published["components"],fixedError)){errorMessage=fixedError.c_str();if(errorCode)*errorCode="FIXED_SENSOR_SOURCE";return false;}

@@ -1,0 +1,76 @@
+{
+  "DigitalInputDriver": {
+    "header": "components/drivers/prakiva_gpio_sensor_driver.h",
+    "factory": "new GpioSensorDriver(false)",
+    "sources": [
+      "src/components/drivers/prakiva_gpio_sensor_driver.cpp"
+    ]
+  },
+  "AdcInputDriver": {
+    "header": "components/drivers/prakiva_gpio_sensor_driver.h",
+    "factory": "new GpioSensorDriver(true)",
+    "sources": [
+      "src/components/drivers/prakiva_gpio_sensor_driver.cpp"
+    ]
+  },
+  "BinaryActuatorDriver": {
+    "header": "components/drivers/prakiva_binary_actuator_driver.h",
+    "factory": "new BinaryActuatorDriver()",
+    "sources": [
+      "src/components/drivers/prakiva_binary_actuator_driver.cpp"
+    ]
+  },
+  "PwmActuatorDriver": {
+    "header": "components/drivers/prakiva_pwm_actuator_driver.h",
+    "factory": "new PwmActuatorDriver()",
+    "sources": [
+      "src/components/drivers/prakiva_pwm_actuator_driver.cpp"
+    ]
+  },
+  "Dht11TemperatureDriver": {
+    "header": "components/drivers/prakiva_dht11_sensor_driver.h",
+    "factory": "new Dht11SensorDriver(false)",
+    "sources": [
+      "src/components/drivers/prakiva_dht11_sensor_driver.cpp"
+    ]
+  },
+  "Dht11HumidityDriver": {
+    "header": "components/drivers/prakiva_dht11_sensor_driver.h",
+    "factory": "new Dht11SensorDriver(true)",
+    "sources": [
+      "src/components/drivers/prakiva_dht11_sensor_driver.cpp"
+    ]
+  },
+  "Ds18b20SensorDriver": {
+    "header": "components/drivers/prakiva_ds18b20_sensor_driver.h",
+    "factory": "new Ds18b20SensorDriver()",
+    "sources": [
+      "src/components/drivers/prakiva_ds18b20_sensor_driver.cpp"
+    ],
+    "libraries": [
+      "paulstoffregen/OneWire@2.3.8",
+      "milesburton/DallasTemperature@4.0.6"
+    ]
+  },
+  "DummySensorDriver": {
+    "header": "components/drivers/prakiva_dummy_sensor_driver.h",
+    "factory": "new DummySensorDriver()",
+    "sources": [
+      "src/components/drivers/prakiva_dummy_sensor_driver.cpp"
+    ]
+  },
+  "DummyActuatorDriver": {
+    "header": "components/drivers/prakiva_dummy_actuator_driver.h",
+    "factory": "new DummyActuatorDriver()",
+    "sources": [
+      "src/components/drivers/prakiva_dummy_actuator_driver.cpp"
+    ]
+  },
+  "PhSensorDriver": {
+    "header": "components/drivers/prakiva_ph_sensor_driver.h",
+    "factory": "new PhSensorDriver()",
+    "sources": [
+      "src/components/drivers/prakiva_ph_sensor_driver.cpp"
+    ]
+  }
+}

@@ -8,8 +8,6 @@
 
 #include "product/prakiva_component_initializer.h"
 #include "core/prakiva_json.h"
-#include "components/drivers/prakiva_pwm_actuator_driver.h"
-#include "components/drivers/prakiva_binary_actuator_driver.h"
 #include "components/drivers/prakiva_remote_http_actuator_driver.h"
 
 namespace prakiva
@@ -103,7 +101,7 @@ ProductComponentInitializationResult initializeProductComponents(
         return failure(ProductComponentInitializationError::InvalidRuntimeManifest);
 
     JsonArrayConst components = manifest["components"].as<JsonArrayConst>();
-    if (components.isNull() || (components.size() == 0 && manifest["hardware_capabilities"]["drivers"].size()==0) ||
+    if (components.isNull() ||
         components.size() > MAX_COMPONENT_INSTANCES)
         return failure(ProductComponentInitializationError::InvalidRuntimeManifest);
 
@@ -169,20 +167,8 @@ ProductComponentInitializationResult initializeProductComponents(
         // The developer resource catalogue is authoritative; only allocation conflicts are checked.
         if (pin < 0 || pin > 48 || (claimedPins[pin] && resource["allow_multiple_writers"]!=true))
             return failure(ProductComponentInitializationError::InvalidComponentDeclaration, id);
-        IComponent *instance = registry.find(id);
-        bool configured = false;
-        if (pwm)
-        {
-            auto *driver = static_cast<PwmActuatorDriver *>(instance);
-            configured = driver && driver->configurePin(pin);
-        }
-        else
-        {
-            auto *driver = static_cast<BinaryActuatorDriver *>(instance);
-            configured = driver && driver->configurePin(pin);
-        }
-        if (!configured)
-            return failure(ProductComponentInitializationError::InvalidComponentDeclaration, id);
+        // Driver configure(ComponentConfiguration) performs the actual pin binding.
+        // Keep allocation checks generic so excluded drivers introduce no link references.
         claimedPins[pin] = true;
         PRAKIVA_LOGD("PRODUCT", "Bound %s to GPIO%d (resource=%s)", id, pin, resourceId);
     }

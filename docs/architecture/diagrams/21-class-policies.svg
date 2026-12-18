@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE svg
+  PUBLIC '-//W3C//DTD SVG 1.0//EN'
+  'http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd'>
+<svg width="511.27599999999995" height="278" preserveAspectRatio="xMinYMin meet" viewBox="0 0 511 278" xmlns="http://www.w3.org/2000/svg" version="1.0" fill-rule="evenodd" xmlns:xlink="http://www.w3.org/1999/xlink">
+	<title>...</title>
+	<desc>...</desc>
+	<clipPath id="clip">
+		<rect x="0" y="0" width="511.27599999999995" height="278"/>
+	</clipPath>
+	<g id="group" transform="scale(1,-1) translate(0,-278)" style="clip-path: url(#clip)">
+		<g transform="">
+			<rect x="147" y="192" width="220" height="80" rx="4" ry="4" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="236.6927" y="257" style="font-family: NotoBold; font-size: 8.2px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,514) scale(1,-1)">Scheduler</text>
+			<path d="M 147,249 L 367,249 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<text x="153" y="237" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,474) scale(1,-1)">+ prepare / commit / discard policies</text>
+			<text x="153" y="227" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,454) scale(1,-1)">+ step / preview</text>
+			<text x="153" y="217" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,434) scale(1,-1)">- RuntimePolicy[64]</text>
+			<rect x="5" y="68" width="221" height="72" rx="4" ry="4" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="66.7551" y="125" style="font-family: NotoBold; font-size: 8.2px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,250) scale(1,-1)">PolicyEvaluatorRegistry</text>
+			<path d="M 5,117 L 226,117 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<text x="11" y="105" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,210) scale(1,-1)">+ registerEvaluator / find</text>
+			<text x="11" y="95" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,190) scale(1,-1)">- borrowed evaluator pointers[6]</text>
+			<rect x="286" y="68" width="220" height="72" rx="4" ry="4" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="344.7951" y="125" style="font-family: NotoBold; font-size: 8.2px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,250) scale(1,-1)">PolicyRuntimeStateStore</text>
+			<path d="M 286,117 L 506,117 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<text x="292" y="105" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,210) scale(1,-1)">+ get / set / erase / clear</text>
+			<text x="292" y="95" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,190) scale(1,-1)">- owned state entries[64]</text>
+			<polygon points="180 192, 177.9697 186.5339, 172.1913 185.753, 174.2216 191.2191" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<path d="M 172.191312,185.75305 L 115,140 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<polygon points="335 192, 340.7513 191.0394, 342.6102 185.5127, 336.8589 186.4733" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<path d="M 342.610151,185.512658 L 396,140 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<rect x="5" y="3" width="221" height="43" rx="4" ry="4" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="82.1465" y="31" style="font-family: NotoBold; font-size: 8.2px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,62) scale(1,-1)">IPolicyEvaluator</text>
+			<path d="M 5,23 L 226,23 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<text x="11" y="11" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,22) scale(1,-1)">+ policyType / evaluate</text>
+			<path d="M 115,68 L 115,46 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<polygon points="115 46, 117.0907 49.4101, 112.9093 49.4101" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="102.273" y="63.0" style="font-family: Noto; font-size: 6.5px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,126) scale(1,-1)">borrows</text>
+			<text x="288" y="29" style="font-family: Noto; font-size: 7px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,58) scale(1,-1)">EvaluatorState: version / size / bytes[64]</text>
+			<text x="3" y="280" style="font-family: Noto; font-size: 7px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,560) scale(1,-1)"></text>
+		</g>
+	</g>
+</svg>

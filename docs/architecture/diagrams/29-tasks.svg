@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE svg
+  PUBLIC '-//W3C//DTD SVG 1.0//EN'
+  'http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd'>
+<svg width="511.27599999999995" height="218" preserveAspectRatio="xMinYMin meet" viewBox="0 0 511 218" xmlns="http://www.w3.org/2000/svg" version="1.0" fill-rule="evenodd" xmlns:xlink="http://www.w3.org/1999/xlink">
+	<title>...</title>
+	<desc>...</desc>
+	<clipPath id="clip">
+		<rect x="0" y="0" width="511.27599999999995" height="218"/>
+	</clipPath>
+	<g id="group" transform="scale(1,-1) translate(0,-218)" style="clip-path: url(#clip)">
+		<g transform="">
+			<rect x="8" y="16" width="230" height="190" rx="7" ry="7" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(96%,96%,94%); fill-rule: evenodd;"/>
+			<text x="123.0" y="115.0" style="font-family: NotoBold; font-size: 8px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,230) scale(1,-1)"></text>
+			<rect x="270" y="16" width="230" height="190" rx="7" ry="7" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(96%,96%,94%); fill-rule: evenodd;"/>
+			<text x="385.0" y="115.0" style="font-family: NotoBold; font-size: 8px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,230) scale(1,-1)"></text>
+			<text x="23" y="187" style="font-family: Noto; font-size: 7px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,374) scale(1,-1)">Core 0 / application workers</text>
+			<text x="285" y="187" style="font-family: Noto; font-size: 7px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,374) scale(1,-1)">Core 1 / OUT workers</text>
+			<rect x="28" y="122" width="190" height="42" rx="7" ry="7" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="99.056" y="147.0" style="font-family: NotoBold; font-size: 8px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,294) scale(1,-1)">auth_crypto</text>
+			<text x="88.316" y="131" style="font-family: Noto; font-size: 6.5px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,262) scale(1,-1)">one lazy worker / 4 KiB</text>
+			<rect x="28" y="56" width="190" height="42" rx="7" ry="7" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="96.096" y="81.0" style="font-family: NotoBold; font-size: 8px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,162) scale(1,-1)">ble_transport</text>
+			<text x="88.316" y="65" style="font-family: Noto; font-size: 6.5px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,130) scale(1,-1)">one lazy worker / 8 KiB</text>
+			<rect x="290" y="92" width="190" height="60" rx="7" ry="7" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="350.756" y="126.0" style="font-family: NotoBold; font-size: 8px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,252) scale(1,-1)">endpoint_out x N</text>
+			<text x="346.97175" y="101" style="font-family: Noto; font-size: 6.5px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,202) scale(1,-1)">one per OUT / 8 KiB each</text>
+			<text x="22" y="25" style="font-family: Noto; font-size: 7px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,50) scale(1,-1)">SDK tasks are additional.</text>
+			<text x="285" y="25" style="font-family: Noto; font-size: 7px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,50) scale(1,-1)">Owner loop: framework task, 16 KiB.</text>
+		</g>
+	</g>
+</svg>

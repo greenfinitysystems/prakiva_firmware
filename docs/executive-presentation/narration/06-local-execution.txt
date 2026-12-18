@@ -1,0 +1,5 @@
+Automation executes on the controller. At each configured control cycle, acquisition produces a completed process image, and policy evaluation uses that image.
+
+This gives calculations and decisions a consistent local view of the available information. Functions cannot initiate another acquisition halfway through an evaluation. Procedures can wait and continue across cycles while yielding execution so the rest of the controller can keep working.
+
+The practical benefit is local decision-making without a cloud round trip. When a model depends on remote information, freshness checks and fallback behaviour remain essential design choices.

@@ -1,0 +1,15 @@
+{
+  "pages": 70,
+  "rendered_pages": 70,
+  "bookmarks": 70,
+  "source_files": 93,
+  "tag_verified_files": 53,
+  "captured_app_views": 36,
+  "reused_debug_views": 2,
+  "illustrated_pages": 31,
+  "lua_examples": 10,
+  "example_cases": 14,
+  "example_scope": "Synthetic host only; no GPIO, network, declaration admission or on-device timing qualification.",
+  "pdf_bytes": 5462968,
+  "issues": []
+}

@@ -35,7 +35,7 @@ def main():
     for mode in ['0','1']:
         env=Environment(mode);scope={'env':env,'Import':lambda _:None}
         exec(compile((ROOT/'scripts/configure_ble_memory.py').read_text(),'<BLE middleware>','exec'),scope)
-        allocator=Node(str(source));transport=Node(str(ROOT/'src/core/prakiva_ble.cpp'))
+        allocator=Node(str(source));transport=Node(str(ROOT/'src/transports/ble/prakiva_ble.cpp'))
         result=scope['configure_allocator'](env,allocator)
         assert (result is allocator)==(mode=='0')
         if mode=='1':

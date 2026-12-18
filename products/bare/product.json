@@ -91,32 +91,18 @@
       "allow_multiple_writers": true
     },
     {
-      "id": "gpio_8",
+      "id": "rtc_sda_gpio",
       "type": "gpio",
       "gpio": 8,
-      "direction": "available",
-      "user_assignable": true,
-      "capabilities": [
-        "digital_input",
-        "digital_output",
-        "pwm_output",
-        "adc_input"
-      ],
-      "allow_multiple_writers": true
+      "direction": "bus",
+      "description": "Active DS3231 connection; owned by time service"
     },
     {
-      "id": "gpio_9",
+      "id": "rtc_scl_gpio",
       "type": "gpio",
       "gpio": 9,
-      "direction": "available",
-      "user_assignable": true,
-      "capabilities": [
-        "digital_input",
-        "digital_output",
-        "pwm_output",
-        "adc_input"
-      ],
-      "allow_multiple_writers": true
+      "direction": "bus",
+      "description": "Active DS3231 connection; owned by time service"
     },
     {
       "id": "gpio_10",
@@ -405,7 +391,12 @@
       }
     ]
   },
-  "services": {},
+  "services": {
+    "rtc": {
+      "sda": "rtc_sda_gpio",
+      "scl": "rtc_scl_gpio"
+    }
+  },
   "components": [],
   "capabilities": [],
   "channel_profiles": {},
@@ -414,7 +405,8 @@
     "supported_protocols": [
       "http-get",
       "http-post",
-      "ble-json"
+      "ble-json",
+      "mqtt-json"
     ]
   },
   "user_component_capabilities": {

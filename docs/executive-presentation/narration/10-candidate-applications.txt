@@ -1,0 +1,7 @@
+The best starting point is a useful problem with a clear boundary.
+
+Candidate applications include environmental control, engineering test rigs, and small connected equipment. These systems often need a combination of measurements, schedules, calculated values, and coordinated outputs.
+
+A suitable pilot has observable inputs, limited outputs, defined failure behaviour, and an accountable operator. The sensors, electrical design, and operating limits must still be appropriate for the application.
+
+These examples suggest where to evaluate Prakiva. They are not claims of certified industrial suitability or proven customer deployments.

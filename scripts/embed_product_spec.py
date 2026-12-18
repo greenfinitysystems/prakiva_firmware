@@ -19,7 +19,8 @@ if not spec_path.is_file():
 # Normalize once at build time; firmware never expands profiles or reads includes.
 sys.path.insert(0, str(project_dir / "scripts"))
 from product_spec import expand_product
-expanded = expand_product(spec_path)
+from build_manifest import validate_build_product
+expanded = validate_build_product(expand_product(spec_path), env["PRAKIVA_BUILD_SELECTION"])
 spec_text = json.dumps(expanded, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
 expanded_path = build_dir / "product-spec.expanded.json"
 expanded_path.parent.mkdir(parents=True, exist_ok=True)

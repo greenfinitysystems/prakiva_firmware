@@ -1,0 +1,7 @@
+Understanding a decision is just as important as configuring it.
+
+Prakiva's debugger follows four explicit stages. Capture an input image. Inspect or change selected values and recompute the inputs. Evaluate policies. Then inspect the proposed outcomes and their dependencies.
+
+Normal automatic control pauses during debugging, while existing physical outputs hold their state. Policy previews do not dispatch physical commands. Explicit acquisition or endpoint test actions remain separate operations.
+
+This gives engineers a controlled way to investigate how an input leads to an outcome, before relying on that behaviour in operation.

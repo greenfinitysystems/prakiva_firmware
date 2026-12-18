@@ -1,0 +1,636 @@
+{
+  "firmware_tag": "v0.1.0",
+  "firmware_commit": "d97279008800281dadf5794800376d077391d8c0",
+  "app_tag": "v0.1.0",
+  "app_commit": "f181ade6a8e7015669b3b07ef9a6d6a32c17b6dc",
+  "prepared": "2026-12-17",
+  "reference_basis": "development update after v0.1.0",
+  "timezone": "Asia/Kolkata",
+  "sources": {
+    "../prakiva_app/docs/debugger.md": {
+      "sha256": "294a94b434a06071907aa16fec20cc61e4c85ceff36d1b4acaeba7e1452855bf",
+      "lines": 178,
+      "basis": "development working tree",
+      "working_tree_matches_tag": false
+    },
+    "../prakiva_app/docs/hardware-view.md": {
+      "sha256": "200d6d8d501055e3162024d7ee8ab3f0dd5a525ede025c1a57b5d4e7a9aec84b",
+      "lines": 67,
+      "basis": "development working tree",
+      "working_tree_matches_tag": false
+    },
+    "../prakiva_app/docs/quick-start.md": {
+      "sha256": "5ea483de2090e8b8e8999ee5a7e0319b9b2dfc542a6b3b9c3b57ee786c1dce65",
+      "lines": 48,
+      "basis": "development working tree",
+      "working_tree_matches_tag": false
+    },
+    "../prakiva_app/docs/scripting-assistance.md": {
+      "sha256": "d57eb0dd11f114e14a5f9f2aeb76db83661f7fc03371b902bfd78da99cdd49da",
+      "lines": 63,
+      "basis": "development working tree",
+      "working_tree_matches_tag": false
+    },
+    "../prakiva_app/src/App.tsx": {
+      "sha256": "04df9011b4a44113ba4fd6ad6ffcd34e3b299f4b50ae3a7bac84f50c5244635d",
+      "lines": 120,
+      "basis": "development working tree",
+      "working_tree_matches_tag": false
+    },
+    "../prakiva_app/src/components/controller-dashboard/ControllerMenu.tsx": {
+      "sha256": "12c1bfbfbcd6e2bb1878326b440042e1c787a7195aa1d909c87649c379a81240",
+      "lines": 131,
+      "basis": "development working tree",
+      "working_tree_matches_tag": false
+    },
+    "../prakiva_app/src/components/controller-dashboard/HardwareView.tsx": {
+      "sha256": "f185808ddcbffce88e450972743ba9307cc84b3c947eb4b76d51b09f1204a467",
+      "lines": 105,
+      "basis": "development working tree",
+      "working_tree_matches_tag": false
+    },
+    "../prakiva_app/src/services/configuration-apply.ts": {
+      "sha256": "9389c15ff8cbcd9dbb0d29271397626b28c40b7200d90571f79f1ba4cea06fa0",
+      "lines": 129,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "../prakiva_app/src/services/controller-store.ts": {
+      "sha256": "184aaa50647f2285c7d9d63aa07cf0a10a1680d23f95dc09294b6c76635593b1",
+      "lines": 50,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "../prakiva_app/src/services/debug-inspection.ts": {
+      "sha256": "1f66ad6f7af0542b0bbc1f7327a51951e97d864704858df7996bc8064f8c8195",
+      "lines": 200,
+      "basis": "development working tree",
+      "working_tree_matches_tag": false
+    },
+    "docs/authentication.md": {
+      "sha256": "1fc8a2c129e9796c5769075916ce9dc6fe8ba799d477cb079d5bcb46a3e189bb",
+      "lines": 93,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "docs/ble-endpoints.md": {
+      "sha256": "bf648ef3d956a97aa9c54e6706b0154fcc769e88a1549589d5e4a204c06b2cd3",
+      "lines": 229,
+      "basis": "development working tree",
+      "working_tree_matches_tag": false
+    },
+    "docs/debugger.md": {
+      "sha256": "69dd127fd065ec1e3488592f5f9e665f44fd8dedc37cc99a6692ea7dc09b239b",
+      "lines": 177,
+      "basis": "development working tree",
+      "working_tree_matches_tag": false
+    },
+    "docs/endpoint-transports.md": {
+      "sha256": "29adf1fde46a87ee201e27823838e1eb5bb4d6da97caaa04fbbe4e8938e95e4a",
+      "lines": 121,
+      "basis": "development working tree",
+      "working_tree_matches_tag": false
+    },
+    "docs/endpoints.md": {
+      "sha256": "c2a7764bef293764a65aaf27a7aa84a53694a172a0576492deb90ce2b3c17642",
+      "lines": 221,
+      "basis": "development working tree",
+      "working_tree_matches_tag": false
+    },
+    "docs/events.md": {
+      "sha256": "bfd07024cbae1f43984bdcb1145c71d6524515762de699d92d0ac35c30aaad15",
+      "lines": 189,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "docs/logging.md": {
+      "sha256": "f72f4abea0566064dccf1add2c9b7a909bd6cf092e294e7864dc09d9a5a4a9dd",
+      "lines": 97,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "docs/memory.md": {
+      "sha256": "248c9e604a6552194d838e6c81b9fd4e5379b6538c012f0e7056edf855449323",
+      "lines": 63,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "docs/mqtt-endpoints.md": {
+      "sha256": "d1b2e226e73ebf3f4ee519e73dadead48608e2d2d038b9ff48ac3b5dc92084f8",
+      "lines": 106,
+      "basis": "development working tree",
+      "working_tree_matches_tag": false
+    },
+    "docs/native-procedures.md": {
+      "sha256": "0cfe473293f63189b2e5941fa583d8fb74b20ed759ba3f95b8887ef26bf9d4f9",
+      "lines": 136,
+      "basis": "development working tree",
+      "working_tree_matches_tag": false
+    },
+    "docs/performance-tuning.md": {
+      "sha256": "60f66347554a2844047b8f9f4e8a4aca125120f77348a27aeeaa931694cfa094",
+      "lines": 110,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "docs/product-definition.md": {
+      "sha256": "a4de6864063be6a6b86f9c2b6749887787cff80007e359c68a38c74ea449bc3e",
+      "lines": 73,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "firmware_identity.json": {
+      "sha256": "b9dba958142ef0dbc0946bf5f6122204e8a04bf46430e70003959d0f47575d2b",
+      "lines": 5,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "include/components/core/prakiva_actuator_driver.h": {
+      "sha256": "b6e7f37a5b2012497126c0e33cbeb3f8186946c6c1893407b0bfeb2ab8299ce4",
+      "lines": 38,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "include/components/core/prakiva_component.h": {
+      "sha256": "ae71998a61a7d24e2b1d9c450764ff7e2311423397e5d100751fae66636c8bc3",
+      "lines": 33,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "include/components/core/prakiva_component_configuration.h": {
+      "sha256": "d124a6eb00c85f8f07f30fa8b44dff6334607694fbac72c166a9c2df4063bc59",
+      "lines": 28,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "include/components/core/prakiva_component_registry.h": {
+      "sha256": "d43a0ed44b2f08c68201adab83ebbf228ea90a0de964e2b642b2e84c171389f5",
+      "lines": 90,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "include/components/core/prakiva_component_types.h": {
+      "sha256": "830e523d10df4574f90a2ebcc490c899a65601934ee5afd1b34a3f09af89ff39",
+      "lines": 85,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "include/components/core/prakiva_sensor_driver.h": {
+      "sha256": "9c3a23a805a06a6ee1f41c89cba654027730fd0c9c5e40da39a3a1892ff3358b",
+      "lines": 21,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "include/components/drivers/prakiva_binary_actuator_driver.h": {
+      "sha256": "66cf8f2c861da61ada13863fe64ea295790ce8e5887492b1ac6009d9cbd43d5c",
+      "lines": 19,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "include/components/drivers/prakiva_driver_registration.h": {
+      "sha256": "b9c121b745ac10872b87b89bd678108e3afdb317d7ea9df443beafb422415d7e",
+      "lines": 6,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "include/components/drivers/prakiva_gpio_sensor_driver.h": {
+      "sha256": "703a24b8491877542097df57427e34765f97db6fae36d974dca19424088d2985",
+      "lines": 16,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "include/components/drivers/prakiva_procedure_actuator_driver.h": {
+      "sha256": "17fc28bd53e421503b0c7759fb77210b2d4b6c65bbcde46dcedd5d6d493980ee",
+      "lines": 14,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "include/components/drivers/prakiva_pwm_actuator_driver.h": {
+      "sha256": "49f5e24f32de56f36078ebe6b61b0e553b9445e4452973c368741ca87d27e6be",
+      "lines": 21,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "include/components/drivers/prakiva_remote_http_actuator_driver.h": {
+      "sha256": "11745ca05d615485a3130d04abfdaffc4f94815f5a889fb8c348917ea8bcf8a1",
+      "lines": 30,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "include/components/drivers/prakiva_resource_sensor_driver.h": {
+      "sha256": "d4cbf3eb5014caa6be33ca6df7c64a1431e8c0c1576205bc2135e035a0dc99c7",
+      "lines": 13,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "include/core/prakiva_auth_worker.h": {
+      "sha256": "1332d25f72990f8cb8b01b7f8085a7132f4ecb8bb333b3080ed41d36c5d1e8b7",
+      "lines": 13,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "include/core/prakiva_ble.h": {
+      "sha256": "d0f7a84b47070520dd8ad90e4f79f8471456d96487ba990dd8dea283d5de98cd",
+      "lines": 10,
+      "basis": "development working tree",
+      "working_tree_matches_tag": false
+    },
+    "include/core/prakiva_curve_engine.h": {
+      "sha256": "8ee836e69d18ff17a2310755d65413ef8e0af169cb0d74346ea404cd7f9f6893",
+      "lines": 17,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "include/core/prakiva_data_acquisition.h": {
+      "sha256": "f02b7dbb7bfff431f4a3749eb0719db09dd9ec03ad318df1220a679c2f79e4c8",
+      "lines": 53,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "include/core/prakiva_firmware_identity.h": {
+      "sha256": "9314f957e4189d0d7716bcd34635813a43504a81d346db551de1c0dde5a0b73d",
+      "lines": 19,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "include/core/prakiva_log.h": {
+      "sha256": "b385ca0348cf0e7c41ad32aec2cedf5783e6bafa313c169b01ba4b818ce82bfb",
+      "lines": 39,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "include/core/prakiva_ota.h": {
+      "sha256": "60375a3fd65c93826961e56568cf621a4bac85ff13020013c4546b43063c8abe",
+      "lines": 22,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "include/core/prakiva_psram_allocator.h": {
+      "sha256": "7eb44edbb247620f9879a612b1c8bf09117690fce3f0f8f1415aaaa99f6377f4",
+      "lines": 6,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "include/product/prakiva_actuator_dispatcher.h": {
+      "sha256": "b4bb750b2f6a960369a7d7874d294d4ef29a38b49c98dcbd6e76e2b7e0593c81",
+      "lines": 14,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "include/product/prakiva_capability_resolver.h": {
+      "sha256": "3ac534738a56adac26c905a276f03d279b92b051224b2bbbb6fc5ba68b5c8fcc",
+      "lines": 89,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "include/product/prakiva_channel_contract.h": {
+      "sha256": "aa8c0b860a1c0e196a62553b317115aac0a74a9b6aab04715f602f7348908115",
+      "lines": 14,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "include/product/prakiva_component_initializer.h": {
+      "sha256": "650e58ee12d47da41b0962684587971b3797324cb9b122a98e0479cf69d774be",
+      "lines": 46,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "include/product/prakiva_endpoint_contract.h": {
+      "sha256": "355683512e6ab2011dadeb81aebe69a0d443bf361e29c98dbd5b5672d06c2c2d",
+      "lines": 32,
+      "basis": "development working tree",
+      "working_tree_matches_tag": false
+    },
+    "include/product/prakiva_product_definition.h": {
+      "sha256": "1200a81e7a5e7a94c796e8912de387e0187ff1653bfccf23ba27a80a88b6a8d7",
+      "lines": 8,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "include/product/prakiva_resource_manager.h": {
+      "sha256": "b0693644ca37c93e806eed5c115355da9d7a8c880300d5e4a41f832687be25d2",
+      "lines": 87,
+      "basis": "development working tree",
+      "working_tree_matches_tag": false
+    },
+    "include/product/prakiva_resource_registry.h": {
+      "sha256": "bffaf3a3c0ac16ca52c415439088f15c6cc930fbd1d4c6e90ba8f89cd8733891",
+      "lines": 36,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "include/scheduler/prakiva_actuator_target.h": {
+      "sha256": "4a19ad72133decd54f3e40c05d8fd253397577c9cf55f1324803e836916d25d2",
+      "lines": 16,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "include/scheduler/prakiva_curve_evaluators.h": {
+      "sha256": "808b13c5dc40390f25c4b8266f76f01cfcf729f499d41e83ce9e7af560e3ec82",
+      "lines": 27,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "include/scheduler/prakiva_evaluator_registry.h": {
+      "sha256": "f24541020c458d64a4eb2b36195266e3f440a44406efe4c1efc66a71da1d5c62",
+      "lines": 24,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "include/scheduler/prakiva_policy_evaluator.h": {
+      "sha256": "4d08c717e06c7d872705e18e1032467f00a61ffc22af591ee2b06ac7020e2dc0",
+      "lines": 68,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "include/scheduler/prakiva_policy_state_store.h": {
+      "sha256": "3c1a30bf0eb0ab10628adf3dd0a89ca234deaea14d8b88a637af573c4a907d69",
+      "lines": 34,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "include/scheduler/prakiva_scheduler.h": {
+      "sha256": "ed45d9934cfaf4ea6fa87e14c744d29d65bba9a7fa671673765fac7b10af1fd9",
+      "lines": 72,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "include/scheduler/prakiva_threshold_evaluator.h": {
+      "sha256": "3fdd4a4f10501a17be8fb4df80e123601205f82e0b747b14f6c60cd5fcc91623",
+      "lines": 11,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "include/scripting/prakiva_events.h": {
+      "sha256": "733ecc2dfa75e36b510a89ce4e1f22e55d6884817457a45fa9113313eb851377",
+      "lines": 161,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "include/scripting/prakiva_functions.h": {
+      "sha256": "db3ee410830d23778f33dc43ea48fa4a69e9f339b0bcfbd7be8b2883fbd74c70",
+      "lines": 35,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "include/scripting/prakiva_lua_engine.h": {
+      "sha256": "1252d5f09863452c39c2312cb1595cc9b45097fe0669651a8c91c7601c1ecbed",
+      "lines": 81,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "include/scripting/prakiva_native_procedure.h": {
+      "sha256": "bf4a135ffff8c86bd608124e349b5fd86d894062355c7f4daac6157628b2dd33",
+      "lines": 56,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "include/scripting/prakiva_procedure_ownership.h": {
+      "sha256": "793c8ccdcbc12640e05a1fbb94345ca1db0493ba11a5a7c79985fc471a2a1c23",
+      "lines": 7,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "include/scripting/prakiva_procedures.h": {
+      "sha256": "6bbf0a7f788510135ea2d29a07964b1e66dde4086ce9dd98f1733955b7f170d5",
+      "lines": 18,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "include/scripting/prakiva_process_image.h": {
+      "sha256": "4a920c17a68e49caa13c0a1083619da388a86520c501d9bbe9d33e08b491a87a",
+      "lines": 37,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "include/transports/prakiva_endpoint_transport.h": {
+      "sha256": "64f02d994982fbbabcd9e70535e45f5c0b6649f0c8bfcb2ad6f15f99e503d492",
+      "lines": 37,
+      "basis": "development working tree",
+      "working_tree_matches_tag": false
+    },
+    "include/transports/prakiva_transport_contract.h": {
+      "sha256": "1cae36deb9f151eacda08b043e1902c50fa4f9c391e822b20f3d50d75681179c",
+      "lines": 26,
+      "basis": "development working tree",
+      "working_tree_matches_tag": false
+    },
+    "platformio.ini": {
+      "sha256": "c335f386b86ac8b3b2559334423cdf40faf09765a352787bf79cc59011991c8d",
+      "lines": 72,
+      "basis": "development working tree",
+      "working_tree_matches_tag": false
+    },
+    "products/RELEASING.md": {
+      "sha256": "731ef1dee9a70b1666f373e4d47d45421ee80aa6e3f8d617b06ae5132d988631",
+      "lines": 141,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "products/START_HERE.md": {
+      "sha256": "3d6d13797f9c6035de9ed72aaa76d690af6526174b433225eaff5af2ed1cb951",
+      "lines": 282,
+      "basis": "development working tree",
+      "working_tree_matches_tag": false
+    },
+    "products/prakiva_sign_release.py": {
+      "sha256": "aee102354efd250b157e25f022b30c84a0ba259af108fd835de04a0d82214324",
+      "lines": 105,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "scripts/build_product.py": {
+      "sha256": "1e86741f801bc5c397064f1ef72dcf101e256d54708050464826001e59292c13",
+      "lines": 19,
+      "basis": "development working tree",
+      "working_tree_matches_tag": false
+    },
+    "scripts/configure_ble_memory.py": {
+      "sha256": "fb19b2acb9daeac39d75c384cb399952846c51a4f2638d8ba148e537c5cdecc7",
+      "lines": 40,
+      "basis": "development working tree",
+      "working_tree_matches_tag": false
+    },
+    "src/components/core/prakiva_component_registry.cpp": {
+      "sha256": "21b789edfcebccbd73b0bbd8b92e0dc4972c92febbbb559529f047f60327cc51",
+      "lines": 189,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "src/components/drivers/prakiva_remote_http_actuator_driver.cpp": {
+      "sha256": "47efec76671567302431123097a15263b8b335b96edcf62f01eb2c6a1e4b41ea",
+      "lines": 49,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "src/core/prakiva_alerts.cpp": {
+      "sha256": "171b9a95ee22b1a663508650c36228d65a91ad617464af8e8361ae2d605cebf5",
+      "lines": 100,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "src/core/prakiva_auth_worker.cpp": {
+      "sha256": "8aa7043df0d9b84866394d95bfc773f3b271561fe830814a1fe779b415ef3d10",
+      "lines": 109,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "src/core/prakiva_calibration_service.cpp": {
+      "sha256": "b9eda6751a55ecbbdea2b5ec65861905b1c58d69d7ab275816e26b313057d054",
+      "lines": 163,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "src/core/prakiva_config.cpp": {
+      "sha256": "679f91ba9ae7c933f8d94246f4bfd7b2d4838b8eb8a033f800fbc7ee8ce492e3",
+      "lines": 556,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "src/core/prakiva_data_acquisition.cpp": {
+      "sha256": "166808c3bc8f493a600fd52a829fd1a8db92fccafcd9228104e4fbab31fe926a",
+      "lines": 183,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "src/core/prakiva_debug.cpp": {
+      "sha256": "4605986328820b3ac953fa9034977fc0b02784d1e6144dc9dfb08ac8460388ed",
+      "lines": 313,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "src/core/prakiva_device.cpp": {
+      "sha256": "18737123634d77ca0a5e099dfce472e546ac129746cc3cf0af47d0b05a2c7efc",
+      "lines": 29,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "src/core/prakiva_history.cpp": {
+      "sha256": "c8a235d824f6417bd2498a26058ddee6f903181058c0917efeea37a062d93632",
+      "lines": 246,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "src/core/prakiva_ota.cpp": {
+      "sha256": "b050d6443889d63f2bfd27c4b8de07810acf11baf1aef0cef64f77c81bda857c",
+      "lines": 315,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "src/core/prakiva_ota_security.cpp": {
+      "sha256": "ce8f105e4d87ccf49662ce3e46d25bb01a1ee88bab69495ca1e5ce76442ca596",
+      "lines": 94,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "src/core/prakiva_protocol.cpp": {
+      "sha256": "abd2dbdb644efa6d39ebd05d8a1ff267fadce4db5644adb10b822b04fa7c7e4a",
+      "lines": 1784,
+      "basis": "development working tree",
+      "working_tree_matches_tag": false
+    },
+    "src/core/prakiva_system_diagnostics.cpp": {
+      "sha256": "a5b9f807aaaaa16329911b41be6e7da6cf0dc02b0e15e3647104cd9fb1e6a02c",
+      "lines": 164,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "src/core/prakiva_time.cpp": {
+      "sha256": "421481ed0387f9f88e49633390c168b9cd4bfb46209e3e474e8ab11253259744",
+      "lines": 338,
+      "basis": "development working tree",
+      "working_tree_matches_tag": false
+    },
+    "src/core/prakiva_wifi.cpp": {
+      "sha256": "fa0ce34f0a71f5900b780ac6387ee5535b82d9c93510bd17efc6c67c1974a385",
+      "lines": 495,
+      "basis": "development working tree",
+      "working_tree_matches_tag": false
+    },
+    "src/main.cpp": {
+      "sha256": "ba514a0941684c016e7398d6a429f772be06c60bde0edd11f0d96e66d8a3e661",
+      "lines": 364,
+      "basis": "development working tree",
+      "working_tree_matches_tag": false
+    },
+    "src/product/prakiva_actuator_dispatcher.cpp": {
+      "sha256": "b0b6639bae70ec970cb419e1518991ead5ad0772eb11cc18bcab5b61beeb7614",
+      "lines": 25,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "src/product/prakiva_component_initializer.cpp": {
+      "sha256": "566218fc59fc463645dcb0d3498ab541cacfa411b6a513cc3558b4da1cd1ffad",
+      "lines": 237,
+      "basis": "development working tree",
+      "working_tree_matches_tag": false
+    },
+    "src/product/prakiva_product_runtime.cpp": {
+      "sha256": "cefc9e8ebb858f80abf4b0b086d1d91cb698d8d0d9aa83316dcfc53a9ccd9a6e",
+      "lines": 320,
+      "basis": "development working tree",
+      "working_tree_matches_tag": false
+    },
+    "src/product/prakiva_resource_manager.cpp": {
+      "sha256": "1e58d86bdacf67b4045e071022046ff615741d8cfb48e3c49876398fd521e68f",
+      "lines": 379,
+      "basis": "development working tree",
+      "working_tree_matches_tag": false
+    },
+    "src/scheduler/prakiva_curve_evaluators.cpp": {
+      "sha256": "c6379bfe5859110cd31de25022acda6f08a44e183cf946c1ef34c86e0a9bbc35",
+      "lines": 226,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "src/scheduler/prakiva_scheduler.cpp": {
+      "sha256": "f705eb0862fa16d958f76ede75d79ced6332177d9400b49186b22efc7ccb8563",
+      "lines": 645,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "src/scripting/prakiva_functions.cpp": {
+      "sha256": "18902b36e31400cb90418b081f801b64a443adfdd5ad4602f04b05ab9ac59ec9",
+      "lines": 593,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "src/scripting/prakiva_lua_engine.cpp": {
+      "sha256": "e60370e29796f9b7dea40a414ae11fa339e97664b040e0f4744bc77b4ed10615",
+      "lines": 337,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "src/scripting/prakiva_procedures.cpp": {
+      "sha256": "87aa6e4629a08be00bdad525884092b6026adfffa7c1a5643a812ef1ebb59754",
+      "lines": 288,
+      "basis": "development working tree",
+      "working_tree_matches_tag": true
+    },
+    "src/transports/ble/prakiva_ble.cpp": {
+      "sha256": "c1ff9bb5820c567d325ca5218cbcdb25282d704fa9a949dabef205841316e56f",
+      "lines": 301,
+      "basis": "development working tree",
+      "working_tree_matches_tag": false
+    },
+    "src/transports/catalog.json": {
+      "sha256": "6afcab160e8c2808fa87816ce6129934ff4476eef6702a3af34e38610d778e9f",
+      "lines": 82,
+      "basis": "development working tree",
+      "working_tree_matches_tag": false
+    },
+    "src/transports/mqtt/prakiva_mqtt_contract.cpp": {
+      "sha256": "16957451d676c16b4f0d730b44ca6575c6fcb1556412a9dc2178e2e945727708",
+      "lines": 44,
+      "basis": "development working tree",
+      "working_tree_matches_tag": false
+    },
+    "src/transports/mqtt/prakiva_mqtt_provider.cpp": {
+      "sha256": "a3f8e0b377af5bb68ee9f52bf73455e60f9c06eef3d71bb2f0f02b115819815c",
+      "lines": 127,
+      "basis": "development working tree",
+      "working_tree_matches_tag": false
+    }
+  },
+  "missing_sources": []
+}

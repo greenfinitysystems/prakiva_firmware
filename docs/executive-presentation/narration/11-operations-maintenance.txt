@@ -1,0 +1,7 @@
+A working demonstration is only the beginning of an operational system.
+
+Prakiva includes controller ownership, authenticated sessions, and optional smartphone biometrics. Diagnostics expose controller resources, timing, startup information, and available alerts. Reports provide records of system condition and configuration.
+
+Firmware updates use signed packages, product compatibility checks, and trial and rollback mechanisms.
+
+Together, these features support disciplined maintenance. They give an engineering team more of the surrounding operational workflow, while product security, physical installation, key management, and recovery behaviour still require deliberate review.

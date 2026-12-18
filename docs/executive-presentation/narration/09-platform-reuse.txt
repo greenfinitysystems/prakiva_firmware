@@ -1,0 +1,7 @@
+The platform core and the product definition have separate responsibilities.
+
+The shared core provides acquisition, scheduling, scripting, communication, storage, and operational services. A product supplies its hardware declarations, selected drivers, custom implementations, native procedures, and release identity.
+
+The app discovers the capabilities advertised by that product, instead of requiring a separate application for every variation.
+
+For a team developing several related products, this provides a clear extension boundary. Product-specific work stays in its designated workspace, while improvements to the shared foundation can support more than one product.

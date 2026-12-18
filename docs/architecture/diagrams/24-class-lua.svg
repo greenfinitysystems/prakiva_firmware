@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE svg
+  PUBLIC '-//W3C//DTD SVG 1.0//EN'
+  'http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd'>
+<svg width="511.27599999999995" height="278" preserveAspectRatio="xMinYMin meet" viewBox="0 0 511 278" xmlns="http://www.w3.org/2000/svg" version="1.0" fill-rule="evenodd" xmlns:xlink="http://www.w3.org/1999/xlink">
+	<title>...</title>
+	<desc>...</desc>
+	<clipPath id="clip">
+		<rect x="0" y="0" width="511.27599999999995" height="278"/>
+	</clipPath>
+	<g id="group" transform="scale(1,-1) translate(0,-278)" style="clip-path: url(#clip)">
+		<g transform="">
+			<rect x="5" y="174" width="236" height="100" rx="4" ry="4" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="83.5539" y="259" style="font-family: NotoBold; font-size: 8.2px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,518) scale(1,-1)">LuaFunctionEngine</text>
+			<path d="M 5,251 L 241,251 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<text x="11" y="239" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,478) scale(1,-1)">+ compile / beginImage / evaluate</text>
+			<text x="11" y="229" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,458) scale(1,-1)">+ start / resume / cancelProcedure</text>
+			<text x="11" y="219" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,438) scale(1,-1)">- VM / thread / refs / budgets</text>
+			<rect x="300" y="174" width="205" height="100" rx="4" ry="4" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="387.0" y="264" style="font-family: Noto; font-size: 6.2px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,528) scale(1,-1)">&lt;&lt;struct&gt;&gt;</text>
+			<text x="381.1554" y="251" style="font-family: NotoBold; font-size: 8.2px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,502) scale(1,-1)">ScriptHost</text>
+			<path d="M 300,244 L 505,244 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<text x="306" y="232" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,464) scale(1,-1)">+ context: borrowed pointer</text>
+			<text x="306" y="222" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,444) scale(1,-1)">+ read / now / resize / readError</text>
+			<text x="306" y="212" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,424) scale(1,-1)">+ command / action callbacks</text>
+			<polygon points="241 224, 246 227, 251 224, 246 221" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<path d="M 251,224 L 300,224 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<text x="257.8445" y="229.0" style="font-family: Noto; font-size: 6.5px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,458) scale(1,-1)">by value</text>
+			<rect x="5" y="17" width="236" height="90" rx="4" ry="4" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="107.5" y="97" style="font-family: Noto; font-size: 6.2px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,194) scale(1,-1)">&lt;&lt;struct&gt;&gt;</text>
+			<text x="98.2565" y="84" style="font-family: NotoBold; font-size: 8.2px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,168) scale(1,-1)">ScriptResult</text>
+			<path d="M 5,77 L 241,77 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<text x="11" y="65" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,130) scale(1,-1)">+ valid / error / durationUs</text>
+			<text x="11" y="55" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,110) scale(1,-1)">+ values[16]: ScriptValue</text>
+			<path d="M 122,174 L 122,107 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9; stroke-dasharray: 3, 2;"/>
+			<polygon points="122 107, 124.0907 110.4101, 119.9093 110.4101" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="116.80975" y="146.5" style="font-family: Noto; font-size: 6.5px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,293) scale(1,-1)">fills</text>
+			<rect x="300" y="17" width="205" height="90" rx="4" ry="4" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="387.0" y="97" style="font-family: Noto; font-size: 6.2px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,194) scale(1,-1)">&lt;&lt;struct&gt;&gt;</text>
+			<text x="380.8766" y="84" style="font-family: NotoBold; font-size: 8.2px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,168) scale(1,-1)">ScriptField</text>
+			<path d="M 300,77 L 505,77 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<text x="306" y="65" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,130) scale(1,-1)">+ name[65] / type</text>
+			<path d="M 401,107 L 241,175 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9; stroke-dasharray: 3, 2;"/>
+			<polygon points="241 175, 243.3206 171.742, 244.9562 175.5904" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="298.744" y="147.0" style="font-family: Noto; font-size: 6.5px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,294) scale(1,-1)">declared fields</text>
+			<text x="3" y="280" style="font-family: Noto; font-size: 7px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,560) scale(1,-1)"></text>
+		</g>
+	</g>
+</svg>

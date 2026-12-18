@@ -118,7 +118,8 @@ editor references and host tests aligned. Advanced network timing remains collap
 
 Firmware developers start at `products/START_HERE.md`. `products/aquarium/product.json`, custom
 `products/aquarium/drivers/`, native `products/aquarium/procedures/` and `products/aquarium/registration.cpp` are
-product-owned. DHT11/DS18B20/simulators live there; never reintroduce concrete product
+product-owned. Reusable DHT11/DS18B20/simulators now live in platform include/src components/drivers;
+only custom drivers remain product-owned. Never reintroduce concrete product
 sensor names into the platform initializer. `IComponent::configure()` receives
 borrowed `ComponentConfiguration` before begin(); copy needed settings, validate
 resources and keep hardware work bounded. Product sources compile via
@@ -212,10 +213,10 @@ Read `../AGENTS.md` for architecture, wire contracts and resource-binding verifi
 
 ## Target, dependencies and layout
 - ESP32-S3 DevKitC-1, N16R8 hardware (16 MB flash, 8 MB OPI PSRAM); Arduino C++ with PlatformIO environment `esp32-s3-devkitc-1`, `espressif32` platform, QIO flash and `qio_opi` memory. `BOARD_HAS_PSRAM` and `PRAKIVA_OTA_ENABLED=1` are enabled.
-- `platformio.ini` declares ArduinoJson, RTClib, Adafruit NeoPixel, OneWire and DallasTemperature. DHT11 uses the platform's bounded elapsed-time reader; preserve the pulse/frame deadlines and interrupt restoration. Platform, framework packages and libraries are version-pinned to the tested installation; upgrade deliberately and rerun full validation.
+- `platformio.ini` declares core ArduinoJson, RTClib and Adafruit NeoPixel dependencies; selected driver/transport catalogues add OneWire, DallasTemperature and NimBLE only when needed. DHT11 uses the platform's bounded elapsed-time reader; preserve the pulse/frame deadlines and interrupt restoration. Platform, framework packages and libraries are version-pinned to the tested installation; upgrade deliberately and rerun full validation.
 - `src/main.cpp`: startup sequencing and cooperative loop. `src/core/` + `include/core/`: Wi-Fi/protocol, storage, identity/auth, clock, acquisition/history/calibration, diagnostics and OTA.
 - The active `ProductDefinition` in `prakiva_product_definition.h` owns the immutable canonical PSRAM document, rebuilt at boot. The old on-disk projection cache and mock/simple product loader are retired. Large projection documents use the existing PSRAM allocator.
-- `src/product/` + `include/product/`: product projections, resource registry/manager, component initialization and capability dispatch. `src/components/core/` defines interfaces/registry; `drivers/` implements reusable GPIO/PWM, resource and remote adapters; product hardware and simulators live in root `products/aquarium/drivers/`. `src/scheduler/` + `include/scheduler/`: policy loading/evaluation.
+- `src/product/` + `include/product/`: product projections, resource registry/manager, component initialization and capability dispatch. `src/components/core/` defines interfaces/registry; `drivers/` implements reusable GPIO/PWM, resource and remote adapters; reusable DHT11/DS18B20/simulators also live there; product-specific extensions stay in `products/<name>/drivers/`. `src/scheduler/` + `include/scheduler/`: policy loading/evaluation.
 - `products/aquarium/product.json` is canonical for product `prakiva_aquarium_rev1`, revision `1.0`, resources, components and capabilities. Authoring schema v3 uses channel profiles and single bindings; `scripts/product_spec.py` validates/expands it without legacy projection catalogues. `scripts/embed_product_spec.py` embeds minified expanded JSON and generates identity from `firmware_identity.json`. Read `docs/product-definition.md`; run `tools/check_product_spec.py` after schema changes. Never edit `.pio/build/.../generated_include/` headers.
 - `tools/`: Python resource simulator, API/hardware integration checks, OTA checks and release signer. Read each tool's arguments before execution; several change controller state. `lib/` currently contains only its placeholder README.
 
@@ -269,3 +270,68 @@ Output: `.pio/build/esp32-s3-devkitc-1/firmware.bin` (and `.elf`). If PlatformIO
 ```
 
 `COM4` is the configured monitor port, not a guaranteed device assignment. Monitor filters add timestamps, log files and exception decoding. A compile does not validate sensor wiring, endpoint execution or OTA rollback; use the relevant simulator/device checks when those behaviors change. No automated PlatformIO unit-test suite is configured.
+
+## Build manifest and recovery (2026-12-16)
+
+Products own build.json; optional drivers/transports compile via scripts/configure_build.py
+and src/components/drivers/catalog.json plus products/<name>/drivers/catalog.json. Generated factories
+replace registerProductDrivers. Keep core HTTP/RTC and logical automation adapters mandatory.
+Read products/BUILD_AND_RECOVERY.md. Recovery halts automation, preserves owner HTTP access,
+and requires explicit authenticated repair plus separate reboot. Never silently discard bad
+configuration or format storage. Quarantine must remove transaction fallbacks before atomic
+rename so backup recovery cannot resurrect the rejected model. Keep signed OTA trial health,
+physical-only safe requests, app routing, build capability ceilings and both host/browser
+checks aligned. USB recovery commands are limited to the already-stopped recovery state.
+
+## Explicit driver sources (2026-12-16)
+
+Build authoring schema v2 requires drivers.platform and drivers.product lists; resolve
+only within that namespace. Catalogue requires references use platform:ID/product:ID.
+Reject selected runtime-ID collisions, dependency cycles and source/header escapes.
+Reusable implementations belong in include/components/drivers + src/components/drivers;
+custom drivers stay products/<name>/drivers. Promotion changes ownership/manifest only,
+not runtime IDs or product.json bindings. Keep factories and library inclusion selective;
+adding a library driver must not bloat unrelated products. Logical adapters stay mandatory.
+Runtime build/recovery contract remains v1. Read products/BUILD_AND_RECOVERY.md (under
+prakiva_firmware from the shared workspace). Validate manifests, host tests and all four
+build profiles; verify excluded symbols/libraries. Never flash merely to check a refactor.
+
+## Endpoint transport providers (2026-12-16)
+
+Read firmware docs/endpoint-transports.md. src/transports/catalog.json generates pure
+contracts and static runtime providers. HTTP remains mandatory; transports.ble keeps
+its existing selection semantics. Drivers and transports are different extension points.
+Core ResourceManager/lifecycle/API/capability/configuration code must not gain protocol
+switches; implement protocol-specific behavior in provider hooks. Preserve shared pacing,
+cache validity/sequences, typed response validation, debug freeze/fetch and OTA gates.
+Callbacks only queue bounded frames; owner service publishes IN data. Disconnects use
+invalidateTransportConnection(providerId, connectionId), preserving generation guards.
+The BLE backend is src/transports/ble/prakiva_ble.cpp; maintain the PSRAM shim match.
+No new tasks or runtime provider allocations. Runtime wire/build/recovery contracts are
+unchanged. Validate the synthetic third provider, endpoint/recovery/control tests, all
+four profiles, app contracts, linked exclusions and actual BLE PSRAM allocation policy.
+Do not flash or claim radio/hardware acceptance from host tests alone.
+
+## Native registration and backend naming cleanup (2026-12-16)
+
+Each product defines registerProductProcedures() only in registration.cpp. Native
+implementation files expose individual helpers; the aquarium's registerTimedOperation()
+keeps the timed_operation entry ID unchanged. Bare products return true. No Lua or
+component-driver registration belongs here. Keep examples and host link inputs aligned.
+Shared HTTP/BLE internals use EndpointBackendResult.statusCode and buildEndpointPayload;
+EndpointExchangeResult remains the provider/core boundary. Do not rename last_http_code
+or other wire fields as part of internal cleanup. See docs/ROADMAP-0.2.0.md for evidence
+versus unverified acceptance; driver/provider infrastructure does not complete templates
+or pilot validation. No new source/header paths are needed for this cleanup.
+
+## Optional MQTT transport (2026-12-17)
+
+Read docs/mqtt-endpoints.md. MQTT-JSON uses the bundled ESP-IDF client and is selected
+by transports.mqtt; HTTP-only builds exclude its source and symbols. Two broker
+connections, exact topics, QoS 0 and 1024-byte JSON are the current deliberate ceiling.
+OUT publishes only; no implicit return/poll/request-reply or offline command replay.
+IN callbacks copy bounded PSRAM frames; owner service alone calls receiveTransport
+through shared flood/debug/OTA/cache gates. Retained input is opt-in; connection
+generations invalidate stale data/acknowledgements. TLS requires a CA and hostname
+checks. Run check_mqtt.py, full validation and all profiles; broker/TLS/radio bench
+acceptance is separate. Keep app drafts, backup, reset, recovery and reports aligned.

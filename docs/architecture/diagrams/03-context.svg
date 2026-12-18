@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE svg
+  PUBLIC '-//W3C//DTD SVG 1.0//EN'
+  'http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd'>
+<svg width="511.27599999999995" height="218" preserveAspectRatio="xMinYMin meet" viewBox="0 0 511 218" xmlns="http://www.w3.org/2000/svg" version="1.0" fill-rule="evenodd" xmlns:xlink="http://www.w3.org/1999/xlink">
+	<title>...</title>
+	<desc>...</desc>
+	<clipPath id="clip">
+		<rect x="0" y="0" width="511.27599999999995" height="218"/>
+	</clipPath>
+	<g id="group" transform="scale(1,-1) translate(0,-218)" style="clip-path: url(#clip)">
+		<g transform="">
+			<rect x="6" y="85" width="125" height="60" rx="7" ry="7" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="35.252" y="119.0" style="font-family: NotoBold; font-size: 8px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,238) scale(1,-1)">Smartphone app</text>
+			<text x="27.221749999999993" y="94" style="font-family: Noto; font-size: 6.5px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,188) scale(1,-1)">configure / inspect / debug</text>
+			<rect x="193" y="65" width="136" height="100" rx="7" ry="7" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="228.62" y="119.0" style="font-family: NotoBold; font-size: 8px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,238) scale(1,-1)">ESP32 controller</text>
+			<text x="222.221" y="74" style="font-family: Noto; font-size: 6.5px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,148) scale(1,-1)">local automation runtime</text>
+			<rect x="390" y="130" width="115" height="58" rx="7" ry="7" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="414.68399999999997" y="163.0" style="font-family: NotoBold; font-size: 8px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,326) scale(1,-1)">Remote systems</text>
+			<text x="418.991" y="139" style="font-family: Noto; font-size: 6.5px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,278) scale(1,-1)">HTTP / BLE / MQTT</text>
+			<rect x="390" y="26" width="115" height="58" rx="7" ry="7" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="419.612" y="59.0" style="font-family: NotoBold; font-size: 8px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,118) scale(1,-1)">Physical plant</text>
+			<text x="418.354" y="35" style="font-family: Noto; font-size: 6.5px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,70) scale(1,-1)">sensors / actuators</text>
+			<path d="M 131,115 L 193,115 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1.2;"/>
+			<polygon points="193 115, 188.6121 117.3971, 188.6121 112.6029" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="135.6594" y="120.0" style="font-family: Noto; font-size: 6.6px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,240) scale(1,-1)">HTTP + discovery</text>
+			<path d="M 329,135 L 390,158 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1.2;"/>
+			<polygon points="390 158, 385.0485 158.6949, 386.74 154.2089" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="329.5921" y="151.5" style="font-family: Noto; font-size: 6.6px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,303) scale(1,-1)">endpoint exchange</text>
+			<path d="M 329,88 L 390,55 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1.2;"/>
+			<polygon points="390 55, 387.2812 59.19623, 385 54.97947" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="348.775" y="76.5" style="font-family: Noto; font-size: 6.6px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,153) scale(1,-1)">drivers</text>
+			<text x="5" y="8" style="font-family: Noto; font-size: 7px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,16) scale(1,-1)">Deployment view / phone and external systems are not required for each control cycle.</text>
+		</g>
+	</g>
+</svg>

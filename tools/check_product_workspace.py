@@ -33,6 +33,25 @@ def main():
         '-I'+str(ROOT/'.pio/libdeps/esp32-s3-devkitc-1/ArduinoJson/src')]
     for relative in ['examples/sensor/ExampleSensor.cpp','examples/actuator/ExampleActuator.cpp','examples/native_procedure/ExampleProcedure.cpp','src/product/prakiva_component_initializer.cpp']:
         subprocess.run([*common,'-c',str(ROOT/relative),'-o',str(build/(Path(relative).stem+'.o'))],check=True)
+    # A product-local sensor and a platform actuator share generated registration.
+    from build_manifest import load_build,registration_header
+    with tempfile.TemporaryDirectory(dir=build) as directory:
+        custom=Path(directory);drivers=custom/'drivers';drivers.mkdir()
+        for name in ['ExampleSensor.h','ExampleSensor.cpp']:
+            (drivers/name).write_bytes((ROOT/'examples/sensor'/name).read_bytes())
+        (drivers/'catalog.json').write_text(json.dumps({'ExampleSensor':{
+            'header':'drivers/ExampleSensor.h','factory':'new ExampleSensor()',
+            'sources':['drivers/ExampleSensor.cpp']}}),encoding='utf-8')
+        (custom/'build.json').write_text(json.dumps({'schema_version':2,
+            'transports':{'ble':False},'drivers':{'platform':['BinaryActuatorDriver'],
+            'product':['ExampleSensor']}}),encoding='utf-8')
+        selected=load_build(ROOT,custom)
+        (custom/'selected.h').write_text(registration_header(selected),encoding='utf-8')
+        probe=custom/'probe.cpp'
+        probe.write_text('#include "components/core/prakiva_component_registry.h"\n#include "selected.h"\n'
+            'bool probe(prakiva::ComponentRegistry &registry) {return prakiva::selected_build::registerDrivers(registry);}',encoding='utf-8')
+        subprocess.run([*common,'-c',str(probe),'-o',str(custom/'probe.o')],check=True)
+        subprocess.run([*common,'-c',str(drivers/'ExampleSensor.cpp'),'-o',str(custom/'sensor.o')],check=True)
     gpio=build/'gpio-drivers.exe'
     subprocess.run([*common,'-include',str(ROOT/'tools/tests/sensor-stubs/gpio_test_io.h'),
         *[str(ROOT/name) for name in ['src/components/drivers/prakiva_binary_actuator_driver.cpp','src/components/drivers/prakiva_pwm_actuator_driver.cpp','src/components/drivers/prakiva_gpio_sensor_driver.cpp','tools/tests/gpio_drivers_test.cpp']],'-o',str(gpio)],check=True)
@@ -73,6 +92,10 @@ def main():
         import runpy
         class BuildEnvironment:
             def __init__(self,name):self.name=name
+            def __getitem__(self,key):
+                from build_manifest import load_build
+                assert key=='PRAKIVA_BUILD_SELECTION'
+                return load_build(ROOT,ROOT/'products'/('aquarium' if self.name=='one' else 'bare'))
             def subst(self,value):return str(sandbox if value=='$PROJECT_DIR' else sandbox/('build-'+self.name))
             def GetProjectOption(self,name):
                 assert name=='custom_product_dir'
@@ -83,6 +106,7 @@ def main():
             folder=sandbox/'products'/name;folder.mkdir(parents=True)
             (folder/'product.json').write_bytes((ROOT/'products'/source/'product.json').read_bytes())
             (folder/'registration.cpp').write_text('// generator fixture')
+            (folder/'build.json').write_bytes((ROOT/'products'/source/'build.json').read_bytes())
             (folder/'release.json').write_text(json.dumps({'product_version':version,'release_sequence':sequence}))
             (folder/'ota_public.pem').write_bytes(pub.read_bytes())
             runpy.run_path(str(ROOT/'scripts/embed_product_spec.py'),init_globals={'env':BuildEnvironment(name),'Import':lambda name:None})

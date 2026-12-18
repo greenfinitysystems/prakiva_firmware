@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE svg
+  PUBLIC '-//W3C//DTD SVG 1.0//EN'
+  'http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd'>
+<svg width="511.27599999999995" height="218" preserveAspectRatio="xMinYMin meet" viewBox="0 0 511 218" xmlns="http://www.w3.org/2000/svg" version="1.0" fill-rule="evenodd" xmlns:xlink="http://www.w3.org/1999/xlink">
+	<title>...</title>
+	<desc>...</desc>
+	<clipPath id="clip">
+		<rect x="0" y="0" width="511.27599999999995" height="218"/>
+	</clipPath>
+	<g id="group" transform="scale(1,-1) translate(0,-218)" style="clip-path: url(#clip)">
+		<g transform="">
+			<rect x="0" y="145" width="130" height="48" rx="7" ry="7" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="51.524" y="173.0" style="font-family: NotoBold; font-size: 8px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,346) scale(1,-1)">Sensor</text>
+			<rect x="190" y="145" width="130" height="48" rx="7" ry="7" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="237.432" y="173.0" style="font-family: NotoBold; font-size: 8px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,346) scale(1,-1)">Function</text>
+			<rect x="380" y="145" width="130" height="48" rx="7" ry="7" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="427.008" y="173.0" style="font-family: NotoBold; font-size: 8px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,346) scale(1,-1)">Endpoint</text>
+			<rect x="0" y="45" width="130" height="48" rx="7" ry="7" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="47.376000000000005" y="73.0" style="font-family: NotoBold; font-size: 8px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,146) scale(1,-1)">Actuator</text>
+			<rect x="190" y="45" width="130" height="48" rx="7" ry="7" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="238.568" y="73.0" style="font-family: NotoBold; font-size: 8px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,146) scale(1,-1)">Channel</text>
+			<rect x="380" y="45" width="130" height="48" rx="7" ry="7" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="409.46" y="73.0" style="font-family: NotoBold; font-size: 8px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,146) scale(1,-1)">Procedure / Event</text>
+			<path d="M 130,169 L 190,169 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1.2;"/>
+			<polygon points="190 169, 185.6121 171.3971, 185.6121 166.6029" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="151.3144" y="174.0" style="font-family: Noto; font-size: 6.6px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,348) scale(1,-1)">reads</text>
+			<path d="M 380,169 L 320,169 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1.2;"/>
+			<polygon points="320 169, 324.3879 166.6029, 324.3879 171.3971" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="327.7679" y="174.0" style="font-family: Noto; font-size: 6.6px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,348) scale(1,-1)">cached source</text>
+			<path d="M 65,145 L 65,93 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1.2;"/>
+			<polygon points="65 93, 67.39713 97.38791, 62.60287 97.38791" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="56.849000000000004" y="124.0" style="font-family: Noto; font-size: 6.6px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,248) scale(1,-1)">input</text>
+			<path d="M 130,69 L 190,69 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1.2;"/>
+			<polygon points="190 69, 185.6121 71.39713, 185.6121 66.60287" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="140.5333" y="74.0" style="font-family: Noto; font-size: 6.6px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,148) scale(1,-1)">contains 1..*</text>
+			<path d="M 320,69 L 380,69 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1.2;"/>
+			<polygon points="380 69, 375.6121 71.39713, 375.6121 66.60287" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="326.8538" y="74.0" style="font-family: Noto; font-size: 6.6px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,148) scale(1,-1)">action / trigger</text>
+			<path d="M 255,145 L 255,93 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1.2;"/>
+			<polygon points="255 93, 257.3971 97.38791, 252.6029 97.38791" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="244.5753" y="124.0" style="font-family: Noto; font-size: 6.6px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,248) scale(1,-1)">source</text>
+		</g>
+	</g>
+</svg>

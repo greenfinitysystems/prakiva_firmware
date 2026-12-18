@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE svg
+  PUBLIC '-//W3C//DTD SVG 1.0//EN'
+  'http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd'>
+<svg width="511.27599999999995" height="278" preserveAspectRatio="xMinYMin meet" viewBox="0 0 511 278" xmlns="http://www.w3.org/2000/svg" version="1.0" fill-rule="evenodd" xmlns:xlink="http://www.w3.org/1999/xlink">
+	<title>...</title>
+	<desc>...</desc>
+	<clipPath id="clip">
+		<rect x="0" y="0" width="511.27599999999995" height="278"/>
+	</clipPath>
+	<g id="group" transform="scale(1,-1) translate(0,-278)" style="clip-path: url(#clip)">
+		<g transform="">
+			<rect x="5" y="184" width="220" height="83" rx="4" ry="4" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="74.1148" y="252" style="font-family: NotoBold; font-size: 8.2px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,504) scale(1,-1)">ComponentRegistry</text>
+			<path d="M 5,244 L 225,244 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<text x="11" y="232" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,464) scale(1,-1)">+ registerFactory / create / find</text>
+			<text x="11" y="222" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,444) scale(1,-1)">+ beginComponent / getStatus</text>
+			<text x="11" y="212" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,424) scale(1,-1)">- instances[32]; factories[16]</text>
+			<rect x="307" y="184" width="199" height="83" rx="4" ry="4" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="387.5311" y="257" style="font-family: Noto; font-size: 6.2px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,514) scale(1,-1)">&lt;&lt;abstract&gt;&gt;</text>
+			<text x="381.0062" y="244" style="font-family: NotoBold; font-size: 8.2px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,488) scale(1,-1)">IComponent</text>
+			<path d="M 307,237 L 506,237 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<text x="313" y="225" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,450) scale(1,-1)">+ configure / begin / status</text>
+			<polygon points="225 225, 230 228, 235 225, 230 222" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<path d="M 235,225 L 307,225 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<text x="249.75" y="230.0" style="font-family: Noto; font-size: 6.5px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,460) scale(1,-1)">owns 0..32</text>
+			<rect x="5" y="24" width="220" height="83" rx="4" ry="4" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="71.1784" y="97" style="font-family: Noto; font-size: 6.2px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,194) scale(1,-1)">&lt;&lt;struct / owned document&gt;&gt;</text>
+			<text x="78.3501" y="84" style="font-family: NotoBold; font-size: 8.2px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,168) scale(1,-1)">ProductDefinition</text>
+			<path d="M 5,77 L 225,77 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<text x="11" y="65" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,130) scale(1,-1)">+ document: JsonDocument</text>
+			<rect x="307" y="24" width="199" height="83" rx="4" ry="4" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="368.3085" y="92" style="font-family: NotoBold; font-size: 8.2px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,184) scale(1,-1)">CapabilityResolver</text>
+			<path d="M 307,84 L 506,84 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<text x="313" y="72" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,144) scale(1,-1)">+ initialize / resolve</text>
+			<text x="313" y="62" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,124) scale(1,-1)">- channel index[64]</text>
+			<path d="M 406,107 L 406,184 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<polygon points="406 184, 403.9093 180.5899, 408.0907 180.5899" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="393.273" y="151.5" style="font-family: Noto; font-size: 6.5px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,303) scale(1,-1)">borrows</text>
+			<path d="M 307,65 L 225,65 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<polygon points="225 65, 228.4101 62.90925, 228.4101 67.09075" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="253.273" y="71.0" style="font-family: Noto; font-size: 6.5px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,142) scale(1,-1)">borrows</text>
+			<text x="55" y="137" style="font-family: Noto; font-size: 7px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,274) scale(1,-1)">ComponentConfiguration: borrowed setup view passed to configure()</text>
+			<text x="3" y="280" style="font-family: Noto; font-size: 7px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,560) scale(1,-1)"></text>
+		</g>
+	</g>
+</svg>

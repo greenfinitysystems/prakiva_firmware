@@ -6,10 +6,8 @@
 #include "core/prakiva_time.h"
 #include "core/prakiva_ota.h"
 #include "core/prakiva_alerts.h"
-#include "components/core/prakiva_remote_http_transport.h"
-#include <WiFi.h>
+#include "transports/prakiva_endpoint_transport.h"
 #if defined(ARDUINO)
-#include "core/prakiva_ble.h"
 #include "scripting/prakiva_functions.h"
 #endif
 #include <cmath>
@@ -45,7 +43,12 @@ bool ResourceManager::fresh(const Entry &e)const {
     return endpointFresh(e.valid,uint64_t(esp_timer_get_time())/1000ULL,e.receivedAtMs,e.declaration["stale_after_seconds"]|0U);
 }
 JsonObjectConst ResourceManager::incomingDeclaration(const char *path)const {
-    if(_ready&&path)for(size_t i=0;i<_count;++i)if(_entries->values[i].direction==Direction::In&&strcmp(_entries->values[i].declaration["protocol"]|"","ble-json")&&!strcmp(_entries->values[i].declaration["path"]|"",path))return _entries->values[i].declaration;
+    if(!_ready||!path)return JsonObjectConst();
+    for(size_t i=0;i<_count;++i) {
+        const auto &entry=_entries->values[i];if(entry.direction!=Direction::In)continue;
+        const auto *transport=endpointTransportForProtocol(entry.declaration["protocol"]|"");
+        if(transport&&transport->httpRoutes&&!strcmp(entry.declaration["path"]|"",path))return entry.declaration;
+    }
     return JsonObjectConst();
 }
 const char *ResourceManager::submitCommand(const char *id,JsonVariantConst value,uint32_t &sequence,JsonVariantConst arguments) {
@@ -99,7 +102,6 @@ bool ResourceManager::reserveOutgoing(Entry &e) {
     xSemaphoreGive(_gate);return allowed;
 }
 void ResourceManager::runOut(Entry &e) {
-    const String protocol=e.declaration["protocol"].as<String>(),url=e.declaration["endpoint_uri"].as<String>();
     String request="{}",schema="{}";
     if(!e.declaration["request"].isNull()){request="";serializeJson(e.declaration["request"],request);}
     if(!e.declaration["arguments"].isNull()){schema="";serializeJson(e.declaration["arguments"],schema);}
@@ -120,24 +122,16 @@ void ResourceManager::runOut(Entry &e) {
         e.attempted=true;e.lastAttempt=millis();e.lastPoll=e.lastAttempt;e.polled=true;++e.attempts;
         e.state=e.commandStatus="RUNNING";
         xSemaphoreGive(e.mutex);
-        RemoteHttpResult result;const char *state="OFFLINE";
-        if(otaActivationPending()||otaTrialPending())state="OTA_BUSY";
-#if defined(ARDUINO)
-        else if(protocol=="ble-json") {
+        EndpointExchangeResult result;const char *state="OTA_BUSY";
+        if(!otaActivationPending()&&!otaTrialPending()) {
             uint32_t now=0;bool valid=getCurrentUnixTime(now);
-            result=executeBleRequest(e.declaration,debugRequest.isEmpty()?request:debugRequest,valid,now,arguments,schema);
-            state=result.dependencyUnavailable?"DEPENDENCY_UNAVAILABLE":"BLE_ERROR";
+            result=executeEndpointTransport({e.declaration,debugRequest.isEmpty()?request:debugRequest,valid,now,arguments,schema});
+            state=result.failureState;
         }
-#endif
-        else if(WiFi.status()==WL_CONNECTED) {
-            uint32_t now=0;bool timeValid=getCurrentUnixTime(now);
-            result=executeRemoteHttpRequest(protocol,url,debugRequest.isEmpty()?request:debugRequest,timeValid,now,nullptr,nullptr,arguments,schema);
-            state=result.dependencyUnavailable?"DEPENDENCY_UNAVAILABLE":"HTTP_ERROR";
-        }
-        const bool httpOk=result.httpCode>=200&&result.httpCode<300;
+        const bool transportOk=result.succeeded;
         JsonDocument next{psramJsonAllocator()};bool dataOk=false;
         const bool hasData=e.declaration["returns"].size()>0;
-        if(httpOk) {
+        if(transportOk) {
             state="AVAILABLE";
             if(hasData) {
                 JsonDocument response{psramJsonAllocator()};
@@ -145,14 +139,14 @@ void ResourceManager::runOut(Entry &e) {
                 if(!dataOk)state="INVALID_RESPONSE";
             }
         }
-        bool success=httpOk&&(!hasData||dataOk);
+        bool success=transportOk&&(!hasData||dataOk);
         xSemaphoreTake(e.mutex,portMAX_DELAY);
         // An old-link completion cannot restore a cache or acknowledgement after loss.
         if(connectionGeneration!=e.connectionGeneration){success=false;dataOk=false;state="CONNECTION_CHANGED";}
-        e.state=state;e.httpCode=result.httpCode;e.valid=dataOk;e.busy=false;
+        e.state=state;e.httpCode=result.statusCode;e.valid=dataOk;e.busy=false;
         e.commandStatus=success?"SUCCEEDED":"FAILED";
         if(!e.automatic){e.completedSequence=e.sequence;e.completedSuccess=success;}
-        ++(success?e.successes:e.failures);if(result.httpCode==-11)++e.timeouts;
+        ++(success?e.successes:e.failures);if(result.timedOut)++e.timeouts;
         e.lastDuration=millis()-e.lastAttempt;e.maxDuration=std::max(e.maxDuration,e.lastDuration);
         if(success){e.succeeded=true;e.lastSuccess=millis();}
         if(dataOk){e.receivedSample=true;e.values=std::move(next);e.receivedAtMs=uint64_t(esp_timer_get_time())/1000ULL;if(!getCurrentUnixTime(e.sampleTime))e.sampleTime=0;++e.sampleSequence;}
@@ -173,11 +167,13 @@ void ResourceManager::retireIncoming(JsonObjectConst configuration) {
         xSemaphoreGive(e.mutex);
     }
 }
-int ResourceManager::admitIncoming(const char *path,uint32_t &retryMs) {
-    retryMs=0;
-    if(_debugPaused)return 423;
-    for(size_t i=0;i<_count;++i) {
-        Entry &e=_entries->values[i];if(e.direction!=Direction::In||!path||strcmp(e.declaration["path"]|"",path))continue;
+int ResourceManager::admitIncoming(const char *path,uint32_t &retryMs){
+ retryMs=0;if(_debugPaused)return 423;
+ for(size_t i=0;i<_count;++i){Entry &e=_entries->values[i];if(e.direction==Direction::In&&path&&!strcmp(e.declaration["path"]|"",path))return admitEntry(e,retryMs);}
+ return 404;
+}
+int ResourceManager::admitEntry(Entry &e,uint32_t &retryMs){
+ retryMs=0;if(_debugPaused)return 423;
         if(!e.mutex||!_gate)return 503;
         if(otaActivationPending()||otaTrialPending())return 503;
         if(e.retired)return 410;
@@ -188,22 +184,30 @@ int ResourceManager::admitIncoming(const char *path,uint32_t &retryMs) {
         if(xSemaphoreTake(e.mutex,0)!=pdTRUE){xSemaphoreGive(_gate);return 503;}
         _lastIn=now;_receivedIn=true;e.lastAttempt=now;e.attempted=true;++e.attempts;
         xSemaphoreGive(e.mutex);xSemaphoreGive(_gate);return 0;
-    }
-    return 404;
 }
-int ResourceManager::receive(const char *path,const char *protocol,const char *key,const String &body,JsonDocument &response,uint32_t &retryMs,bool admitted) {
-    response.clear();retryMs=0;
-    const auto fail=[&](int code,const char *message){response["error"]=message;return code;};
-    if(_debugPaused)return fail(423,"DEBUG_ACTIVE");
-    for(size_t i=0;i<_count;++i) {
-        Entry &e=_entries->values[i];if(e.direction!=Direction::In||!path||strcmp(e.declaration["path"]|"",path))continue;
+int ResourceManager::receive(const char *path,const char *protocol,const char *key,const String &body,JsonDocument &response,uint32_t &retryMs,bool admitted){
+ response.clear();retryMs=0;
+ for(size_t i=0;i<_count;++i){Entry &e=_entries->values[i];if(e.direction==Direction::In&&path&&!strcmp(e.declaration["path"]|"",path))return receiveEntry(e,protocol,key,body,response,retryMs,admitted,false);}
+ response["error"]="NOT_FOUND";return 404;
+}
+int ResourceManager::receiveTransport(const char *id,const char *protocol,const String &body,JsonDocument &response,uint32_t &retryMs){
+ response.clear();retryMs=0;
+ const auto *transport=endpointTransportForProtocol(protocol);
+ if(!transport||!transport->compiled||transport->httpRoutes){response["error"]="INVALID_TRANSPORT";return 400;}
+ for(size_t i=0;i<_count;++i){Entry &e=_entries->values[i];if(e.direction==Direction::In&&id&&!strcmp(e.id,id))return receiveEntry(e,protocol,"",body,response,retryMs,false,true);}
+ response["error"]="NOT_FOUND";return 404;
+}
+int ResourceManager::receiveEntry(Entry &e,const char *protocol,const char *key,const String &body,JsonDocument &response,uint32_t &retryMs,bool admitted,bool authenticated){
+ response.clear();retryMs=0;
+ const auto fail=[&](int code,const char *message){response["error"]=message;return code;};
+ if(_debugPaused)return fail(423,"DEBUG_ACTIVE");
         if(strcmp(e.declaration["protocol"]|"",protocol))return fail(405,"METHOD_NOT_ALLOWED");
-        if(!admitted){const int code=admitIncoming(path,retryMs);if(code)return fail(code,code==429?"FLOOD_CONTROL":code==410?"ENDPOINT_RETIRED":"ENDPOINT_UNAVAILABLE");}
+        if(!admitted){const int code=admitEntry(e,retryMs);if(code)return fail(code,code==429?"FLOOD_CONTROL":code==410?"ENDPOINT_RETIRED":"ENDPOINT_UNAVAILABLE");}
         if(e.retired)return fail(410,"ENDPOINT_RETIRED");
         const uint32_t now=millis();
         if(xSemaphoreTake(e.mutex,0)!=pdTRUE)return fail(503,"BUSY");
         const auto reject=[&](int code,const char *reason){++e.failures;e.httpCode=code;e.lastDuration=millis()-e.lastAttempt;e.maxDuration=std::max(e.maxDuration,e.lastDuration);xSemaphoreGive(e.mutex);return fail(code,reason);};
-        if(!endpointSecretMatches(e.declaration["secret_key"]|"",key))return reject(401,"UNAUTHENTICATED");
+        if(!authenticated&&!endpointSecretMatches(e.declaration["secret_key"]|"",key))return reject(401,"UNAUTHENTICATED");
         if(body.length()>ENDPOINT_BODY_LIMIT)return reject(413,"PAYLOAD_TOO_LARGE");
         JsonDocument input{psramJsonAllocator()},next{psramJsonAllocator()};
         if(deserializeJson(input,body,DeserializationOption::NestingLimit(4))||!input.is<JsonObject>()||!endpointValues(e.declaration["returns"],input.as<JsonObjectConst>(),next,true))return reject(400,"INVALID_BUSINESS_DATA");
@@ -219,8 +223,6 @@ int ResourceManager::receive(const char *path,const char *protocol,const char *k
         e.lastDuration=millis()-e.lastAttempt;e.maxDuration=std::max(e.maxDuration,e.lastDuration);
         response.set(e.declaration["response"].as<JsonObjectConst>());for(JsonPairConst field:functionResponse.as<JsonObjectConst>())response[field.key()].set(field.value());response["accepted"]=true;response["sample_sequence"]=e.sampleSequence;
         xSemaphoreGive(e.mutex);return 200;
-    }
-    return fail(404,"NOT_FOUND");
 }
 bool ResourceManager::outBusy()const {
     for(size_t i=0;i<_count;++i){const Entry &e=_entries->values[i];if(e.direction!=Direction::Out||!e.mutex)continue;
@@ -320,10 +322,11 @@ bool ResourceManager::copyValues(const char *id,JsonDocument &target,uint32_t *t
         xSemaphoreGive(e.mutex);return ok;}
     return false;
 }
-void ResourceManager::invalidateBleConnection(const char *connectionId) {
-    if(!_ready||!connectionId)return;
+void ResourceManager::invalidateTransportConnection(const char *transportId,const char *connectionId) {
+    if(!_ready||!transportId||!connectionId)return;
     for(size_t i=0;i<_count;++i){Entry &e=_entries->values[i];
-        if(e.direction!=Direction::Out||!e.mutex||strcmp(e.declaration["protocol"]|"","ble-json")||strcmp(e.declaration["ble"]["connection_id"]|"",connectionId))continue;
+        const auto *transport=endpointTransportForProtocol(e.declaration["protocol"]|"");
+        if(!e.mutex||!transport||strcmp(transport->id,transportId)||!*transport->connectionField||strcmp(e.declaration[transport->connectionField]["connection_id"]|"",connectionId))continue;
         xSemaphoreTake(e.mutex,portMAX_DELAY);
         ++e.connectionGeneration;e.valid=false;e.completedSuccess=false;
         // Cancel work which has not started; the owner must reassert its current intent.

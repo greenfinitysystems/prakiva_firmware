@@ -1,0 +1,19 @@
+{
+  "production_engine": "src/scripting/prakiva_lua_engine.cpp",
+  "example_sha256": {
+    "blink.lua": "999f206d61bbd287b4260af1ab32eff9c8fe23d24cff84134364be09718de939",
+    "boolean_command.lua": "b81fc8a82063fe256fc66be276fda74eb9f2d82b5adec3ac414ad310a5783048",
+    "combine_sensors.lua": "ae795c93daaa801c4033afdd4d756d0f109776dd6d00c9b5886478ee2082276e",
+    "constant.lua": "f9926dd941f55b752a756b7bc8e9144b77dfa74877322c22ec968b2d01bcd9c9",
+    "endpoint_command.lua": "2af98394bd55f513250dd7f2c3d12a85da4cca440099afbd8dbdee0e641f3eaf",
+    "notify.lua": "5454f22e18107996a31f2e19f0b12f35bbd07334ccd138583d53d9f7333391b2",
+    "remote_environment.lua": "78dd3b0bc4f452b61725fc46c844ae8c68d0b13ea238bb0b2c9167d19e30aed3",
+    "wait_for_request.lua": "f533e2a4bcfca976c76e5be9243a80a13ff2d94ebf54107716920f67c53744b6",
+    "water_volume.lua": "6c542820be13084a61e53ac6cb61947a7dd13cfc62ffcbdb8edb946a5241eaff",
+    "working_window.lua": "7334623f460700f6610fc1a228745be6e3276027b277969ae898394ecbf27780"
+  },
+  "exit_code": 0,
+  "stdout": "14 example cases passed through production Lua sandbox; hardware/transport callbacks synthetic.\n",
+  "stderr": "",
+  "scope": "Synthetic host only; no GPIO, network, declaration admission or on-device timing qualification."
+}

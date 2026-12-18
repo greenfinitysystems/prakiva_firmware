@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE svg
+  PUBLIC '-//W3C//DTD SVG 1.0//EN'
+  'http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd'>
+<svg width="511.27599999999995" height="278" preserveAspectRatio="xMinYMin meet" viewBox="0 0 511 278" xmlns="http://www.w3.org/2000/svg" version="1.0" fill-rule="evenodd" xmlns:xlink="http://www.w3.org/1999/xlink">
+	<title>...</title>
+	<desc>...</desc>
+	<clipPath id="clip">
+		<rect x="0" y="0" width="511.27599999999995" height="278"/>
+	</clipPath>
+	<g id="group" transform="scale(1,-1) translate(0,-278)" style="clip-path: url(#clip)">
+		<g transform="">
+			<rect x="100" y="16" width="321.27599999999995" height="246" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: none; fill-rule: evenodd;"/>
+			<text x="112" y="247" style="font-family: NotoBold; font-size: 8px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,494) scale(1,-1)">Prakiva app + controller</text>
+			<circle cx="40" cy="166" r="5" style="stroke: rgb(14%,17%,18%); stroke-linecap: butt; stroke-width: 1; fill: none; fill-rule: evenodd;"/>
+			<path d="M 40,161 L 40,142 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<path d="M 31,155 L 49,155 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<path d="M 40,142 L 32,129 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<path d="M 40,142 L 48,129 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<text x="28.261" y="116" style="font-family: NotoBold; font-size: 7px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,232) scale(1,-1)">Owner</text>
+			<ellipse cx="210.0" cy="213.0" rx="60.0" ry="20.0" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="184.7179" y="216" style="font-family: Noto; font-size: 7.4px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,432) scale(1,-1)">Adopt / sign in</text>
+			<path d="M 51,150 L 150,213 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<ellipse cx="210.0" cy="145.0" rx="60.0" ry="20.0" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="180.7552" y="148" style="font-family: Noto; font-size: 7.4px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,296) scale(1,-1)">Configure model</text>
+			<path d="M 51,150 L 150,145 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<ellipse cx="210.0" cy="74.0" rx="60.0" ry="20.0" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="182.9197" y="77" style="font-family: Noto; font-size: 7.4px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,154) scale(1,-1)">Inspect / report</text>
+			<path d="M 51,150 L 150,74 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<ellipse cx="345.0" cy="213.0" rx="60.0" ry="20.0" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="319.0815" y="216" style="font-family: Noto; font-size: 7.4px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,432) scale(1,-1)">Run procedure</text>
+			<path d="M 51,150 L 285,213 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<ellipse cx="345.0" cy="74.0" rx="60.0" ry="20.0" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="321.3977" y="77" style="font-family: Noto; font-size: 7.4px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,154) scale(1,-1)">Debug model</text>
+			<path d="M 51,150 L 285,74 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<text x="116" y="29" style="font-family: Noto; font-size: 6.9px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,58) scale(1,-1)">Protected operations require a valid owner session.</text>
+		</g>
+	</g>
+</svg>

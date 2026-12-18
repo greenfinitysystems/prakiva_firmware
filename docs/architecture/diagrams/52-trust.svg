@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE svg
+  PUBLIC '-//W3C//DTD SVG 1.0//EN'
+  'http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd'>
+<svg width="511.27599999999995" height="218" preserveAspectRatio="xMinYMin meet" viewBox="0 0 511 218" xmlns="http://www.w3.org/2000/svg" version="1.0" fill-rule="evenodd" xmlns:xlink="http://www.w3.org/1999/xlink">
+	<title>...</title>
+	<desc>...</desc>
+	<clipPath id="clip">
+		<rect x="0" y="0" width="511.27599999999995" height="218"/>
+	</clipPath>
+	<g id="group" transform="scale(1,-1) translate(0,-218)" style="clip-path: url(#clip)">
+		<g transform="">
+			<rect x="11.0" y="186" width="98.0" height="28" rx="7" ry="7" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="39.628" y="204.0" style="font-family: NotoBold; font-size: 8px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,408) scale(1,-1)">Developer</text>
+			<path d="M 60,182 L 60,9 Z" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; stroke-dasharray: 3, 3;"/>
+			<rect x="141.42533333333333" y="186" width="98.0" height="28" rx="7" ry="7" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="177.66133333333332" y="204.0" style="font-family: NotoBold; font-size: 8px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,408) scale(1,-1)">Signer</text>
+			<path d="M 190.425333,182 L 190.425333,9 Z" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; stroke-dasharray: 3, 3;"/>
+			<rect x="271.85066666666665" y="186" width="98.0" height="28" rx="7" ry="7" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="289.69066666666663" y="204.0" style="font-family: NotoBold; font-size: 8px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,408) scale(1,-1)">Installed image</text>
+			<path d="M 320.850667,182 L 320.850667,9 Z" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; stroke-dasharray: 3, 3;"/>
+			<rect x="402.276" y="186" width="98.0" height="28" rx="7" ry="7" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="428.736" y="204.0" style="font-family: NotoBold; font-size: 8px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,408) scale(1,-1)">New image</text>
+			<path d="M 451.276,182 L 451.276,9 Z" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; stroke-dasharray: 3, 3;"/>
+			<rect x="187.42533333333333" y="164" width="6.0" height="12" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<path d="M 60,170 L 190.425333,170 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1.2;"/>
+			<polygon points="190.4253 170, 186.0374 172.3971, 186.0374 167.6029" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="77.60356666666667" y="175.0" style="font-family: Noto; font-size: 6.6px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,350) scale(1,-1)">private key + manifest + binary</text>
+			<rect x="448.276" y="141" width="6.0" height="12" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<path d="M 190.425333,147 L 451.276,147 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1.2;"/>
+			<polygon points="451.276 147, 446.8881 149.3971, 446.8881 144.6029" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="284.54406666666665" y="152.0" style="font-family: Noto; font-size: 6.6px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,304) scale(1,-1)">signed release package</text>
+			<rect x="317.85066666666665" y="118" width="6.0" height="12" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<path d="M 451.276,124 L 320.850667,124 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1.2;"/>
+			<polygon points="320.8507 124, 325.2386 121.6029, 325.2386 126.3971" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="356.6900333333333" y="129.0" style="font-family: Noto; font-size: 6.6px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,258) scale(1,-1)">transport to device</text>
+			<path d="M 320.850667,101 L 338.850667,101 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1;"/>
+			<path d="M 338.850667,94 L 320.850667,94 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1.2;"/>
+			<polygon points="320.8507 94, 325.2386 91.60287, 325.2386 96.39713" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="342.85066666666665" y="97" style="font-family: Noto; font-size: 7px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,194) scale(1,-1)">embedded public key verifies</text>
+			<rect x="448.276" y="72" width="6.0" height="12" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<path d="M 320.850667,78 L 451.276,78 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1.2;"/>
+			<polygon points="451.276 78, 446.8881 80.39713, 446.8881 75.60287" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="335.88683333333336" y="83.0" style="font-family: Noto; font-size: 6.6px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,166) scale(1,-1)">check product / sequence / hash</text>
+			<rect x="448.276" y="49" width="6.0" height="12" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<path d="M 320.850667,55 L 451.276,55 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1.2;"/>
+			<polygon points="451.276 55, 446.8881 57.39713, 446.8881 52.60287" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="356.48543333333333" y="60.0" style="font-family: Noto; font-size: 6.6px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,120) scale(1,-1)">commit + trial boot</text>
+		</g>
+	</g>
+</svg>

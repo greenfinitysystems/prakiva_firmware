@@ -1,0 +1,1 @@
+Welcome to Prakiva. This presentation explores a practical question: how much infrastructure does a small automation system really need? We will look at a platform that brings local control, smartphone configuration, and engineering tools together, and consider where it could fit in your organisation.

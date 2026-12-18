@@ -1,6 +1,8 @@
+#include "core/prakiva_recovery.h"
+#include "core/prakiva_build_manifest.h"
 #include "core/prakiva_log.h"
 #include "core/prakiva_debug.h"
-#include "core/prakiva_ble.h"
+#include "transports/prakiva_endpoint_transport.h"
 #include "scripting/prakiva_procedures.h"
 #include "product/prakiva_channel_contract.h"
 #include "product/prakiva_endpoint_contract.h"
@@ -94,6 +96,7 @@ namespace prakiva
 
             JsonObject data = response["data"].to<JsonObject>();
             data["device_id"] = getDeviceId();
+            data["recovery_active"] = recoveryActive();
             data["product"] = device.productName;
             data["firmware_version"] = device.firmwareVersion;
             data["firmware_build"] = device.firmwareBuild;
@@ -157,8 +160,9 @@ namespace prakiva
             operations["start_procedure"] = true;
             operations["cancel_procedure"] = true;
             operations["prepare_configuration"] = true;
-            for(const char *op:{"get_ble_status","start_ble_scan","test_ble_connection"})operations[op]=true;
-            data["ble_capabilities"]["contract_version"]=1;data["ble_capabilities"]["max_connections"]=2;data["ble_capabilities"]["max_message_bytes"]=512;
+            for(const char *op:{"get_recovery_status","export_recovery_configuration","repair_configuration"})operations[op]=true;
+            data["recovery_contract_version"]=1;
+            appendEndpointTransportCapabilities(data);
             operations["get_resources"] = true;
             operations["get_resource"] = true;
             operations["invoke_resource"] = true;
@@ -203,6 +207,7 @@ namespace prakiva
             appendFunctionCapabilities(data["function_capabilities"].to<JsonObject>());
             if (capabilityProjection["user_resource_capabilities"].is<JsonObjectConst>())
                 data["user_resource_capabilities"].set(capabilityProjection["user_resource_capabilities"]);
+            JsonDocument build{psramJsonAllocator()};if(!deserializeJson(build,BUILD_MANIFEST))data["build"].set(build);
             data["product_contract_version"] = 3;
             for (const char *key : {"specification", "resources", "services", "components", "procedures", "hardware_capabilities"}) data[key].set(capabilityProjection[key]);
 
@@ -868,6 +873,7 @@ namespace prakiva
             JsonObject data = response["data"].to<JsonObject>();
             data["device_id"] = getDeviceId();
             data["session_valid"] = isOwnerSessionValid(tokenValue.as<String>());
+            data["recovery_active"] = recoveryActive();
             String output;
             serializeJson(response, output);
             return output;
@@ -1150,11 +1156,41 @@ namespace prakiva
                 "The requested protocol version is not supported.");
         }
 
-        if(operation=="get_ble_status"||operation=="start_ble_scan"||operation=="test_ble_connection"){
+        if(!recoveryOperationAllowed(operation)){
+            String authError;if(!requireOwnerSession(requestId,request,authError))return authError;
+            return makeErrorResponse(requestId,"CONTROLLER_RECOVERY_REQUIRED","Automation is stopped. Open controller recovery to inspect and repair the configuration.");
+        }
+        if(operation=="get_recovery_status"||operation=="export_recovery_configuration"||operation=="repair_configuration"){
             String authError;if(!requireOwnerSession(requestId,request,authError))return authError;
             JsonDocument response{psramJsonAllocator()};response["request_id"]=requestId;response["protocol_version"]=PROTOCOL_VERSION;response["status"]="ok";
-            if(const char *error=bleOperation(operation,request.as<JsonObjectConst>(),response["data"].to<JsonObject>()))return makeErrorResponse(requestId,error,"BLE operation could not complete.");
-            if(response.overflowed())return makeErrorResponse(requestId,"OUT_OF_MEMORY","BLE response allocation failed");
+            JsonObject data=response["data"].to<JsonObject>();
+            if(operation=="export_recovery_configuration"){
+                if(!request["location"].is<const char*>()||(request["location"]!="active"&&request["location"]!="archive"))return makeErrorResponse(requestId,"INVALID_REQUEST","Choose active or archive configuration");
+                String raw,error;if(!exportRecoveryConfiguration(request["location"]=="archive",raw,error))return makeErrorResponse(requestId,"RECOVERY_EXPORT_FAILED",error.c_str());
+                data["device_id"]=getDeviceId();data["location"].set(request["location"]);data["raw_record"]=raw;data["bytes"]=raw.length();
+            }else{
+                if(operation=="repair_configuration"){
+                    if(!recoveryActive())return makeErrorResponse(requestId,"RECOVERY_NOT_ACTIVE","Repair is available only while automation is stopped in Recovery Mode");
+                    if(otaInterlockPhase()!=OtaInterlockPhase::Normal||controllerRebootPending())return makeErrorResponse(requestId,"CONTROLLER_BUSY","Wait for the current administrative operation");
+                    if(!request["expected_revision"].is<uint32_t>()||request["expected_revision"].as<uint32_t>()!=configurationRevision())return makeErrorResponse(requestId,"CONFIGURATION_CONFLICT","Refresh recovery status before repairing");
+                    if(!request["confirmation"].is<const char*>()||request["confirmation"]!="REPAIR USER CONFIGURATION")return makeErrorResponse(requestId,"CONFIRMATION_REQUIRED","Explicit repair confirmation required");
+                    String error;bool ok=false;
+                    if(request["action"]=="clear_user_configuration")ok=clearUserConfigurationForRecovery(error);
+                    else if(request["action"]=="bypass_once")ok=bypassUserConfigurationOnce(error);
+                    else return makeErrorResponse(requestId,"INVALID_REQUEST","Choose clear_user_configuration or bypass_once");
+                    if(!ok)return makeErrorResponse(requestId,"RECOVERY_REPAIR_FAILED",error.c_str());
+                    data["reboot_required"]=true;data["automation_stopped"]=true;
+                }
+                appendRecoveryStatus(data);
+            }
+            if(response.overflowed())return makeErrorResponse(requestId,"OUT_OF_MEMORY","Recovery response allocation failed");
+            String output;const size_t bytes=measureJson(response);if(!output.reserve(bytes+1)||serializeJson(response,output)!=bytes)return makeErrorResponse(requestId,"OUT_OF_MEMORY","Recovery response could not be serialized completely");return output;
+        }
+        if(endpointTransportForOperation(operation.c_str())){
+            String authError;if(!requireOwnerSession(requestId,request,authError))return authError;
+            JsonDocument response{psramJsonAllocator()};response["request_id"]=requestId;response["protocol_version"]=PROTOCOL_VERSION;response["status"]="ok";
+            if(const char *error=endpointTransportOperation(operation,request.as<JsonObjectConst>(),response["data"].to<JsonObject>()))return makeErrorResponse(requestId,error,"Transport operation could not complete.");
+            if(response.overflowed())return makeErrorResponse(requestId,"OUT_OF_MEMORY","Transport response allocation failed");
             String output;serializeJson(response,output);return output;
         }
         if(operation=="enter_debug"||operation=="exit_debug"||operation=="get_debug"||operation=="debug_heartbeat"||operation=="debug_acquire"||operation=="debug_override"||operation=="debug_reset"||operation=="debug_evaluate"||operation=="debug_fetch"){

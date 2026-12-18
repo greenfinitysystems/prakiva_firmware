@@ -1,0 +1,227 @@
+{
+  "captures": [
+    {
+      "file": "home.png",
+      "route": "/home",
+      "kind": "Actual app UI with synthetic controller responses",
+      "skin": "default"
+    },
+    {
+      "file": "dashboard.png",
+      "route": "/controller-dashboard",
+      "kind": "Actual app UI with synthetic controller responses",
+      "skin": "default"
+    },
+    {
+      "file": "controls.png",
+      "route": "/controls-configuration",
+      "kind": "Actual app UI with synthetic controller responses",
+      "skin": "default"
+    },
+    {
+      "file": "resources.png",
+      "route": "/resources",
+      "kind": "Actual app UI with synthetic controller responses",
+      "skin": "default"
+    },
+    {
+      "file": "connectivity.png",
+      "route": "/connectivity",
+      "kind": "Actual app UI with synthetic controller responses",
+      "skin": "default"
+    },
+    {
+      "file": "wifi.png",
+      "route": "/wifi-configuration",
+      "kind": "Actual app UI with synthetic controller responses",
+      "skin": "default"
+    },
+    {
+      "file": "time.png",
+      "route": "/time-configuration",
+      "kind": "Actual app UI with synthetic controller responses",
+      "skin": "default"
+    },
+    {
+      "file": "timing.png",
+      "route": "/system-timing",
+      "kind": "Actual app UI with synthetic controller responses",
+      "skin": "default"
+    },
+    {
+      "file": "diagnostics.png",
+      "route": "/controller-diagnostics",
+      "kind": "Actual app UI with synthetic controller responses",
+      "skin": "default"
+    },
+    {
+      "file": "diagnostics-system.png",
+      "route": "/controller-diagnostics",
+      "kind": "Actual app UI with synthetic controller responses",
+      "skin": "default"
+    },
+    {
+      "file": "reports.png",
+      "route": "/controller-reports",
+      "kind": "Actual app UI with synthetic controller responses",
+      "skin": "default"
+    },
+    {
+      "file": "maintenance.png",
+      "route": "/controller-maintenance",
+      "kind": "Actual app UI with synthetic controller responses",
+      "skin": "default"
+    },
+    {
+      "file": "firmware.png",
+      "route": "/controller-firmware-update",
+      "kind": "Actual app UI with synthetic controller responses",
+      "skin": "default"
+    },
+    {
+      "file": "login.png",
+      "route": "/controller-login",
+      "kind": "Actual app UI with synthetic controller responses",
+      "skin": "default"
+    },
+    {
+      "file": "owner.png",
+      "route": "/controller-claim",
+      "kind": "Actual app UI with synthetic controller responses",
+      "skin": "default"
+    },
+    {
+      "file": "resources-functions.png",
+      "route": "/resources",
+      "kind": "Actual app UI with synthetic controller responses",
+      "skin": "default"
+    },
+    {
+      "file": "editor-functions.png",
+      "route": "/resources",
+      "kind": "Actual app UI with synthetic controller responses",
+      "skin": "default"
+    },
+    {
+      "file": "resources-procedures.png",
+      "route": "/resources",
+      "kind": "Actual app UI with synthetic controller responses",
+      "skin": "default"
+    },
+    {
+      "file": "editor-procedures.png",
+      "route": "/resources",
+      "kind": "Actual app UI with synthetic controller responses",
+      "skin": "default"
+    },
+    {
+      "file": "resources-events.png",
+      "route": "/resources",
+      "kind": "Actual app UI with synthetic controller responses",
+      "skin": "default"
+    },
+    {
+      "file": "editor-events.png",
+      "route": "/resources",
+      "kind": "Actual app UI with synthetic controller responses",
+      "skin": "default"
+    },
+    {
+      "file": "editor-endpoint.png",
+      "route": "/resources",
+      "kind": "Actual app UI with synthetic controller responses",
+      "skin": "default"
+    },
+    {
+      "file": "home-instrument.png",
+      "route": "/home",
+      "kind": "Actual app UI with synthetic controller responses",
+      "skin": "instrument"
+    },
+    {
+      "file": "home-digital.png",
+      "route": "/home",
+      "kind": "Actual app UI with synthetic controller responses",
+      "skin": "digital"
+    },
+    {
+      "file": "home-aurora.png",
+      "route": "/home",
+      "kind": "Actual app UI with synthetic controller responses",
+      "skin": "aurora"
+    },
+    {
+      "file": "sensor-default.png",
+      "route": "/sensor-detail/water_temperature/value",
+      "kind": "Actual app UI with synthetic controller responses",
+      "skin": "default"
+    },
+    {
+      "file": "sensor-instrument.png",
+      "route": "/sensor-detail/water_temperature/value",
+      "kind": "Actual app UI with synthetic controller responses",
+      "skin": "instrument"
+    },
+    {
+      "file": "curve.png",
+      "route": "/control-editor/lighting",
+      "kind": "Actual app UI with synthetic controller responses",
+      "skin": "instrument"
+    },
+    {
+      "file": "curve-switch.png",
+      "route": "/control-editor/lighting",
+      "kind": "Actual app UI with synthetic controller responses",
+      "skin": "instrument"
+    },
+    {
+      "file": "controls-sensors.png",
+      "route": "/controls-configuration",
+      "kind": "Actual app UI with synthetic controller responses",
+      "skin": "default"
+    },
+    {
+      "file": "mqtt.png",
+      "route": "/connectivity",
+      "kind": "Actual app UI with synthetic controller responses; development update 17 December 2026",
+      "skin": "default",
+      "capture_source": "..\\prakiva_app\\node_modules\\.cache\\mqtt-ui\\default-390.png"
+    },
+    {
+      "file": "mqtt-in.png",
+      "route": "/resources",
+      "kind": "Actual app UI with synthetic controller responses; development update 17 December 2026",
+      "skin": "default",
+      "capture_source": "..\\prakiva_app\\node_modules\\.cache\\mqtt-ui\\endpoint-in.png"
+    },
+    {
+      "file": "mqtt-out.png",
+      "route": "/resources",
+      "kind": "Actual app UI with synthetic controller responses; development update 17 December 2026",
+      "skin": "default",
+      "capture_source": "..\\prakiva_app\\node_modules\\.cache\\mqtt-ui\\endpoint-out.png"
+    },
+    {
+      "file": "hardware.png",
+      "route": "/controller-dashboard",
+      "kind": "Actual app UI with synthetic controller responses; development update 17 December 2026",
+      "skin": "default",
+      "capture_source": "..\\prakiva_app\\node_modules\\.cache\\hardware-ui\\default-light-390.png"
+    },
+    {
+      "file": "quick-start.png",
+      "route": "/quick-start",
+      "kind": "Actual app UI with synthetic controller responses; development update 17 December 2026",
+      "skin": "default",
+      "capture_source": "..\\prakiva_app\\node_modules\\.cache\\quick-start-ui\\default-390-hub.png"
+    },
+    {
+      "file": "scripting.png",
+      "route": "/resources",
+      "kind": "Actual app UI with synthetic controller responses; development update 17 December 2026",
+      "skin": "default",
+      "capture_source": "..\\prakiva_app\\node_modules\\.cache\\scripting-ui\\default-390-function.png"
+    }
+  ],
+  "errors": []
+}

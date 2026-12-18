@@ -1,0 +1,7 @@
+The latest connectivity addition is optional native M Q T T support.
+
+An incoming endpoint subscribes to a broker topic and caches validated information. An outgoing endpoint publishes structured arguments. Existing sensors, functions, events, and policies continue using the same model.
+
+A broker can run on the local network, so internet or cloud access is not required. M Q T T integration does require that broker.
+
+The first implementation uses best-effort delivery, verified encrypted connections when configured, and no offline command replay. Feedback is still needed to confirm physical results. Real broker and connection testing remains part of commissioning.

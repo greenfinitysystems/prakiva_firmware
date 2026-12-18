@@ -3,7 +3,7 @@
 #endif
 #include <cassert>
 #include <vector>
-#include "drivers/prakiva_dht11_sensor_driver.h"
+#include "components/drivers/prakiva_dht11_sensor_driver.h"
 #include "components/core/prakiva_component_configuration.h"
 HostSerial Serial;
 struct Segment{uint32_t end;int level;};

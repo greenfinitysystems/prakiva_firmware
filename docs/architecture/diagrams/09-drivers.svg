@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE svg
+  PUBLIC '-//W3C//DTD SVG 1.0//EN'
+  'http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd'>
+<svg width="511.27599999999995" height="218" preserveAspectRatio="xMinYMin meet" viewBox="0 0 511 218" xmlns="http://www.w3.org/2000/svg" version="1.0" fill-rule="evenodd" xmlns:xlink="http://www.w3.org/1999/xlink">
+	<title>...</title>
+	<desc>...</desc>
+	<clipPath id="clip">
+		<rect x="0" y="0" width="511.27599999999995" height="218"/>
+	</clipPath>
+	<g id="group" transform="scale(1,-1) translate(0,-218)" style="clip-path: url(#clip)">
+		<g transform="">
+			<rect x="177" y="150" width="158" height="58" rx="7" ry="7" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="228.7" y="188.0" style="font-family: NotoBold; font-size: 8px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,376) scale(1,-1)">&lt;&lt;interface&gt;&gt;</text>
+			<text x="231.128" y="177.0" style="font-family: NotoBold; font-size: 8px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,354) scale(1,-1)">IComponent</text>
+			<text x="217.559" y="159" style="font-family: Noto; font-size: 6.5px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,318) scale(1,-1)">configure / begin / status</text>
+			<rect x="30" y="37" width="175" height="70" rx="7" ry="7" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="90.2" y="81.0" style="font-family: NotoBold; font-size: 8px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,162) scale(1,-1)">&lt;&lt;interface&gt;&gt;</text>
+			<text x="90.01599999999999" y="70.0" style="font-family: NotoBold; font-size: 8px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,140) scale(1,-1)">ISensorDriver</text>
+			<text x="98.7605" y="46" style="font-family: Noto; font-size: 6.5px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,92) scale(1,-1)">update / get</text>
+			<rect x="305" y="37" width="175" height="70" rx="7" ry="7" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="365.2" y="81.0" style="font-family: NotoBold; font-size: 8px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,162) scale(1,-1)">&lt;&lt;interface&gt;&gt;</text>
+			<text x="360.868" y="70.0" style="font-family: NotoBold; font-size: 8px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,140) scale(1,-1)">IActuatorDriver</text>
+			<text x="353.71125" y="46" style="font-family: Noto; font-size: 6.5px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,92) scale(1,-1)">set / update / retire / safe</text>
+			<path d="M 118,107 L 215,143 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1;"/>
+			<polygon points="215 150, 210 140, 220 140" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1; fill: rgb(96%,96%,94%); fill-rule: evenodd;"/>
+			<path d="M 392,107 L 296,143 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1;"/>
+			<polygon points="296 150, 291 140, 301 140" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1; fill: rgb(96%,96%,94%); fill-rule: evenodd;"/>
+			<text x="84" y="8" style="font-family: Noto; font-size: 7px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,16) scale(1,-1)">Registry composition: owns concrete instances for the complete boot lifetime.</text>
+		</g>
+	</g>
+</svg>

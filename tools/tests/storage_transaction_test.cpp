@@ -14,6 +14,26 @@ ArduinoJson::Allocator *psramJsonAllocator(){static Allocator a;return &a;}
 bool migrateSensorSources(JsonObject,String &){return true;}bool migrateUserComponents(JsonObject,String &){return true;}bool migrateEndpoints(JsonObject,String &){return true;}bool migrateChannels(JsonObject,String &){return true;}
 }
 int main(int argc,char **argv){using namespace prakiva;
+ if(argc>1&&!strcmp(argv[1],"bad-marker")){
+   hostFilesystem.files["/configuration.json"]=std::make_shared<std::string>("preserve me");
+   hostFilesystem.files["/configuration.ignore-once"]=std::make_shared<std::string>("");
+   assert(!beginStorage()&&!configurationBypassed());assert(std::string(storageStartupError()).find("bypass marker")!=std::string::npos);assert(*hostFilesystem.files["/configuration.json"]=="preserve me");
+   String error;assert(bypassUserConfigurationOnce(error));assert(*hostFilesystem.files["/configuration.ignore-once"]=="1");
+   puts("Recovery marker passed: incomplete marker cannot silently bypass configuration; explicit repair persists a verified marker.");return 0;
+ }
+ if(argc>1&&!strcmp(argv[1],"bypass")){
+   const std::string raw="invalid saved JSON";
+   hostFilesystem.files["/configuration.json"]=std::make_shared<std::string>(raw);
+   hostFilesystem.files["/configuration.ignore-once"]=std::make_shared<std::string>("1");
+   hostFilesystem.files["/configuration.bak"]=std::make_shared<std::string>(R"({"configuration_timestamp":1800000000,"configuration":{"wrong":"must not replace the original"}})");
+   assert(beginStorage()&&configurationBypassed());String text,error,code;uint32_t time=0;
+   assert(!LittleFS.exists("/configuration.ignore-once"));assert(*hostFilesystem.files["/configuration.json"]==raw);
+   assert(!loadConfigurationJson(text,time,code,error)&&code=="CONFIGURATION_NOT_FOUND");
+   assert(exportRecoveryConfiguration(false,text,error)&&std::string(text.c_str())==raw);
+   assert(clearUserConfigurationForRecovery(error));assert(!savedConfigurationPresent()&&recoveryArchivePresent());
+   assert(!LittleFS.exists("/configuration.bak"));assert(exportRecoveryConfiguration(true,text,error)&&std::string(text.c_str())==raw);
+   puts("Recovery bypass passed: consumed once, invalid original preserved, no backup replacement, explicit quarantine.");return 0;
+ }
  // Exercise the real response assembler with the pinned ArduinoJson String writer.
  // Repeated serializeJson(..., String) calls clear the success envelope.
  JsonDocument envelope,candidate,decoded;
@@ -56,5 +76,23 @@ int main(int argc,char **argv){using namespace prakiva;
  assert(saveConfiguration(config.as<JsonVariantConst>(),1800000000,code,error));assert(configurationRevision()==base+2); // Same-second saves still get distinct revisions.
  const size_t bytes=configurationRecordBytes(config.as<JsonVariantConst>(),1800000000,configurationRevision());assert(bytes==hostFilesystem.files["/configuration.json"]->size());
  config["large"]=std::string(49152,'x');assert(!saveConfiguration(config.as<JsonVariantConst>(),1800000000,code,error));assert(code=="CONFIGURATION_TOO_LARGE"&&configurationRevision()==base+2);
+ // Recovery never formats storage or touches unrelated files. Failed removal/rename
+ // retains the active model; completed quarantine cannot resurrect from backup.
+ hostFilesystem.files["/history.keep"]=std::make_shared<std::string>("keep");
+ const std::string rawRecord=*hostFilesystem.files["/configuration.json"];
+ hostFilesystem.failRemovePath="/configuration.bak";
+ assert(!clearUserConfigurationForRecovery(error)&&savedConfigurationPresent());
+ hostFilesystem.failRemovePath="";hostFilesystem.failQuarantine=true;
+ assert(!clearUserConfigurationForRecovery(error)&&savedConfigurationPresent());
+ assert(*hostFilesystem.files["/configuration.json"]==rawRecord);
+ hostFilesystem.failQuarantine=false;assert(clearUserConfigurationForRecovery(error));
+ assert(!savedConfigurationPresent()&&recoveryArchivePresent()&&configurationRevision()==0);
+ assert(!LittleFS.exists("/configuration.tmp")&&!LittleFS.exists("/configuration.bak"));
+ assert(exportRecoveryConfiguration(true,readback,error)&&std::string(readback.c_str())==rawRecord);
+ assert(*hostFilesystem.files["/history.keep"]=="keep");
+ assert(!loadConfigurationJson(readback,timestamp,code,error)&&code=="CONFIGURATION_NOT_FOUND");
+ assert(saveConfiguration(config["small"].to<JsonObject>(),1800000000,code,error));
+ hostFilesystem.failWrite=true;assert(!bypassUserConfigurationOnce(error)&&!LittleFS.exists("/configuration.ignore-once"));
+ hostFilesystem.failWrite=false;assert(bypassUserConfigurationOnce(error)&&LittleFS.exists("/configuration.ignore-once"));
  puts("Production configuration storage passed: revisions, legacy loading, recovery, same-second saves, record budgets and write/verify/rename failure rollback.");
 }

@@ -1,6 +1,7 @@
+#include "core/prakiva_recovery.h"
 #include "core/prakiva_log.h"
 #include "core/prakiva_debug.h"
-#include "core/prakiva_ble.h"
+#include "transports/prakiva_endpoint_transport.h"
 #include "scripting/prakiva_procedures.h"
 #include "core/prakiva_network_monitor.h"
 #include "scripting/prakiva_functions.h"
@@ -124,6 +125,12 @@ namespace prakiva
     }
 }
 
+static void startRecoveryApi(const char *layer,const char *stage,const String &message){
+    prakiva::enterConfigurationRecovery(layer,stage,message);
+    if(!prakiva::beginWifiApi())prakiva::bootLogFailure("wifi_api","Recovery HTTP service could not start; use USB recovery");
+    prakiva::finishBootLog();prakiva::completeOtaStartup(false);
+}
+
 void setup()
 {
     Serial.begin(SERIAL_BAUD_RATE);
@@ -154,6 +161,7 @@ void setup()
     {
         PRAKIVA_LOGE("IDENTITY", "Initialization failed");
         prakiva::bootLogFailure("identity", "Device identity initialization failed");
+        prakiva::enterConfigurationRecovery("system","identity","Device identity initialization failed; repair through USB");
         prakiva::setIndicatorFault(prakiva::IndicatorFault::IdentityInitialization);
         prakiva::completeOtaStartup(false);
         return;
@@ -165,12 +173,14 @@ void setup()
     {
         PRAKIVA_LOGE("CONFIG", "Initialization failed");
         prakiva::bootLogFailure("configuration", "NVS setup configuration initialization failed");
+        prakiva::enterConfigurationRecovery("system","owner_configuration","Owner/setup settings unavailable; repair through USB");
         prakiva::setIndicatorFault(prakiva::IndicatorFault::ConfigurationInitialization);
         prakiva::completeOtaStartup(false);
         return;
     }
 
     prakiva::bootLogInfo("configuration", "NVS setup configuration initialized");
+    if(!storageOk){startRecoveryApi("storage","storage_initialization",prakiva::storageStartupError());return;}
 
     if (!prakiva::beginTime())
     {
@@ -196,11 +206,12 @@ void setup()
     {
         PRAKIVA_LOGE("PRODUCT", "Initialization failed");
         prakiva::bootLogFailure("product_runtime", "Product runtime initialization failed");
-        prakiva::completeOtaStartup(false);
+        startRecoveryApi("configuration","product_runtime","Product startup failed; inspect recovery diagnostics");
         return;
     }
 
     prakiva::bootLogInfo("product_runtime", "Product runtime initialized");
+    if(prakiva::configurationBypassed()){startRecoveryApi("user_configuration","bypass_once","Stored user configuration was bypassed for this boot. Base product initialized safely; automation remains stopped and saved data is untouched. Reboot retries the saved model.");return;}
     const bool calibrationOk = prakiva::calibration.begin();
     if (!calibrationOk)
     {
@@ -220,22 +231,12 @@ void setup()
     else
         prakiva::bootLogInfo("data_acquisition", "Sensor acquisition initialized");
 
-    if(!prakiva::beginBle())prakiva::bootLogWarning("ble","BLE transport initialization failed");
-
-    // Endpoint state is initialized after acquisition; OUT workers operate independently; IN routes publish caches.
-    const bool resourcesOk = prakiva::resourceManager.begin(prakiva::productResourceRegistry());
-    if (!resourcesOk) {
-        PRAKIVA_LOGE("ENDPOINTS", "Initialization failed; endpoints unavailable");
-        prakiva::bootLogWarning("resource_manager", "Endpoint runtime initialization failed");
-    } else {
-        prakiva::bootLogInfo("resource_manager", "Endpoint runtime initialized; IN execution enabled");
-    }
-
     String functionError;
     const bool functionsOk=prakiva::beginFunctions(functionError);
     if(!functionsOk){PRAKIVA_LOGE("LUA", "Function initialization failed: %s",functionError.c_str());prakiva::bootLogWarning("functions",functionError);}
     String procedureError;const bool proceduresOk=prakiva::beginProcedures(procedureError);
     if(!proceduresOk){PRAKIVA_LOGE("LUA", "Procedure initialization failed: %s",procedureError.c_str());prakiva::bootLogFailure("procedures",procedureError);}
+    if(!functionsOk||!proceduresOk){startRecoveryApi("user_configuration",functionsOk?"procedures":"functions",functionsOk?procedureError:functionError);return;}
     const bool historyOk = prakiva::history.begin(prakiva::productComponentRegistry(), prakiva::activeProductDefinition().document.as<JsonObjectConst>());
     if (!historyOk)
     {
@@ -256,6 +257,22 @@ void setup()
     else
         prakiva::bootLogInfo("scheduler", "Scheduler initialized");
 
+    if(!acquisitionOk||!schedulerOk||!prakiva::scheduler.startupPoliciesHealthy()){
+        startRecoveryApi("user_configuration","control_initialization","Acquisition or configured policies failed startup validation. Inspect the boot log for the rejected object.");return;
+    }
+    const char *failedTransport=nullptr;
+    if(!prakiva::beginEndpointTransports(failedTransport)){startRecoveryApi("runtime",failedTransport,"Endpoint transport initialization failed; inspect available memory and transport configuration");return;}
+
+    // Endpoint state is initialized after acquisition; OUT workers operate independently; IN routes publish caches.
+    const bool resourcesOk = prakiva::resourceManager.begin(prakiva::productResourceRegistry());
+    if (!resourcesOk) {
+        PRAKIVA_LOGE("ENDPOINTS", "Initialization failed; endpoints unavailable");
+        prakiva::bootLogWarning("resource_manager", "Endpoint runtime initialization failed");
+    } else {
+        prakiva::bootLogInfo("resource_manager", "Endpoint runtime initialized; IN execution enabled");
+    }
+
+    if(!resourcesOk){startRecoveryApi("runtime","endpoints","Endpoint runtime initialization failed");return;}
     if (!prakiva::beginWifiApi())
     {
         PRAKIVA_LOGE("WIFI", "Initialization failed");
@@ -293,25 +310,42 @@ static void updateActuators()
     }
 }
 
+// Physical USB recovery is deliberately limited to the already-stopped state.
+static void serviceRecoveryConsole(){
+    if(!prakiva::recoveryActive())return;
+    static char command[40]={};static size_t used=0;
+    for(unsigned n=0;n<16&&Serial.available();++n){
+        const int ch=Serial.read();if(ch=='\r')continue;
+        if(ch=='\n'){
+            command[used]=0;String error;
+            if(!strcmp(command,"RECOVERY CLEAR")){if(prakiva::clearUserConfigurationForRecovery(error))PRAKIVA_LOGI("RECOVERY","User configuration quarantined; use RECOVERY REBOOT");else PRAKIVA_LOGE("RECOVERY","Clear failed: %s",error.c_str());}
+            else if(!strcmp(command,"RECOVERY BYPASS")){if(prakiva::bypassUserConfigurationOnce(error))PRAKIVA_LOGI("RECOVERY","One-boot bypass prepared; use RECOVERY REBOOT");else PRAKIVA_LOGE("RECOVERY","Bypass failed: %s",error.c_str());}
+            else if(!strcmp(command,"RECOVERY REBOOT"))prakiva::scheduleControllerReboot();
+            used=0;
+        }else if(used+1<sizeof(command))command[used++]=static_cast<char>(ch);else used=0;
+    }
+}
+
 void loop()
 {
+    serviceRecoveryConsole();
     const uint64_t loopStart = esp_timer_get_time();
     prakiva::beginLoopTiming(loopStart);
-    prakiva::updateDebug();
-    if(!prakiva::debugActive())updateActuators();
+    if(!prakiva::recoveryActive())prakiva::updateDebug();
+    if(!prakiva::recoveryActive()&&!prakiva::debugActive())updateActuators();
     prakiva::markLoopStage(prakiva::LoopStage::Actuators);
-    if(!prakiva::debugActive())prakiva::updateProcedures();
+    if(!prakiva::recoveryActive()&&!prakiva::debugActive())prakiva::updateProcedures();
     prakiva::markLoopStage(prakiva::LoopStage::Procedures);
-    if(!prakiva::debugActive())prakiva::data_acquisition.get();
+    if(!prakiva::recoveryActive()&&!prakiva::debugActive())prakiva::data_acquisition.get();
     prakiva::markLoopStage(prakiva::LoopStage::Acquisition);
-    if(!prakiva::debugActive())prakiva::history.record();
+    if(!prakiva::recoveryActive()&&!prakiva::debugActive())prakiva::history.record();
     prakiva::markLoopStage(prakiva::LoopStage::HistoryRecord);
     prakiva::history.flush();
     prakiva::markLoopStage(prakiva::LoopStage::HistoryFlush);
-    if(!prakiva::debugActive())prakiva::scheduler.step();
+    if(!prakiva::recoveryActive()&&!prakiva::debugActive())prakiva::scheduler.step();
     prakiva::markLoopStage(prakiva::LoopStage::Scheduler);
     prakiva::recordControlDuration(esp_timer_get_time() - loopStart);
-    prakiva::serviceBle();
+    if(!prakiva::recoveryActive())prakiva::serviceEndpointTransports();
     prakiva::handleWifiApi();
     prakiva::markLoopStage(prakiva::LoopStage::WifiApi);
     prakiva::updateNetworkMonitor();

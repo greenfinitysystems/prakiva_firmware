@@ -1,0 +1,5 @@
+Prakiva is more than firmware with a settings screen. The app provides a continuous workflow, from adopting a controller to understanding how the configured system behaves.
+
+A user can manage several controllers, configure measurements and actuator channels, create reusable resources, and inspect dependencies. The same environment provides diagnostics, debugging, and report generation.
+
+For an engineering team, that continuity matters. Configuration and troubleshooting use the same vocabulary and the same declared model, helping the person responsible for the system follow it from setup through operation.

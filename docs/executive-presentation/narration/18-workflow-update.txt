@@ -1,0 +1,9 @@
+Recent app improvements focus on making the whole system easier to understand.
+
+Guided workflows help users create common configurations. Lua completion, syntax colouring, and reference assistance reduce repetitive scripting work.
+
+The physical hardware schematic complements the logical dependency graph, showing declared connections and available pin numbers. The guided debugger helps trace captured inputs through calculated values to policy outcomes.
+
+Developers can also choose which drivers and optional transports are compiled into each product.
+
+Together, these improvements connect creation, understanding, and diagnosis, while keeping the automation model explicit and local.

@@ -1,0 +1,383 @@
+{
+  "firmware_commit": "d97279008800281dadf5794800376d077391d8c0",
+  "app_commit": "f181ade6a8e7015669b3b07ef9a6d6a32c17b6dc",
+  "tag": "v0.1.0",
+  "prepared": "2026-12-17",
+  "reference_basis": "development update after v0.1.0",
+  "timezone": "Asia/Kolkata",
+  "sources": {
+    "../prakiva_app/docs/aurora-theme.md": {
+      "sha256": "01178a71599cd3fd88f1863802b867f7b41108f3671bdc872f92385684f3ba41",
+      "lines": 28
+    },
+    "../prakiva_app/docs/debugger.md": {
+      "sha256": "294a94b434a06071907aa16fec20cc61e4c85ceff36d1b4acaeba7e1452855bf",
+      "lines": 178
+    },
+    "../prakiva_app/docs/hardware-view.md": {
+      "sha256": "200d6d8d501055e3162024d7ee8ab3f0dd5a525ede025c1a57b5d4e7a9aec84b",
+      "lines": 67
+    },
+    "../prakiva_app/docs/quick-start.md": {
+      "sha256": "5ea483de2090e8b8e8999ee5a7e0319b9b2dfc542a6b3b9c3b57ee786c1dce65",
+      "lines": 48
+    },
+    "../prakiva_app/docs/reports.md": {
+      "sha256": "dd27f3e5a4e1fa9cc57ef4fb5410ed3acd8e99635bdf75fa2e73aeb6325e052f",
+      "lines": 104
+    },
+    "../prakiva_app/docs/scripting-assistance.md": {
+      "sha256": "d57eb0dd11f114e14a5f9f2aeb76db83661f7fc03371b902bfd78da99cdd49da",
+      "lines": 63
+    },
+    "../prakiva_app/package.json": {
+      "sha256": "780350cc885ef1103dd86a53175ab3048f3e93a0542c7e8c62e74faad086a85e",
+      "lines": 81
+    },
+    "../prakiva_app/src/App.tsx": {
+      "sha256": "04df9011b4a44113ba4fd6ad6ffcd34e3b299f4b50ae3a7bac84f50c5244635d",
+      "lines": 120
+    },
+    "../prakiva_app/src/components/CurveEditor.tsx": {
+      "sha256": "fc7f36dc5582f50a6d762083f846175f7f7703faa59dd72340aa9265470f5749",
+      "lines": 632
+    },
+    "../prakiva_app/src/components/EventResources.tsx": {
+      "sha256": "53a8b745ebd8e8fa78bcd267cd738beb77af57b17646b25d6add8563e8f9764f",
+      "lines": 53
+    },
+    "../prakiva_app/src/components/EventScheduleEditor.tsx": {
+      "sha256": "d19e750a3e6bf4085e3e4c583b47856a419eddf42368887e37a098cd46dffadb",
+      "lines": 27
+    },
+    "../prakiva_app/src/components/MqttConnectionsPanel.tsx": {
+      "sha256": "fdf4d6548ce0474e74cbf1b15bcae39deed7613d644353b9ab6cc461cc477a19",
+      "lines": 44
+    },
+    "../prakiva_app/src/components/RemoteActuatorEditor.tsx": {
+      "sha256": "c52dab5b1a85fa514c17ee056a7ff5c4fbcd664cee007bac41d0fd9032397bef",
+      "lines": 47
+    },
+    "../prakiva_app/src/components/SensorCalibrationEditor.tsx": {
+      "sha256": "0d11701ca0c16bf500930edd63a87f4105704225c2826732a254da631d25c949",
+      "lines": 171
+    },
+    "../prakiva_app/src/components/SensorSourceEditor.tsx": {
+      "sha256": "240b498d4b56690057b70361df04d6e6d887d2775a6961ede6da7a6e6af58736",
+      "lines": 65
+    },
+    "../prakiva_app/src/components/control-editors/CurvePresentationSwitch.tsx": {
+      "sha256": "ffee49b56c03c4aa01a832a78b0c0746ffd3346f2339c23c1860291ebd5ab904",
+      "lines": 23
+    },
+    "../prakiva_app/src/components/controller-dashboard/ControllerMenu.tsx": {
+      "sha256": "12c1bfbfbcd6e2bb1878326b440042e1c787a7195aa1d909c87649c379a81240",
+      "lines": 131
+    },
+    "../prakiva_app/src/components/controller-dashboard/ResourceEditor.tsx": {
+      "sha256": "f72d6612dee467d67b9a9b3636d11704a5d3def2c599eb44fca745656f2cea6e",
+      "lines": 106
+    },
+    "../prakiva_app/src/components/sensor-widgets/SensorWidgetRenderer.tsx": {
+      "sha256": "d2df7d9dc083ef82145caa271a330a23a8fc4bcfa74ac1d5c734ea6aed6100f0",
+      "lines": 38
+    },
+    "../prakiva_app/src/pages/ConnectivityPage.tsx": {
+      "sha256": "d95bf89dae82053e1cc5d69b930a8b90dbbe174bbb2ec5ef94aa7370a248b292",
+      "lines": 15
+    },
+    "../prakiva_app/src/pages/ControlEditorPage.tsx": {
+      "sha256": "ea6d29becdb14fb44a797f0584d0a3f337f4c15ed837bdd1a9903ffa89430aec",
+      "lines": 525
+    },
+    "../prakiva_app/src/pages/ControllerClaim.tsx": {
+      "sha256": "ff45ac4a025021644e6ac8768096e6f1ff38e9c891a0fd363d2b456bede78649",
+      "lines": 167
+    },
+    "../prakiva_app/src/pages/ControllerDashboard.tsx": {
+      "sha256": "e987816d8d26a61ef8449bec986f0e7fb7a0d995442047cb4f5704600838609c",
+      "lines": 623
+    },
+    "../prakiva_app/src/pages/ControllerDiagnostics.tsx": {
+      "sha256": "12d9ff2e022d5b85627bc884762db750f5ad3e070f0204fef3320e1885b6d460",
+      "lines": 133
+    },
+    "../prakiva_app/src/pages/ControllerDiscovery.tsx": {
+      "sha256": "5dd810342c9b639921582ec3a33ae3d4c8e0e8453a2bb2fa43cadae75c662c7a",
+      "lines": 131
+    },
+    "../prakiva_app/src/pages/ControllerFirmwareUpdate.tsx": {
+      "sha256": "c2b0e8740e705994a5438d5cadd678a44f70556bd54f132b482df8767f61fffc",
+      "lines": 189
+    },
+    "../prakiva_app/src/pages/ControllerLogin.tsx": {
+      "sha256": "fc9c157f9e4292357e273ee9103b8e8d0e8eaf59f1e162d3491eea09ccfd1e16",
+      "lines": 250
+    },
+    "../prakiva_app/src/pages/ControllerMaintenance.tsx": {
+      "sha256": "08a9b1e188aae57e54a233c06d87d7deed725e423a7a242b9faa7c16ca2bed65",
+      "lines": 281
+    },
+    "../prakiva_app/src/pages/ControllerReports.tsx": {
+      "sha256": "99885e52122e31c8546263920f4f9e4adfc5f02799b6e23282a7fdeaf3ffe540",
+      "lines": 53
+    },
+    "../prakiva_app/src/pages/ControlsConfigurationPage.tsx": {
+      "sha256": "bc4865124c1aeaaa026253d76602a00a678a9609934f7a90e6a388bb46932cce",
+      "lines": 255
+    },
+    "../prakiva_app/src/pages/ResourcesPage.tsx": {
+      "sha256": "fb0e34a30f19da102edc2232b97ceecf44790a2a0f213677970662dace9bf963",
+      "lines": 287
+    },
+    "../prakiva_app/src/pages/SensorDetailPage.tsx": {
+      "sha256": "c3355b5f47e4a723de96f1afcf2939182bc24ac83a5a0eadc776516df0149e26",
+      "lines": 353
+    },
+    "../prakiva_app/src/pages/SystemTimingPage.tsx": {
+      "sha256": "cfb430e325caaa3c6208ed5f05baf1021c2f93f24942f53b6455ec653d033cc5",
+      "lines": 133
+    },
+    "../prakiva_app/src/pages/TimeConfiguration.tsx": {
+      "sha256": "00b7fe2f83328c9de4c316239b01849fe1bedf47c6f994808e4796df006b11df",
+      "lines": 152
+    },
+    "../prakiva_app/src/pages/WifiConfiguration.tsx": {
+      "sha256": "c4407d08a1b6bb235ec394b74f1b2aa0ba151b326d20f68a9daaf6b595314729",
+      "lines": 168
+    },
+    "../prakiva_app/src/services/configuration-apply.ts": {
+      "sha256": "9389c15ff8cbcd9dbb0d29271397626b28c40b7200d90571f79f1ba4cea06fa0",
+      "lines": 129
+    },
+    "../prakiva_app/src/services/configuration-references.ts": {
+      "sha256": "4d9da79a650d4b926da674d8e6524a0b09e1356cd27d9c89e772ed9e630b04a3",
+      "lines": 28
+    },
+    "../prakiva_app/src/services/controller-store.ts": {
+      "sha256": "184aaa50647f2285c7d9d63aa07cf0a10a1680d23f95dc09294b6c76635593b1",
+      "lines": 50
+    },
+    "../prakiva_app/src/services/dashboard-diagram.ts": {
+      "sha256": "9fa3b9f3bbb620fded07b244d5c5e9fb0dd733f9fec3c88d03984981a615ddfe",
+      "lines": 227
+    },
+    "../prakiva_app/src/services/debug-inspection.ts": {
+      "sha256": "1f66ad6f7af0542b0bbc1f7327a51951e97d864704858df7996bc8064f8c8195",
+      "lines": 200
+    },
+    "../prakiva_app/src/services/hardware-configuration.ts": {
+      "sha256": "52ff478bbd67280de96048c4c919653349ffa9e44d896dbc88981d9990bf6dd8",
+      "lines": 33
+    },
+    "../prakiva_app/src/services/hardware-schematic.ts": {
+      "sha256": "f149d0fb7731ad5a48ebda7870ad0eaf16571b6d5047a6083d1f2d67b769309b",
+      "lines": 73
+    },
+    "../prakiva_app/src/services/quick-start.ts": {
+      "sha256": "ae31401bfd859f316ab52c8a0a1e679644d405013404ac25e4b49895fe402d49",
+      "lines": 223
+    },
+    "../prakiva_app/src/services/system-backup.ts": {
+      "sha256": "464817a0921634eb6b90e92168ec7ec59b3c56e970c9e555699bfc4908640bf1",
+      "lines": 206
+    },
+    "docs/actuator-channels.md": {
+      "sha256": "492e3858845ec46a3e01a2d7d7612d07b411eb13c2e5f5cd3de21eb25496fed7",
+      "lines": 107
+    },
+    "docs/architecture/README.md": {
+      "sha256": "c201d58b509fbb9ea047937a0012bf1ad1a25aee109c9f75960ef2dc06d845ac",
+      "lines": 71
+    },
+    "docs/authentication.md": {
+      "sha256": "1fc8a2c129e9796c5769075916ce9dc6fe8ba799d477cb079d5bcb46a3e189bb",
+      "lines": 93
+    },
+    "docs/ble-endpoints.md": {
+      "sha256": "bf648ef3d956a97aa9c54e6706b0154fcc769e88a1549589d5e4a204c06b2cd3",
+      "lines": 229
+    },
+    "docs/debugger.md": {
+      "sha256": "69dd127fd065ec1e3488592f5f9e665f44fd8dedc37cc99a6692ea7dc09b239b",
+      "lines": 177
+    },
+    "docs/endpoints.md": {
+      "sha256": "c2a7764bef293764a65aaf27a7aa84a53694a172a0576492deb90ce2b3c17642",
+      "lines": 221
+    },
+    "docs/events.md": {
+      "sha256": "bfd07024cbae1f43984bdcb1145c71d6524515762de699d92d0ac35c30aaad15",
+      "lines": 189
+    },
+    "docs/memory.md": {
+      "sha256": "248c9e604a6552194d838e6c81b9fd4e5379b6538c012f0e7056edf855449323",
+      "lines": 63
+    },
+    "docs/mqtt-endpoints.md": {
+      "sha256": "d1b2e226e73ebf3f4ee519e73dadead48608e2d2d038b9ff48ac3b5dc92084f8",
+      "lines": 106
+    },
+    "docs/native-procedures.md": {
+      "sha256": "0cfe473293f63189b2e5941fa583d8fb74b20ed759ba3f95b8887ef26bf9d4f9",
+      "lines": 136
+    },
+    "docs/performance-tuning.md": {
+      "sha256": "60f66347554a2844047b8f9f4e8a4aca125120f77348a27aeeaa931694cfa094",
+      "lines": 110
+    },
+    "docs/procedures.md": {
+      "sha256": "310041d258ada404e5235a5edda63107204adcc6b69f023cc36cdee75c049470",
+      "lines": 133
+    },
+    "docs/product-definition.md": {
+      "sha256": "a4de6864063be6a6b86f9c2b6749887787cff80007e359c68a38c74ea449bc3e",
+      "lines": 73
+    },
+    "docs/scripting.md": {
+      "sha256": "70f03c4090d8d7fe8d37c6ef94e14350b66b8d84e9376122e51851f61459c436",
+      "lines": 144
+    },
+    "docs/system-diagnostics.md": {
+      "sha256": "a91cd9a2ef2032814ead82c9c0a834b1364e6ba978f4feddf786e93716da8685",
+      "lines": 128
+    },
+    "examples/actuator/ExampleActuator.cpp": {
+      "sha256": "bc17a651cab51a46f074b50f1809977b4457a72f2e26c1e7c4cbdf329215a2b5",
+      "lines": 19
+    },
+    "examples/ble-companion/README.md": {
+      "sha256": "375ebd354653f7dc3716986fd100940b610333729a9e57ceeee0903f6826f72d",
+      "lines": 45
+    },
+    "examples/native_procedure/ExampleProcedure.cpp": {
+      "sha256": "9b7639c8d1497ae18da6fb4319c189d6126b8bb188e34ab438d179b6d0bc9983",
+      "lines": 17
+    },
+    "examples/sensor/ExampleSensor.cpp": {
+      "sha256": "75d057bbd42e61fb3c55994ef6e0bcba5dad47c4ecb11683e379b862b0c6e37c",
+      "lines": 28
+    },
+    "examples/sensor/ExampleSensor.h": {
+      "sha256": "50885b056ea226a8e874783ce398eaaf1cd40bbd1947ebca33b214a9be10fd4e",
+      "lines": 18
+    },
+    "firmware_identity.json": {
+      "sha256": "b9dba958142ef0dbc0946bf5f6122204e8a04bf46430e70003959d0f47575d2b",
+      "lines": 5
+    },
+    "include/product/prakiva_channel_contract.h": {
+      "sha256": "aa8c0b860a1c0e196a62553b317115aac0a74a9b6aab04715f602f7348908115",
+      "lines": 14
+    },
+    "include/scripting/prakiva_events.h": {
+      "sha256": "733ecc2dfa75e36b510a89ce4e1f22e55d6884817457a45fa9113313eb851377",
+      "lines": 161
+    },
+    "platformio.ini": {
+      "sha256": "c335f386b86ac8b3b2559334423cdf40faf09765a352787bf79cc59011991c8d",
+      "lines": 72
+    },
+    "products/BOARD_BUILDER.md": {
+      "sha256": "59982c4d98a26de155c76269e942823a49ddc1e3db0238613a716a79ae863272",
+      "lines": 155
+    },
+    "products/BUILD_AND_RECOVERY.md": {
+      "sha256": "3676e0055dc83263f64bab46853f7c586a7f2661a2f1574b3fe00540513fb55b",
+      "lines": 194
+    },
+    "products/RELEASING.md": {
+      "sha256": "731ef1dee9a70b1666f373e4d47d45421ee80aa6e3f8d617b06ae5132d988631",
+      "lines": 141
+    },
+    "products/START_HERE.md": {
+      "sha256": "3d6d13797f9c6035de9ed72aaa76d690af6526174b433225eaff5af2ed1cb951",
+      "lines": 282
+    },
+    "products/aquarium/product.json": {
+      "sha256": "105ef051559f42c40d75c913668350e8da09535ef8130f4b76f3d42257b76de5",
+      "lines": 569
+    },
+    "products/bare/product.json": {
+      "sha256": "f6d2ab2e855e18acc4c9773a42e24c90959bd9def59487e4f6f2123bab75a5b6",
+      "lines": 427
+    },
+    "products/prakiva_sign_release.py": {
+      "sha256": "aee102354efd250b157e25f022b30c84a0ba259af108fd835de04a0d82214324",
+      "lines": 105
+    },
+    "scripts/build_product.py": {
+      "sha256": "1e86741f801bc5c397064f1ef72dcf101e256d54708050464826001e59292c13",
+      "lines": 19
+    },
+    "src/core/prakiva_calibration_service.cpp": {
+      "sha256": "b9eda6751a55ecbbdea2b5ec65861905b1c58d69d7ab275816e26b313057d054",
+      "lines": 163
+    },
+    "src/core/prakiva_config.cpp": {
+      "sha256": "679f91ba9ae7c933f8d94246f4bfd7b2d4838b8eb8a033f800fbc7ee8ce492e3",
+      "lines": 556
+    },
+    "src/core/prakiva_cycle_settings.cpp": {
+      "sha256": "66fbc02dfd0b5178a7663a44e91a18f107936482372a8464c877e77bd22aa9fe",
+      "lines": 77
+    },
+    "src/core/prakiva_data_acquisition.cpp": {
+      "sha256": "166808c3bc8f493a600fd52a829fd1a8db92fccafcd9228104e4fbab31fe926a",
+      "lines": 183
+    },
+    "src/core/prakiva_debug.cpp": {
+      "sha256": "4605986328820b3ac953fa9034977fc0b02784d1e6144dc9dfb08ac8460388ed",
+      "lines": 313
+    },
+    "src/core/prakiva_history.cpp": {
+      "sha256": "c8a235d824f6417bd2498a26058ddee6f903181058c0917efeea37a062d93632",
+      "lines": 246
+    },
+    "src/core/prakiva_time.cpp": {
+      "sha256": "421481ed0387f9f88e49633390c168b9cd4bfb46209e3e474e8ab11253259744",
+      "lines": 338
+    },
+    "src/core/prakiva_wifi.cpp": {
+      "sha256": "fa0ce34f0a71f5900b780ac6387ee5535b82d9c93510bd17efc6c67c1974a385",
+      "lines": 495
+    },
+    "src/product/prakiva_product_runtime.cpp": {
+      "sha256": "cefc9e8ebb858f80abf4b0b086d1d91cb698d8d0d9aa83316dcfc53a9ccd9a6e",
+      "lines": 320
+    },
+    "src/product/prakiva_resource_manager.cpp": {
+      "sha256": "1e58d86bdacf67b4045e071022046ff615741d8cfb48e3c49876398fd521e68f",
+      "lines": 379
+    },
+    "src/scheduler/prakiva_curve_evaluators.cpp": {
+      "sha256": "c6379bfe5859110cd31de25022acda6f08a44e183cf946c1ef34c86e0a9bbc35",
+      "lines": 226
+    },
+    "src/scheduler/prakiva_scheduler.cpp": {
+      "sha256": "f705eb0862fa16d958f76ede75d79ced6332177d9400b49186b22efc7ccb8563",
+      "lines": 645
+    },
+    "src/scripting/prakiva_functions.cpp": {
+      "sha256": "18902b36e31400cb90418b081f801b64a443adfdd5ad4602f04b05ab9ac59ec9",
+      "lines": 593
+    },
+    "src/scripting/prakiva_lua_engine.cpp": {
+      "sha256": "e60370e29796f9b7dea40a414ae11fa339e97664b040e0f4744bc77b4ed10615",
+      "lines": 337
+    },
+    "src/scripting/prakiva_procedures.cpp": {
+      "sha256": "87aa6e4629a08be00bdad525884092b6026adfffa7c1a5643a812ef1ebb59754",
+      "lines": 288
+    },
+    "src/transports/catalog.json": {
+      "sha256": "6afcab160e8c2808fa87816ce6129934ff4476eef6702a3af34e38610d778e9f",
+      "lines": 82
+    },
+    "src/transports/mqtt/prakiva_mqtt_provider.cpp": {
+      "sha256": "a3f8e0b377af5bb68ee9f52bf73455e60f9c06eef3d71bb2f0f02b115819815c",
+      "lines": 127
+    }
+  },
+  "missing_sources": []
+}

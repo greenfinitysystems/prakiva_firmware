@@ -17,24 +17,55 @@ signing tool stay directly under `products/`. The platform stays in `src/` and
 | `release.json` | Product software version and strictly increasing OTA release sequence |
 | `ota_public.pem` | Public OTA verification key; private key stays outside the repository |
 | `product.json` | Product ID, hardware resources/pins, components, capabilities, ranges, units, native procedure declarations |
-| `drivers/*.h`, `drivers/*.cpp` | Your hardware drivers and driver-specific settings |
-| `registration.cpp` | Register your custom driver names and factories |
-| `procedures/*.cpp` | Optional native operations; the supplied operation file implements `registerProductProcedures()` |
+| `drivers/*.h`, `drivers/*.cpp` | Only your custom drivers; do not copy platform drivers here |
+| `build.json` | Select compiled drivers and optional transports |
+| `drivers/catalog.json` | Custom driver headers, constructor expressions, sources and pinned libraries |
+| `registration.cpp` | Product-native procedure registration hook |
+| `procedures/*.cpp` | Native implementations with individual registration helpers, called from `registration.cpp` |
 | `../prakiva_sign_release.py` | Run this tool to sign releases; normally do not edit it |
 
-PlatformIO compiles registration and all `.cpp` files under `drivers/` and
-`procedures/`, including subdirectories. Headers can live beside their source files.
-Files under `examples/`, Python scripts, keys and documentation are not firmware
-sources. Do not leave an unwanted `.cpp` copy in an active product source folder.
+PlatformIO compiles registration, selected driver sources and native procedure sources.
+Unselected drivers and their libraries do not enter the build. Driver registration is
+generated; do not hand-register factories. See [BUILD_AND_RECOVERY.md](BUILD_AND_RECOVERY.md).
 
-The supplied drivers are DS18B20, DHT11 (two logical measurements sharing one wire),
-and clearly named simulated sensors/actuators. pH and water distance currently use
-simulated readings. Replace those implementations/declarations for real hardware.
+The [platform driver library](../src/components/drivers/README.md) includes GPIO/ADC/PWM,
+DS18B20, calibrated analogue pH, DHT11 (two logical measurements sharing one wire),
+and clearly named simulated sensors/actuators. These implementations live in the platform,
+not in the aquarium product. Select them in `drivers.platform` in `build.json`. The supplied
+aquarium example uses a calibrated analogue pH driver (see [PH_SENSOR.md](aquarium/PH_SENSOR.md))
+and simulated water-distance readings; replace the simulated component declaration
+with a suitable real driver for physical measurements.
 The DHT11 implementation supports one physical DHT11, shared by its two channels.
 
 Reusable `BinaryActuatorDriver`, `PwmActuatorDriver`, `ResourceSensorDriver`,
 `RemoteHttpActuatorDriver` and `ProcedureActuatorDriver` remain platform-provided.
-Use them in JSON directly; do not register or copy them again.
+Select physical drivers in build.json before referencing them in product.json. The
+three logical adapters are always present; do not register or copy them again.
+
+### Choose existing drivers, or add your own
+
+```json
+{
+  "schema_version": 2,
+  "transports": { "ble": true },
+  "drivers": {
+    "platform": ["DigitalInputDriver", "BinaryActuatorDriver"],
+    "product": []
+  }
+}
+```
+
+`platform` selects from the shipped library. `product` selects only from your local
+`drivers/catalog.json`. For a new `ExampleSensor`, add it to the latter list after
+creating its files and descriptor below. There is no fallback between sources.
+`product.json` uses the bare driver ID in either case. A missing/excluded driver is a
+build error; a stored user configuration outside the new ceiling enters repair mode
+at boot. See [BUILD_AND_RECOVERY.md](BUILD_AND_RECOVERY.md) for dependency syntax,
+promotion of reusable drivers and the recovery workflow.
+
+Transport protocols are a separate extension point; see
+[Endpoint transport providers](../docs/endpoint-transports.md). Existing BLE selection
+continues to use `transports.ble`; component drivers still use the two driver lists.
 
 ## Build the supplied product first
 
@@ -49,11 +80,10 @@ $pioPython = Join-Path $env:USERPROFILE '.platformio\penv\Scripts\python.exe'
 The default board is ESP32-S3 N16R8: 16 MiB flash, 8 MiB OPI PSRAM. Changing board,
 library dependencies or serial ports is an advanced setting in root `platformio.ini`.
 The default aquarium profile targets COM4. `esp32-s3-board` targets COM3 and uses
-`products/bare`, without aquarium drivers or OneWire/DallasTemperature.
+`products/bare`, without selecting DHT11/simulators or OneWire/DallasTemperature.
 `esp32-s3-devkitc-1-dev` targets COM4 with developer logging. See
 [BOARD_BUILDER.md](BOARD_BUILDER.md#build-profiles) for the profile commands.
-If a new driver uses another library, add it to that file's `lib_deps` list with a
-tested version. This also applies to framework libraries used only by product
+If a new driver uses another library, list its pinned dependency in `drivers/catalog.json`. This also applies to framework libraries used only by product
 sources, such as SPI; the product build receives explicitly resolved dependencies.
 Build output is `.pio/build/esp32-s3-devkitc-1/firmware.bin`.
 The build validates/expands `product.json`, generates embedded headers, includes
@@ -64,8 +94,8 @@ Never edit `.pio/build/.../generated_include`.
 
 1. Copy `products/bare` to `products/my_product`.
 2. Edit its `product.json`, including a distinct product ID and correct hardware resources.
-3. Add custom sources under its `drivers/` and `procedures/`, and register them in
-   `registration.cpp`. Keep exactly one implementation of each product registration hook.
+3. Select drivers/transports in `build.json`; describe custom drivers in `drivers/catalog.json`.
+   Add native operations under `procedures/` with one `registerProductProcedures()` hook.
 4. Add an environment to `platformio.ini`:
 
 ```ini
@@ -76,11 +106,12 @@ monitor_port = COM5
 ```
 
 Shared board settings, core dependencies and logging defaults come from `[env]`.
-If the new product needs additional libraries, set `lib_deps` to
-`${env.lib_deps}` followed by its pinned dependencies. To enable debug logging,
+If a selected custom driver needs libraries, list its pinned dependencies in
+`drivers/catalog.json`. To enable debug logging,
 set `custom_developer_logging = 1`. Build with `pio run -e my-product`.
-Only this directory's registration, drivers and procedures compile for that profile;
-files belonging to other products are excluded. No source-filter option is needed.
+The selected platform drivers plus this directory's registration, selected custom drivers
+and procedures compile for that profile. Other products are excluded. No source-filter
+option is needed.
 
 ## Add a sensor without editing the platform
 
@@ -89,14 +120,17 @@ files belonging to other products are excluded. No source-filter option is neede
    readings until you implement it; it never invents a good zero.
 2. Implement `configure()`, `begin()` and `get()`. Use `update()` only if hardware
    conversion needs servicing between controller cycles.
-3. Include its header in `registration.cpp` and add its factory. For example:
+3. Add an entry to `drivers/catalog.json`, and add `ExampleSensor` to `drivers.product` in `build.json`:
 
-```cpp
-#include "drivers/ExampleSensor.h"
-// Inside registerProductDrivers(), before the existing return expression:
-if (!registry.registerFactory("ExampleSensor", []() -> IComponent * {
-    return new ExampleSensor();
-})) return false;
+```json
+{
+  "ExampleSensor": {
+    "header": "drivers/ExampleSensor.h",
+    "factory": "new ExampleSensor()",
+    "sources": ["drivers/ExampleSensor.cpp"],
+    "libraries": []
+  }
+}
 ```
 
 4. Add a component and public sensor capability to `product.json`. Merge these
@@ -162,17 +196,31 @@ Sequences belong to Lua/native procedures, not a second driver-specific schedule
 
 ## Optional native C++ procedures
 
-The aquarium's `procedures/operation_test.cpp` demonstrates cooperative wait/complete
-and implements `registerProductProcedures()`. Keep exactly one implementation of
-that registration function. The bare template supplies an empty implementation
-in `registration.cpp`; extend that function when using the bare template.
-When adding a procedure, copy the commented example
-from repository `examples/native_procedure/`, call its registration helper from that existing
-function, and declare the matching native `entry_point` in `product.json`.
-Declare its helper in the same `prakiva` namespace before calling it, for example
-`bool registerExampleProcedure();`. Extend the existing registration function's
-return expression with `&& registerExampleProcedure()`; do not create a second
-`registerProductProcedures()` definition.
+Every product implements `registerProductProcedures()` exactly once, in its
+`registration.cpp`. It explicitly calls helpers supplied by its procedure files.
+The bare template returns true because it has no native procedures. The aquarium
+calls `registerTimedOperation()`, implemented by `procedures/operation_test.cpp`,
+which demonstrates cooperative wait/complete. Its runtime entry ID remains `timed_operation`.
+
+When adding a procedure, copy the example from repository `examples/native_procedure/`
+to your product's `procedures/`, then extend your existing `registration.cpp`:
+
+```cpp
+#include "product/prakiva_product_procedures.h"
+namespace prakiva {
+bool registerExampleProcedure(); // Implemented in procedures/ExampleProcedure.cpp.
+bool registerProductProcedures() {
+    return registerExampleProcedure();
+}
+}
+```
+
+If other procedures are already registered, retain their calls and append
+`&& registerExampleProcedure()`. Keep each helper in the `prakiva` namespace.
+Declare the matching native `entry_point` in `product.json`. Do not define another
+`registerProductProcedures()` in a procedure implementation. Lua procedures created
+in the app need no C++ registration.
+
 Declare required channels/permissions; use the common runtime for ownership,
 waiting, timeout and safe cleanup. Never sleep inside a native callback.
 See `../docs/native-procedures.md` and `../docs/procedures.md`.
@@ -223,3 +271,13 @@ before preparing an OTA update. USB uploads do not require a signed package.
   reports its component ID. Investigate before operating the connected hardware.
 * Signing mismatch: use the original matching private key; do not disable signature
   verification or regenerate keys to silence the error.
+
+## MQTT and current app tools (17 December 2026)
+
+MQTT is independently selectable as `transports.mqtt` in build.json; the supplied full
+profiles enable it, while the HTTP-only profile omits it. Broker connections live in
+Connectivity; MQTT-JSON IN subscribes into typed caches and OUT publishes arguments.
+See the firmware guide `docs/mqtt-endpoints.md` for exact JSON, limits, TLS and bench acceptance.
+The app also provides guided creation, Lua completion/highlighting, dependency-aware
+debug inspection and a cached read-only Hardware schematic beside Tiles/List/Graph.
+These are development additions after the 0.1.0 tag, not a new release declaration.

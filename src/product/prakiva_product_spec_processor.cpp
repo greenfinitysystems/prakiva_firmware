@@ -95,8 +95,7 @@ ProductSpecResult processProductSpecification(
             return fail(ProductSpecError::InvalidHistoryPolicy, productId);
     }
 
-    if (((components.size() == 0 || capabilities.size() == 0) && source["hardware_capabilities"]["drivers"].size()==0) ||
-        components.size() > MAX_COMPONENT_INSTANCES ||
+    if (components.size() > MAX_COMPONENT_INSTANCES ||
         registry.instanceCount() + components.size() > MAX_COMPONENT_INSTANCES)
         return fail(ProductSpecError::RegistryCapacityExceeded, productId);
 

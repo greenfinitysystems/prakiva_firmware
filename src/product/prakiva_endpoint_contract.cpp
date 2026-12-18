@@ -1,4 +1,5 @@
 #include "product/prakiva_endpoint_contract.h"
+#include "transports/prakiva_transport_contract.h"
 #include "scheduler/prakiva_policy_failure.h"
 #include <cstring>
 #include <cstdio>
@@ -7,6 +8,12 @@
 #include "core/prakiva_cycle_settings.h"
 #endif
 namespace prakiva {
+bool endpointIdentifier(const char *text) {
+    if (!text || !*text || strlen(text) > 64) return false;
+    for (size_t i=0;text[i];++i) if (!(text[i]=='_' || (text[i]>='a'&&text[i]<='z') || (text[i]>='A'&&text[i]<='Z') || (i&&text[i]>='0'&&text[i]<='9'))) return false;
+    return true;
+}
+
 #if !defined(PRAKIVA_HOST_TEST)
 bool migrateEndpoints(JsonObject configuration,String &error) {
     std::string message;
@@ -18,11 +25,6 @@ namespace {
 std::string incomingId(const std::string &identity) {
     uint32_t hash=2166136261U;for(unsigned char c:identity)hash=(hash^c)*16777619U;
     char name[32];snprintf(name,sizeof(name),"incoming_%08lx",static_cast<unsigned long>(hash));return name;
-}
-bool identifier(const char *text) {
-    if (!text || !*text || strlen(text) > 64) return false;
-    for (size_t i=0;text[i];++i) if (!(text[i]=='_' || (text[i]>='a'&&text[i]<='z') || (text[i]>='A'&&text[i]<='Z') || (i&&text[i]>='0'&&text[i]<='9'))) return false;
-    return true;
 }
 bool typeMatches(const char *type, JsonVariantConst value) {
     if (!strcmp(type,"float")) return !value.is<bool>() && value.is<double>() && std::isfinite(value.as<double>());
@@ -36,7 +38,7 @@ bool fieldsValid(JsonVariantConst fields) {
     if (!fields.is<JsonObjectConst>() || fields.size()>16) return false;
     for (JsonPairConst pair:fields.as<JsonObjectConst>()) {
         const std::string type=pair.value()|"";
-        if (!identifier(pair.key().c_str()) || (type!="float"&&type!="int"&&type!="bool"&&type!="string")) return false;
+        if (!endpointIdentifier(pair.key().c_str()) || (type!="float"&&type!="int"&&type!="bool"&&type!="string")) return false;
     }
     return true;
 }
@@ -102,51 +104,26 @@ bool validateEndpointDeclaration(JsonObjectConst r,std::string &error) {
     if(r["contract_version"]!=ENDPOINT_CONTRACT_VERSION)return fail("contract_version must be 2");
     const std::string direction=r["direction"]|"",protocol=r["protocol"]|"";
     if(direction!="in"&&direction!="out")return fail("direction must be in or out");
-    if(protocol!="http-get"&&protocol!="http-post"&&protocol!="ble-json")return fail("unsupported protocol");
+    const auto *transport=endpointTransportForProtocol(protocol.c_str());
+    if(!transport)return fail("unsupported or excluded endpoint protocol");
     for(JsonPairConst field:r) {
         const std::string key=field.key().c_str();
-        if(key!="contract_version"&&key!="direction"&&key!="protocol"&&key!="endpoint_uri"&&key!="path"&&key!="secret_key"&&key!="request"&&key!="returns"&&key!="arguments"&&key!="command_field"&&key!="poll_interval_seconds"&&key!="flood_control_seconds"&&key!="stale_after_seconds"&&key!="response"&&key!="ble"&&key!="response_function") return fail("unknown declaration field");
+        if(key!="contract_version"&&key!="direction"&&key!="protocol"&&key!="endpoint_uri"&&key!="path"&&key!="secret_key"&&key!="request"&&key!="returns"&&key!="arguments"&&key!="command_field"&&key!="poll_interval_seconds"&&key!="flood_control_seconds"&&key!="stale_after_seconds"&&key!="response"&&key!=transport->connectionField&&key!="response_function") return fail("unknown declaration field");
     }
-    if(!r["response_function"].isUnbound()&&(direction!="in"||!r["response_function"].is<const char*>()||!identifier(r["response_function"]|"")))return fail("Response function applies only to an IN endpoint and must be a function ID");
+    if(!r["response_function"].isUnbound()&&(direction!="in"||!r["response_function"].is<const char*>()||!endpointIdentifier(r["response_function"]|"")))return fail("Response function applies only to an IN endpoint and must be a function ID");
     if(!fieldsValid(r["returns"])||!fieldsValid(r["arguments"]))return fail("invalid business field or argument declarations");
     for(const char *key:{"poll_interval_seconds","flood_control_seconds","stale_after_seconds"})if(!r[key].isUnbound()&&(!r[key].is<uint32_t>()||r[key].as<uint32_t>()>86400U||(std::string(key)!="stale_after_seconds"&&r[key].as<uint32_t>()>3600U)))return fail("invalid endpoint timing");
-    if(protocol=="ble-json"&&direction=="out") {
-        JsonObjectConst ble=r["ble"].as<JsonObjectConst>();
-        const std::string path=ble["path"]|"",key=ble["secret_key"]|"";
-        if(ble.isNull()||ble.size()!=3||!identifier(ble["connection_id"]|"")||path.size()<2||path.size()>65||path[0]!='/'||!identifier(path.c_str()+1)||key.empty()||key.size()>128)return fail("Invalid BLE connection, remote path or endpoint key");
-        if(!r["endpoint_uri"].isUnbound()||r["request"]["headers"].size())return fail("BLE does not use HTTP URLs or headers");
-    } else if(!r["ble"].isUnbound())return fail("BLE connection settings apply only to BLE OUT endpoints");
-    if(protocol=="ble-json"&&direction=="in"&&measureJson(r["response"])>320)return fail("BLE response exceeds 320 bytes");
+    if(!transport->validateEndpoint(r,error))return false;
     if(direction=="out") {
-        JsonVariantConst headers=r["request"]["headers"];
-        if(!headers.isUnbound()&&(!headers.is<JsonObjectConst>()||headers.size()>8||measureJson(headers)>1024))return fail("invalid HTTP headers");
-        for(JsonPairConst header:headers.as<JsonObjectConst>()) {
-            std::string name=header.key().c_str(),lower=name;
-            for(char &c:lower)if(c>='A'&&c<='Z')c+=32;
-            if(name.empty()||name.size()>64||lower=="host"||lower=="connection"||lower=="content-length"||lower=="content-type"||lower=="transfer-encoding"||!header.value().is<const char *>()||strlen(header.value().as<const char *>())>256)return fail("reserved or invalid HTTP header");
-            for(unsigned char c:name)if(!((c>='A'&&c<='Z')||(c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='-'))return fail("invalid HTTP header name");
-            for(const char *c=header.value().as<const char *>();*c;++c)if(static_cast<unsigned char>(*c)<32||*c==127)return fail("invalid HTTP header value");
-            for(JsonPairConst other:headers.as<JsonObjectConst>()) {
-                std::string candidate=other.key().c_str();if(candidate==name)continue;
-                for(char &c:candidate)if(c>='A'&&c<='Z')c+=32;
-                if(candidate==lower)return fail("duplicate HTTP header");
-            }
-        }
-        const std::string uri=r["endpoint_uri"]|"";
-        if(protocol!="ble-json"&&(uri.size()<=7||uri.size()>256||uri.rfind("http://",0)!=0))return fail("invalid HTTP endpoint URI");
-        for(unsigned char c:uri)if(c<=32)return fail("invalid URI whitespace");
         if(!r["path"].isUnbound()||!r["secret_key"].isUnbound()||!r["response"].isUnbound())return fail("OUT cannot declare incoming route credentials or response");
         const char *command=r["command_field"]|"";
-        if(!r["command_field"].isUnbound()&&(!identifier(command)||!strcmp(command,"controller_time")||!r["arguments"][command].is<const char *>()||!strcmp(r["arguments"][command]|"","string")))return fail("command field must name a numeric/bool argument");
+        if(!r["command_field"].isUnbound()&&(!endpointIdentifier(command)||!strcmp(command,"controller_time")||!r["arguments"][command].is<const char *>()||!strcmp(r["arguments"][command]|"","string")))return fail("command field must name a numeric/bool argument");
         if(r["poll_interval_seconds"].as<unsigned>()) {
             if(!r["returns"].size())return fail("Automatic acquisition requires business fields");
             JsonDocument merged;std::string message;
             if(!endpointArguments(r,JsonObjectConst(),merged,message))return fail("Automatic polling cannot supply every required argument");
         }
     } else {
-        const std::string path=r["path"]|"",secret=r["secret_key"]|"";
-        if(path.size()<2||path.size()>65||path[0]!='/'||!identifier(path.c_str()+1)||path=="/health"||path=="/api")return fail("invalid or reserved incoming path");
-        if(secret.empty()||secret.size()>128)return fail("incoming endpoint requires a secret key (1-128 bytes)");
         if(!r["endpoint_uri"].isUnbound()||!r["command_field"].isUnbound()||!r["request"].isUnbound()||r["arguments"].size()||r["poll_interval_seconds"].as<unsigned>())return fail("IN accepts cached business fields; outgoing request settings do not apply");
         if(!staticObject(r["response"]))return fail("response must be a flat JSON object, at most 2048 bytes");
         if(!r["response"]["accepted"].isUnbound()||!r["response"]["sample_sequence"].isUnbound())return fail("response contains reserved acknowledgement fields");

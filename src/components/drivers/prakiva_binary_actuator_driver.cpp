@@ -1,6 +1,7 @@
 #include "components/core/prakiva_component_configuration.h"
 #include "components/drivers/prakiva_binary_actuator_driver.h"
 #include <Arduino.h>
+#include <driver/gpio.h>
 namespace prakiva {
 bool BinaryActuatorDriver::configure(const ComponentConfiguration &setup){
     int pin=-1;if(!setup.gpio("output","output",pin))return false;
@@ -14,7 +15,11 @@ bool BinaryActuatorDriver::configurePin(int gpio) {
 }
 bool BinaryActuatorDriver::begin() {
     if (_gpio < 0) { _status = ComponentStatus::Error; return false; }
-    digitalWrite(_gpio, _safe!=_activeLow?HIGH:LOW);
+    // Preload the hardware latch before enabling the output. Arduino 3 rejects
+    // digitalWrite() until pinMode() has claimed the GPIO bus.
+    if (gpio_set_level(static_cast<gpio_num_t>(_gpio), _safe!=_activeLow?HIGH:LOW) != ESP_OK) {
+        _status = ComponentStatus::Error; return false;
+    }
     pinMode(_gpio, OUTPUT);
     digitalWrite(_gpio, _safe!=_activeLow?HIGH:LOW);
     _on = _safe; _status = ComponentStatus::Ready; return true;

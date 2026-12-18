@@ -9,7 +9,7 @@ Both can expose cached business data. Neither directly modifies a sensor or actu
 
 Each entry in `configuration.user_resources` must carry `contract_version:2`.
 IDs and field names remain ASCII identifiers, at most 64 characters. Existing capacity
-is eight user endpoints. Protocols are `http-get`, `http-post` and `ble-json`. See [BLE transport](ble-endpoints.md)
+is eight user endpoints. Protocols are `http-get`, `http-post`, `ble-json` and optional `mqtt-json`. See [BLE transport](ble-endpoints.md)
 for saved connections, the GATT message contract and BLE-specific limits.
 
 ```json
@@ -74,7 +74,7 @@ case-insensitive duplicates. Host, Connection, Content-Length, Content-Type and
 Transfer-Encoding are transport-owned. Use `request.headers.X-Endpoint-Key` when an
 OUT endpoint calls another PRAKIVA controller's IN endpoint. Credentials are never query arguments.
 
-IN has a unique root path `/<identifier>` (not `/health` or `/api`) and a nonempty
+HTTP/BLE IN has a unique root path `/<identifier>` (not `/health` or `/api`) and a nonempty
 key, at most 128 bytes. It has no external URL, outgoing arguments, polling or request
 mappings. An optional flat `response` object (2048 bytes) is returned with transport
 acknowledgement fields `accepted` and `sample_sequence`; those two names are reserved.
@@ -206,3 +206,16 @@ Periodic OUT acquisition is now queued only at controller-cycle boundaries; work
 no longer poll on independent timers. A configured interval can slow acquisition,
 but cannot make it faster than CC. Busy/flood-control constraints can delay it.
 Explicit action calls and IN admission keep their independent pacing. See [events.md](events.md).
+
+## MQTT and current app tools (17 December 2026)
+
+MQTT is independently selectable as `transports.mqtt` in build.json; the supplied full
+profiles enable it, while the HTTP-only profile omits it. Broker connections live in
+Connectivity; MQTT-JSON IN subscribes into typed caches and OUT publishes arguments.
+See the firmware guide `docs/mqtt-endpoints.md` for exact JSON, limits, TLS and bench acceptance.
+The app also provides guided creation, Lua completion/highlighting, dependency-aware
+debug inspection and a cached read-only Hardware schematic beside Tiles/List/Graph.
+These are development additions after the 0.1.0 tag, not a new release declaration.
+
+MQTT IN uses broker/topic authentication rather than a local route/key. MQTT OUT
+is publication-only with no business returns or automatic polling; see mqtt-endpoints.md.

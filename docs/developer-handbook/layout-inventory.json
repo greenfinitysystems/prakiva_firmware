@@ -1,0 +1,416 @@
+[
+  {
+    "page": 2,
+    "title": "Find your next step",
+    "content_bottom": 100.89,
+    "screen": null
+  },
+  {
+    "page": 3,
+    "title": "Build your first local automation",
+    "content_bottom": 188.69,
+    "screen": "home"
+  },
+  {
+    "page": 4,
+    "title": "Understand the pieces once",
+    "content_bottom": 404.09,
+    "screen": null
+  },
+  {
+    "page": 5,
+    "title": "Prepare the board and the app",
+    "content_bottom": 358.09,
+    "screen": null
+  },
+  {
+    "page": 6,
+    "title": "Build and flash on Windows",
+    "content_bottom": 348.17,
+    "screen": null
+  },
+  {
+    "page": 7,
+    "title": "Connect, discover and adopt",
+    "content_bottom": 217.09,
+    "screen": "home"
+  },
+  {
+    "page": 8,
+    "title": "Secure ownership and sign in",
+    "content_bottom": 174.49,
+    "screen": "owner"
+  },
+  {
+    "page": 9,
+    "title": "Join Wi-Fi and set the clock",
+    "content_bottom": 188.69,
+    "screen": "wifi"
+  },
+  {
+    "page": 10,
+    "title": "Your first reading in minutes",
+    "content_bottom": 365.41,
+    "screen": null
+  },
+  {
+    "page": 11,
+    "title": "Accept, save, apply, reboot",
+    "content_bottom": 325.89,
+    "screen": null
+  },
+  {
+    "page": 12,
+    "title": "Find the right screen",
+    "content_bottom": 202.89,
+    "screen": "dashboard"
+  },
+  {
+    "page": 13,
+    "title": "Tiles, lists, graphs and themes",
+    "content_bottom": 174.49,
+    "screen": "home-instrument"
+  },
+  {
+    "page": 14,
+    "title": "Design a useful sensor",
+    "content_bottom": 188.69,
+    "screen": "controls-sensors"
+  },
+  {
+    "page": 15,
+    "title": "Read the instrument, not just its digits",
+    "content_bottom": 188.69,
+    "screen": "sensor-instrument"
+  },
+  {
+    "page": 16,
+    "title": "Calibrate against a real reference",
+    "content_bottom": 202.89,
+    "screen": "sensor-default"
+  },
+  {
+    "page": 17,
+    "title": "Configure the channel, then the policy",
+    "content_bottom": 188.69,
+    "screen": "controls"
+  },
+  {
+    "page": 18,
+    "title": "Curves and fixed values",
+    "content_bottom": 188.69,
+    "screen": "curve"
+  },
+  {
+    "page": 19,
+    "title": "Edit one curve precisely",
+    "content_bottom": 202.89,
+    "screen": "curve-switch"
+  },
+  {
+    "page": 20,
+    "title": "Manual, resource and event control",
+    "content_bottom": 404.09,
+    "screen": null
+  },
+  {
+    "page": 21,
+    "title": "Add a GPIO component from the app",
+    "content_bottom": 322.89,
+    "screen": null
+  },
+  {
+    "page": 22,
+    "title": "Create a reusable calculation",
+    "content_bottom": 174.49,
+    "screen": "editor-functions"
+  },
+  {
+    "page": 23,
+    "title": "Example: temperature and humidity",
+    "content_bottom": 372.25,
+    "screen": null
+  },
+  {
+    "page": 24,
+    "title": "Example: distance to water volume",
+    "content_bottom": 321.93,
+    "screen": null
+  },
+  {
+    "page": 25,
+    "title": "Example: make a command deliberately",
+    "content_bottom": 284.17,
+    "screen": null
+  },
+  {
+    "page": 26,
+    "title": "Image namespaces and identity",
+    "content_bottom": 309.29,
+    "screen": null
+  },
+  {
+    "page": 27,
+    "title": "Clock and endpoint validity",
+    "content_bottom": 331.81,
+    "screen": null
+  },
+  {
+    "page": 28,
+    "title": "Math and statistics",
+    "content_bottom": 288.29,
+    "screen": null
+  },
+  {
+    "page": 29,
+    "title": "Utility methods and script limits",
+    "content_bottom": 331.01,
+    "screen": null
+  },
+  {
+    "page": 30,
+    "title": "Create reusable threshold events",
+    "content_bottom": 217.09,
+    "screen": "editor-events"
+  },
+  {
+    "page": 31,
+    "title": "Build schedules without surprises",
+    "content_bottom": 365.49,
+    "screen": null
+  },
+  {
+    "page": 32,
+    "title": "IN calls, cycles and Boolean functions",
+    "content_bottom": 202.89,
+    "screen": "resources-events"
+  },
+  {
+    "page": 33,
+    "title": "Create a cooperative sequence",
+    "content_bottom": 188.69,
+    "screen": "editor-procedures"
+  },
+  {
+    "page": 34,
+    "title": "Example: blink an LED twice",
+    "content_bottom": 336.13,
+    "screen": null
+  },
+  {
+    "page": 35,
+    "title": "Wait for a value without blocking",
+    "content_bottom": 309.89,
+    "screen": null
+  },
+  {
+    "page": 36,
+    "title": "ctrl reference and OUT actions",
+    "content_bottom": 358.05,
+    "screen": null
+  },
+  {
+    "page": 37,
+    "title": "Choose IN or OUT, then the data contract",
+    "content_bottom": 202.89,
+    "screen": "editor-endpoint"
+  },
+  {
+    "page": 38,
+    "title": "Example: accept an HTTP LED command",
+    "content_bottom": 346.01,
+    "screen": null
+  },
+  {
+    "page": 39,
+    "title": "GET values and exact types",
+    "content_bottom": 346.01,
+    "screen": null
+  },
+  {
+    "page": 40,
+    "title": "OUT requests and pacing",
+    "content_bottom": 202.89,
+    "screen": "timing"
+  },
+  {
+    "page": 41,
+    "title": "Connect two Prakiva controllers",
+    "content_bottom": 202.89,
+    "screen": "connectivity"
+  },
+  {
+    "page": 42,
+    "title": "Controller Two: feed and LED",
+    "content_bottom": 404.09,
+    "screen": null
+  },
+  {
+    "page": 43,
+    "title": "Controller One: consume and deliver",
+    "content_bottom": 358.09,
+    "screen": null
+  },
+  {
+    "page": 44,
+    "title": "Limits, recovery and protocol",
+    "content_bottom": 305.57,
+    "screen": null
+  },
+  {
+    "page": 45,
+    "title": "Debug in four deliberate stages",
+    "content_bottom": 136.29,
+    "screen": "debug"
+  },
+  {
+    "page": 46,
+    "title": "A practical input-to-output investigation",
+    "content_bottom": 202.89,
+    "screen": "debug-detail"
+  },
+  {
+    "page": 47,
+    "title": "Timing and freshness that work together",
+    "content_bottom": 202.89,
+    "screen": "timing"
+  },
+  {
+    "page": 48,
+    "title": "Diagnostics, alerts and reports",
+    "content_bottom": 202.89,
+    "screen": "reports"
+  },
+  {
+    "page": 49,
+    "title": "Back up before restructuring",
+    "content_bottom": 160.29,
+    "screen": "maintenance"
+  },
+  {
+    "page": 50,
+    "title": "Your designated workspace",
+    "content_bottom": 238.29,
+    "screen": null
+  },
+  {
+    "page": 51,
+    "title": "Add a custom sensor driver",
+    "content_bottom": 307.73,
+    "screen": null
+  },
+  {
+    "page": 52,
+    "title": "Component and capability declarations",
+    "content_bottom": 251.85,
+    "screen": null
+  },
+  {
+    "page": 53,
+    "title": "Outputs, native actions and helpers",
+    "content_bottom": 389.89,
+    "screen": null
+  },
+  {
+    "page": 54,
+    "title": "Build and install the Android app",
+    "content_bottom": 287.97,
+    "screen": null
+  },
+  {
+    "page": 55,
+    "title": "Keep product and platform identity separate",
+    "content_bottom": 288.09,
+    "screen": null
+  },
+  {
+    "page": 56,
+    "title": "First key and first USB installation",
+    "content_bottom": 312.05,
+    "screen": null
+  },
+  {
+    "page": 57,
+    "title": "Sign, stage and activate OTA",
+    "content_bottom": 319.77,
+    "screen": null
+  },
+  {
+    "page": 58,
+    "title": "Connection and login problems",
+    "content_bottom": 351.29,
+    "screen": null
+  },
+  {
+    "page": 59,
+    "title": "Apply, references and activation",
+    "content_bottom": 316.09,
+    "screen": null
+  },
+  {
+    "page": 60,
+    "title": "Unexpected values or actions",
+    "content_bottom": 389.89,
+    "screen": null
+  },
+  {
+    "page": 61,
+    "title": "Performance, memory and fault reports",
+    "content_bottom": 188.69,
+    "screen": "diagnostics-system"
+  },
+  {
+    "page": 62,
+    "title": "A commissioning walkthrough",
+    "content_bottom": 295.09,
+    "screen": null
+  },
+  {
+    "page": 63,
+    "title": "Example index and further reading",
+    "content_bottom": 380.89,
+    "screen": null
+  },
+  {
+    "page": 64,
+    "title": "Start with a guided workflow",
+    "content_bottom": 217.09,
+    "screen": "quick-start"
+  },
+  {
+    "page": 65,
+    "title": "Read the physical big picture",
+    "content_bottom": 217.09,
+    "screen": "hardware"
+  },
+  {
+    "page": 66,
+    "title": "Connect a local broker",
+    "content_bottom": 231.29,
+    "screen": "mqtt"
+  },
+  {
+    "page": 67,
+    "title": "Receive typed JSON through IN",
+    "content_bottom": 150.01,
+    "screen": "mqtt-in"
+  },
+  {
+    "page": 68,
+    "title": "Publish commands through OUT",
+    "content_bottom": 137.97,
+    "screen": "mqtt-out"
+  },
+  {
+    "page": 69,
+    "title": "Build only the required capabilities",
+    "content_bottom": 384.29,
+    "screen": null
+  },
+  {
+    "page": 70,
+    "title": "Write scripts with assistance",
+    "content_bottom": 202.89,
+    "screen": "scripting"
+  }
+]

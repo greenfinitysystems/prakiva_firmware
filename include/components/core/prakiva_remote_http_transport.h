@@ -3,16 +3,17 @@
 #include <ArduinoJson.h>
 
 namespace prakiva {
-// Shared request builder and HTTP transport, called only by ResourceManager workers.
-struct RemoteHttpResult {
-    int httpCode = -1;
+// Shared bounded endpoint payload builder and backend result. HTTP and BLE adapters
+// translate this low-level result into the common EndpointExchangeResult.
+struct EndpointBackendResult {
+    int statusCode = -1;
     String responseBody;
     bool requestStarted = false;
     bool dependencyUnavailable = false;
 };
 
-bool buildRemotePayload(const String &requestConfig,bool timeValid,uint32_t unixTime,const char *commandField,const double *commandValue,const String &argumentsJson,const String &argumentSchemaJson,JsonDocument &request,RemoteHttpResult &result);
-RemoteHttpResult executeRemoteHttpRequest(
+bool buildEndpointPayload(const String &requestConfig,bool timeValid,uint32_t unixTime,const char *commandField,const double *commandValue,const String &argumentsJson,const String &argumentSchemaJson,JsonDocument &request,EndpointBackendResult &result);
+EndpointBackendResult executeRemoteHttpRequest(
     const String &protocol, const String &url, const String &requestConfig,
     bool timeValid, uint32_t unixTime,
     const char *commandField = nullptr, const double *commandValue = nullptr,

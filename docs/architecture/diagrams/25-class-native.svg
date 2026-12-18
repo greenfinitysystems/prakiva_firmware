@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE svg
+  PUBLIC '-//W3C//DTD SVG 1.0//EN'
+  'http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd'>
+<svg width="511.27599999999995" height="278" preserveAspectRatio="xMinYMin meet" viewBox="0 0 511 278" xmlns="http://www.w3.org/2000/svg" version="1.0" fill-rule="evenodd" xmlns:xlink="http://www.w3.org/1999/xlink">
+	<title>...</title>
+	<desc>...</desc>
+	<clipPath id="clip">
+		<rect x="0" y="0" width="511.27599999999995" height="278"/>
+	</clipPath>
+	<g id="group" transform="scale(1,-1) translate(0,-278)" style="clip-path: url(#clip)">
+		<g transform="">
+			<rect x="4" y="172" width="239" height="100" rx="4" ry="4" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="108.0" y="262" style="font-family: Noto; font-size: 6.2px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,524) scale(1,-1)">&lt;&lt;struct&gt;&gt;</text>
+			<text x="77.8629" y="249" style="font-family: NotoBold; font-size: 8.2px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,498) scale(1,-1)">NativeProcedureEntry</text>
+			<path d="M 4,242 L 243,242 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<text x="10" y="230" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,460) scale(1,-1)">+ id / stateBytes</text>
+			<text x="10" y="220" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,440) scale(1,-1)">+ reset / step / optional cancel</text>
+			<text x="10" y="210" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,420) scale(1,-1)">static registration lifetime</text>
+			<rect x="290" y="172" width="216" height="100" rx="4" ry="4" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="347.1313" y="257" style="font-family: NotoBold; font-size: 8.2px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,514) scale(1,-1)">NativeProcedureContext</text>
+			<path d="M 290,249 L 506,249 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<text x="296" y="237" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,474) scale(1,-1)">+ read / clock / set / invoke</text>
+			<text x="296" y="227" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,454) scale(1,-1)">+ stopping()</text>
+			<text x="296" y="217" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,434) scale(1,-1)">borrowed per-resume adapter</text>
+			<path d="M 243,221 L 290,221 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9; stroke-dasharray: 3, 2;"/>
+			<polygon points="290 221, 286.5899 223.0907, 286.5899 218.9093" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="246.52224999999999" y="227.0" style="font-family: Noto; font-size: 6.5px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,454) scale(1,-1)">callback uses</text>
+			<rect x="4" y="21" width="239" height="91" rx="4" ry="4" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="108.0" y="102" style="font-family: Noto; font-size: 6.2px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,204) scale(1,-1)">&lt;&lt;struct&gt;&gt;</text>
+			<text x="79.7694" y="89" style="font-family: NotoBold; font-size: 8.2px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,178) scale(1,-1)">NativeProcedureStep</text>
+			<path d="M 4,82 L 243,82 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<text x="10" y="70" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,140) scale(1,-1)">+ state: Complete / Wait / Failed</text>
+			<text x="10" y="60" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,120) scale(1,-1)">+ waitMs / error</text>
+			<text x="10" y="50" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,100) scale(1,-1)">+ complete / wait / fail</text>
+			<path d="M 122,172 L 122,112 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9; stroke-dasharray: 3, 2;"/>
+			<polygon points="122 112, 124.0907 115.4101, 119.9093 115.4101" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="103.32875" y="148.0" style="font-family: Noto; font-size: 6.5px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,296) scale(1,-1)">step returns</text>
+			<rect x="290" y="21" width="216" height="91" rx="4" ry="4" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="368.9023" y="97" style="font-family: NotoBold; font-size: 8.2px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,194) scale(1,-1)">EventRuntime</text>
+			<path d="M 290,89 L 506,89 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<text x="296" y="77" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,154) scale(1,-1)">- declarations / state / stagedState</text>
+			<text x="296" y="67" style="font-family: Noto; font-size: 6.9px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,134) scale(1,-1)">inline evaluation; no task</text>
+			<text x="3" y="280" style="font-family: Noto; font-size: 7px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,560) scale(1,-1)"></text>
+		</g>
+	</g>
+</svg>

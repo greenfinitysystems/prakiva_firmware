@@ -159,3 +159,19 @@ Legacy single-object/all/pipeline operations remain available for an older app. 
 uses the explicit modes above. No configuration schema or production scheduling changes are
 introduced by this workflow metadata. Tests verify policy evaluation leaves the prepared
 function image byte-for-byte unchanged, stale-input rejection and retained old results.
+
+## Guided app inspector (2026-12-17)
+
+The app now projects the existing traces and frozen image into an object inspector:
+recorded reads versus declared connections, decision explanations, outputs, source/back
+navigation and captured/working comparisons. No additional firmware API, trace buffer,
+controller task or production evaluation is introduced for this extension.
+
+Control-source inspection is channel-specific. Actuator command comparisons use previous
+previews kept in the app session, not captured physical state. Isolated function tests stay
+separate from prepared inputs/control records. Procedures expose declarations only: the
+idle-at-entry requirement and prohibition on simulated execution remain unchanged.
+Unavailable values on declared paths are diagnostic leads, not proof of arbitrary Lua
+causation. Endpoint caches and actuator state remain frozen terminal boundaries.
+
+See sibling app docs/debugger.md for presentation, privacy, test coverage and limitations.

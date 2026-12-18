@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE svg
+  PUBLIC '-//W3C//DTD SVG 1.0//EN'
+  'http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd'>
+<svg width="511.27599999999995" height="278" preserveAspectRatio="xMinYMin meet" viewBox="0 0 511 278" xmlns="http://www.w3.org/2000/svg" version="1.0" fill-rule="evenodd" xmlns:xlink="http://www.w3.org/1999/xlink">
+	<title>...</title>
+	<desc>...</desc>
+	<clipPath id="clip">
+		<rect x="0" y="0" width="511.27599999999995" height="278"/>
+	</clipPath>
+	<g id="group" transform="scale(1,-1) translate(0,-278)" style="clip-path: url(#clip)">
+		<g transform="">
+			<rect x="100" y="16" width="321.27599999999995" height="246" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: none; fill-rule: evenodd;"/>
+			<text x="112" y="247" style="font-family: NotoBold; font-size: 8px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,494) scale(1,-1)">Prakiva product / release workflow</text>
+			<circle cx="40" cy="206" r="5" style="stroke: rgb(14%,17%,18%); stroke-linecap: butt; stroke-width: 1; fill: none; fill-rule: evenodd;"/>
+			<path d="M 40,201 L 40,182 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<path d="M 31,195 L 49,195 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<path d="M 40,182 L 32,169 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<path d="M 40,182 L 48,169 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<text x="22.1745" y="156" style="font-family: NotoBold; font-size: 7px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,312) scale(1,-1)">Developer</text>
+			<circle cx="40" cy="80" r="5" style="stroke: rgb(14%,17%,18%); stroke-linecap: butt; stroke-width: 1; fill: none; fill-rule: evenodd;"/>
+			<path d="M 40,75 L 40,56 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<path d="M 31,69 L 49,69 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<path d="M 40,56 L 32,43 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<path d="M 40,56 L 48,43 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<text x="9.977" y="30" style="font-family: NotoBold; font-size: 7px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,60) scale(1,-1)">Release engineer</text>
+			<circle cx="475.27599999999995" cy="146" r="5" style="stroke: rgb(14%,17%,18%); stroke-linecap: butt; stroke-width: 1; fill: none; fill-rule: evenodd;"/>
+			<path d="M 475.276,141 L 475.276,122 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<path d="M 466.276,135 L 484.276,135 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<path d="M 475.276,122 L 467.276,109 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<path d="M 475.276,122 L 483.276,109 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<text x="463.537" y="96" style="font-family: NotoBold; font-size: 7px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,192) scale(1,-1)">Owner</text>
+			<ellipse cx="213.0" cy="211.0" rx="68.0" ry="20.0" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="174.8863" y="214" style="font-family: Noto; font-size: 7.4px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,428) scale(1,-1)">Define / build product</text>
+			<ellipse cx="213.0" cy="130.0" rx="68.0" ry="20.0" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="191.8989" y="133" style="font-family: Noto; font-size: 7.4px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,266) scale(1,-1)">Sign release</text>
+			<ellipse cx="351.0" cy="130.0" rx="68.0" ry="20.0" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="327.8972" y="133" style="font-family: Noto; font-size: 7.4px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,266) scale(1,-1)">Stage update</text>
+			<ellipse cx="283.0" cy="60.0" rx="68.0" ry="20.0" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="249.9923" y="63" style="font-family: Noto; font-size: 7.4px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,126) scale(1,-1)">Activate / trial boot</text>
+			<path d="M 50,190 L 145,211 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<path d="M 50,64 L 145,130 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<path d="M 419,130 L 465.276,130 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<path d="M 465.276,125 L 351,60 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9;"/>
+			<path d="M 283,80 L 340,110 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 0.9; stroke-dasharray: 3, 2;"/>
+			<polygon points="340 110, 336.0086 110.2619, 337.9561 106.5616" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="293.49825" y="101.0" style="font-family: Noto; font-size: 6.5px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,202) scale(1,-1)">&lt;&lt;extend&gt;&gt;</text>
+			<text x="110" y="28" style="font-family: Noto; font-size: 6.5px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,56) scale(1,-1)">Condition: owner requests activation of a valid staged image.</text>
+		</g>
+	</g>
+</svg>

@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE svg
+  PUBLIC '-//W3C//DTD SVG 1.0//EN'
+  'http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd'>
+<svg width="511.27599999999995" height="218" preserveAspectRatio="xMinYMin meet" viewBox="0 0 511 218" xmlns="http://www.w3.org/2000/svg" version="1.0" fill-rule="evenodd" xmlns:xlink="http://www.w3.org/1999/xlink">
+	<title>...</title>
+	<desc>...</desc>
+	<clipPath id="clip">
+		<rect x="0" y="0" width="511.27599999999995" height="218"/>
+	</clipPath>
+	<g id="group" transform="scale(1,-1) translate(0,-218)" style="clip-path: url(#clip)">
+		<g transform="">
+			<rect x="11.0" y="186" width="98.0" height="28" rx="7" ry="7" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="48.24" y="204.0" style="font-family: NotoBold; font-size: 8px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,408) scale(1,-1)">Policy</text>
+			<path d="M 60,182 L 60,9 Z" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; stroke-dasharray: 3, 3;"/>
+			<rect x="141.42533333333333" y="186" width="98.0" height="28" rx="7" ry="7" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="168.70933333333332" y="204.0" style="font-family: NotoBold; font-size: 8px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,408) scale(1,-1)">Dispatcher</text>
+			<path d="M 190.425333,182 L 190.425333,9 Z" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; stroke-dasharray: 3, 3;"/>
+			<rect x="271.85066666666665" y="186" width="98.0" height="28" rx="7" ry="7" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="300.28666666666663" y="204.0" style="font-family: NotoBold; font-size: 8px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,408) scale(1,-1)">Procedure</text>
+			<path d="M 320.850667,182 L 320.850667,9 Z" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; stroke-dasharray: 3, 3;"/>
+			<rect x="402.276" y="186" width="98.0" height="28" rx="7" ry="7" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="438.824" y="204.0" style="font-family: NotoBold; font-size: 8px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,408) scale(1,-1)">Driver</text>
+			<path d="M 451.276,182 L 451.276,9 Z" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; stroke-dasharray: 3, 3;"/>
+			<rect x="187.42533333333333" y="164.0" width="6.0" height="12.0" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<path d="M 320.850667,170 L 190.425333,170 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1.2;"/>
+			<polygon points="190.4253 170, 194.8132 167.6029, 194.8132 172.3971" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="205.09189999999998" y="175.0" style="font-family: Noto; font-size: 6.6px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,350) scale(1,-1)">claim declared physical channels</text>
+			<rect x="187.42533333333333" y="141.42857142857142" width="6.0" height="12.0" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<path d="M 60,147.428571 L 190.425333,147.428571 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1.2;"/>
+			<polygon points="190.4253 147.4286, 186.0374 149.8257, 186.0374 145.0314" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="64.43326666666667" y="152.42857142857142" style="font-family: Noto; font-size: 6.6px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,304) scale(1,-1)">normal target suppressed while owned</text>
+			<rect x="187.42533333333333" y="118.85714285714286" width="6.0" height="12.0" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<path d="M 320.850667,124.857143 L 190.425333,124.857143 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1.2;"/>
+			<polygon points="190.4253 124.8571, 194.8132 122.46, 194.8132 127.2543" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="214.73119999999997" y="129.85714285714286" style="font-family: Noto; font-size: 6.6px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,259) scale(1,-1)">ctrl.set / owned invocation</text>
+			<rect x="448.276" y="96.28571428571428" width="6.0" height="12.0" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<path d="M 190.425333,102.285714 L 451.276,102.285714 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1.2;"/>
+			<polygon points="451.276 102.2857, 446.8881 104.6828, 446.8881 99.88859" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="286.84086666666667" y="107.28571428571428" style="font-family: Noto; font-size: 6.6px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,214) scale(1,-1)">normalized command</text>
+			<path d="M 320.850667,79.714286 L 338.850667,79.714286 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1;"/>
+			<path d="M 338.850667,72.714286 L 320.850667,72.714286 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1.2;"/>
+			<polygon points="320.8507 72.71429, 325.2386 70.31716, 325.2386 75.11141" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="342.85066666666665" y="75.71428571428571" style="font-family: Noto; font-size: 7px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,151) scale(1,-1)">wait / resume across cycles</text>
+			<rect x="187.42533333333333" y="51.14285714285714" width="6.0" height="12.0" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<path d="M 320.850667,57.142857 L 190.425333,57.142857 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1.2;"/>
+			<polygon points="190.4253 57.14286, 194.8132 54.74573, 194.8132 59.53998" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="213.53329999999997" y="62.14285714285714" style="font-family: Noto; font-size: 6.6px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,124) scale(1,-1)">completion or safe cleanup</text>
+			<rect x="57.0" y="28.571428571428555" width="6.0" height="12.0" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<path d="M 190.425333,34.571429 L 60,34.571429 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1.2;"/>
+			<polygon points="60 34.57143, 64.38791 32.1743, 64.38791 36.96856" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="77.19766666666666" y="39.571428571428555" style="font-family: Noto; font-size: 6.6px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,79) scale(1,-1)">release / request policy refresh</text>
+			<rect x="448.276" y="6.0" width="6.0" height="12.0" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<path d="M 60,12 L 451.276,12 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1.2;"/>
+			<polygon points="451.276 12, 446.8881 14.39713, 446.8881 9.602872" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="220.6547" y="17.0" style="font-family: Noto; font-size: 6.6px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,34) scale(1,-1)">reassert current intent</text>
+		</g>
+	</g>
+</svg>

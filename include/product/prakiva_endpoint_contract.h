@@ -14,6 +14,7 @@ bool migrateEndpointConfiguration(JsonObject configuration, std::string &error, 
 #if !defined(PRAKIVA_HOST_TEST)
 bool migrateEndpoints(JsonObject configuration, String &error);
 #endif
+bool endpointIdentifier(const char *text);
 bool validateEndpointDeclaration(JsonObjectConst declaration, std::string &error);
 bool validateEndpointPolicies(JsonObjectConst configuration, JsonArrayConst capabilities, std::string &error);
 bool endpointValues(JsonObjectConst fields, JsonObjectConst input, JsonDocument &output, bool exact = false);

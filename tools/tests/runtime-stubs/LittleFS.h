@@ -4,6 +4,7 @@
 #include <memory>
 struct HostFilesystem {
     std::map<std::string,std::shared_ptr<std::string>> files;
+    std::string failRemovePath;bool failQuarantine=false;
     bool failWrite=false,failBackup=false,failCommit=false,corruptTemp=false,badCommittedSize=false;
 };
 extern HostFilesystem hostFilesystem;
@@ -29,8 +30,8 @@ class HostLittleFS {
 public:
     bool begin(bool,const char *,int,const char *){return true;}
     bool exists(const char *path){return hostFilesystem.files.count(path)>0;}
-    bool remove(const char *path){return hostFilesystem.files.erase(path)>0;}
-    bool rename(const char *from,const char *to){if((hostFilesystem.failBackup&&!strcmp(to,"/configuration.bak"))||(hostFilesystem.failCommit&&!strcmp(from,"/configuration.tmp")))return false;auto found=hostFilesystem.files.find(from);if(found==hostFilesystem.files.end())return false;hostFilesystem.files[to]=found->second;hostFilesystem.files.erase(found);return true;}
+    bool remove(const char *path){if(hostFilesystem.failRemovePath==path)return false;return hostFilesystem.files.erase(path)>0;}
+    bool rename(const char *from,const char *to){if(hostFilesystem.failQuarantine&&!strcmp(to,"/configuration.recovery.json"))return false;if((hostFilesystem.failBackup&&!strcmp(to,"/configuration.bak"))||(hostFilesystem.failCommit&&!strcmp(from,"/configuration.tmp")))return false;auto found=hostFilesystem.files.find(from);if(found==hostFilesystem.files.end())return false;hostFilesystem.files[to]=found->second;hostFilesystem.files.erase(found);return true;}
     File open(const char *path,const char *mode){if(!strcmp(mode,"w")){auto bytes=std::make_shared<std::string>();hostFilesystem.files[path]=bytes;return File(bytes,path);}auto found=hostFilesystem.files.find(path);return found==hostFilesystem.files.end()?File():File(found->second,path);}
 };
 extern HostLittleFS LittleFS;

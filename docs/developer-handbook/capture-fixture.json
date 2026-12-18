@@ -1,0 +1,1314 @@
+{
+  "discovery": {
+    "specification": {
+      "schema_version": "3.0",
+      "product_id": "prakiva_aquarium_rev1",
+      "product_name": "Prakiva Aquarium Controller",
+      "hardware_revision": "1.0"
+    },
+    "resources": [
+      {
+        "id": "lighting_white_gpio",
+        "type": "gpio",
+        "gpio": 4,
+        "direction": "output"
+      },
+      {
+        "id": "lighting_red_gpio",
+        "type": "gpio",
+        "gpio": 5,
+        "direction": "output"
+      },
+      {
+        "id": "lighting_green_gpio",
+        "type": "gpio",
+        "gpio": 6,
+        "direction": "output"
+      },
+      {
+        "id": "lighting_blue_gpio",
+        "type": "gpio",
+        "gpio": 7,
+        "direction": "output"
+      },
+      {
+        "id": "fan_gpio",
+        "type": "gpio",
+        "gpio": 14,
+        "direction": "output",
+        "description": "Physical output; LED-only bench verification"
+      },
+      {
+        "id": "co2_gpio",
+        "type": "gpio",
+        "gpio": 15,
+        "direction": "output",
+        "description": "Physical binary output; LED-only verification; no relay/mains connected"
+      },
+      {
+        "id": "heater_gpio",
+        "type": "gpio",
+        "gpio": 16,
+        "direction": "output",
+        "description": "Physical binary output; LED-only verification; no relay/mains connected"
+      },
+      {
+        "id": "chiller_gpio",
+        "type": "gpio",
+        "gpio": 17,
+        "direction": "output",
+        "description": "Physical binary output; LED-only verification; no relay/mains connected"
+      },
+      {
+        "id": "filter_group_gpio",
+        "type": "gpio",
+        "gpio": 18,
+        "direction": "output",
+        "description": "Physical binary output; LED-only verification; no relay/mains connected"
+      },
+      {
+        "id": "ph_adc_gpio",
+        "type": "gpio",
+        "gpio": 1,
+        "direction": "input",
+        "description": "Reserved; no active driver"
+      },
+      {
+        "id": "rtc_sda_gpio",
+        "type": "gpio",
+        "gpio": 8,
+        "direction": "bus",
+        "description": "Active DS3231 connection; owned by time service"
+      },
+      {
+        "id": "rtc_scl_gpio",
+        "type": "gpio",
+        "gpio": 9,
+        "direction": "bus",
+        "description": "Active DS3231 connection; owned by time service"
+      },
+      {
+        "id": "water_temperature_gpio",
+        "type": "gpio",
+        "gpio": 10,
+        "direction": "input",
+        "description": "DS18B20 OneWire DATA input; physical driver active"
+      },
+      {
+        "id": "ambient_dht11_gpio",
+        "type": "gpio",
+        "gpio": 11,
+        "direction": "input",
+        "sharing": "shared",
+        "description": "DHT11 shared temperature/humidity DATA input; physical driver active"
+      },
+      {
+        "id": "ultrasonic_trigger_gpio",
+        "type": "gpio",
+        "gpio": 12,
+        "direction": "output",
+        "description": "Reserved; no active driver"
+      },
+      {
+        "id": "ultrasonic_echo_gpio",
+        "type": "gpio",
+        "gpio": 13,
+        "direction": "input",
+        "description": "Reserved; no active driver"
+      },
+      {
+        "id": "relay_master_enable_gpio",
+        "type": "gpio",
+        "gpio": 21,
+        "direction": "output",
+        "description": "Reserved; no active driver"
+      }
+    ],
+    "services": {
+      "rtc": {
+        "sda": "rtc_sda_gpio",
+        "scl": "rtc_scl_gpio"
+      }
+    },
+    "components": [
+      {
+        "id": "lighting_white_driver",
+        "driver": "PwmActuatorDriver",
+        "component_type": "physical_actuator",
+        "resources": {
+          "output": "lighting_white_gpio"
+        }
+      },
+      {
+        "id": "lighting_red_driver",
+        "driver": "PwmActuatorDriver",
+        "component_type": "physical_actuator",
+        "resources": {
+          "output": "lighting_red_gpio"
+        }
+      },
+      {
+        "id": "lighting_green_driver",
+        "driver": "PwmActuatorDriver",
+        "component_type": "physical_actuator",
+        "resources": {
+          "output": "lighting_green_gpio"
+        }
+      },
+      {
+        "id": "lighting_blue_driver",
+        "driver": "PwmActuatorDriver",
+        "component_type": "physical_actuator",
+        "resources": {
+          "output": "lighting_blue_gpio"
+        }
+      },
+      {
+        "id": "fan_driver",
+        "driver": "BinaryActuatorDriver",
+        "component_type": "physical_actuator",
+        "resources": {
+          "output": "fan_gpio"
+        }
+      },
+      {
+        "id": "co2_driver",
+        "driver": "BinaryActuatorDriver",
+        "component_type": "physical_actuator",
+        "resources": {
+          "output": "co2_gpio"
+        }
+      },
+      {
+        "id": "heater_driver",
+        "driver": "BinaryActuatorDriver",
+        "component_type": "physical_actuator",
+        "resources": {
+          "output": "heater_gpio"
+        }
+      },
+      {
+        "id": "chiller_driver",
+        "driver": "BinaryActuatorDriver",
+        "component_type": "physical_actuator",
+        "resources": {
+          "output": "chiller_gpio"
+        }
+      },
+      {
+        "id": "filter_group_driver",
+        "driver": "BinaryActuatorDriver",
+        "component_type": "physical_actuator",
+        "resources": {
+          "output": "filter_group_gpio"
+        }
+      },
+      {
+        "id": "filter_group_aux_test_driver",
+        "driver": "DummyActuatorDriver",
+        "component_type": "physical_actuator"
+      },
+      {
+        "id": "water_temperature_sensor_driver",
+        "driver": "Ds18b20SensorDriver",
+        "component_type": "sensor",
+        "resources": {
+          "data": "water_temperature_gpio"
+        },
+        "source_editable": false,
+        "unit": "deg C"
+      },
+      {
+        "id": "ph_sensor_driver",
+        "driver": "DummySensorDriver",
+        "component_type": "sensor",
+        "simulation": {
+          "random": 1,
+          "value": 7,
+          "min": 6,
+          "max": 8.5
+        },
+        "source_editable": false,
+        "unit": "pH"
+      },
+      {
+        "id": "ambient_temperature_sensor_driver",
+        "driver": "Dht11TemperatureDriver",
+        "component_type": "sensor",
+        "resources": {
+          "data": "ambient_dht11_gpio"
+        },
+        "source_editable": false,
+        "unit": "deg C"
+      },
+      {
+        "id": "ambient_humidity_sensor_driver",
+        "driver": "Dht11HumidityDriver",
+        "component_type": "sensor",
+        "resources": {
+          "data": "ambient_dht11_gpio"
+        },
+        "source_editable": false,
+        "unit": "%"
+      },
+      {
+        "id": "water_distance_sensor_driver",
+        "driver": "DummySensorDriver",
+        "component_type": "sensor",
+        "simulation": {
+          "random": 1,
+          "value": 20,
+          "min": 5,
+          "max": 40
+        },
+        "source_editable": false,
+        "unit": "cm"
+      }
+    ],
+    "capabilities": [
+      {
+        "id": "lighting",
+        "name": "Lighting Fixture",
+        "kind": "actuator",
+        "channels": [
+          {
+            "command": "state",
+            "unit": "%",
+            "min": 0,
+            "max": 100,
+            "valueType": "analog",
+            "supportedPolicies": [
+              "analog_curve",
+              "event_control",
+              "resource_value"
+            ],
+            "id": "white",
+            "label": "White",
+            "binding": {
+              "component_id": "lighting_white_driver"
+            }
+          },
+          {
+            "command": "state",
+            "unit": "%",
+            "min": 0,
+            "max": 100,
+            "valueType": "analog",
+            "supportedPolicies": [
+              "analog_curve",
+              "event_control",
+              "resource_value"
+            ],
+            "id": "red",
+            "label": "Red",
+            "binding": {
+              "component_id": "lighting_red_driver"
+            }
+          },
+          {
+            "command": "state",
+            "unit": "%",
+            "min": 0,
+            "max": 100,
+            "valueType": "analog",
+            "supportedPolicies": [
+              "analog_curve",
+              "event_control",
+              "resource_value"
+            ],
+            "id": "green",
+            "label": "Green",
+            "binding": {
+              "component_id": "lighting_green_driver"
+            }
+          },
+          {
+            "command": "state",
+            "unit": "%",
+            "min": 0,
+            "max": 100,
+            "valueType": "analog",
+            "supportedPolicies": [
+              "analog_curve",
+              "event_control",
+              "resource_value"
+            ],
+            "id": "blue",
+            "label": "Blue",
+            "binding": {
+              "component_id": "lighting_blue_driver"
+            }
+          }
+        ]
+      },
+      {
+        "id": "fan",
+        "name": "Cooling Fan",
+        "kind": "actuator",
+        "channels": [
+          {
+            "command": "state",
+            "valueType": "binary",
+            "supportedPolicies": [
+              "manual_binary",
+              "binary_curve",
+              "event_control",
+              "threshold_rules",
+              "periodic_pulse",
+              "resource_value"
+            ],
+            "id": "output",
+            "binding": {
+              "component_id": "fan_driver"
+            },
+            "label": "Cooling Fan"
+          }
+        ]
+      },
+      {
+        "id": "co2",
+        "name": "CO2 Solenoid",
+        "kind": "actuator",
+        "channels": [
+          {
+            "command": "state",
+            "valueType": "binary",
+            "supportedPolicies": [
+              "manual_binary",
+              "binary_curve",
+              "event_control",
+              "threshold_rules",
+              "periodic_pulse",
+              "resource_value"
+            ],
+            "id": "output",
+            "binding": {
+              "component_id": "co2_driver"
+            },
+            "label": "CO2 Solenoid"
+          }
+        ]
+      },
+      {
+        "id": "heater",
+        "name": "Heater",
+        "kind": "actuator",
+        "channels": [
+          {
+            "command": "state",
+            "valueType": "binary",
+            "supportedPolicies": [
+              "manual_binary",
+              "binary_curve",
+              "event_control",
+              "threshold_rules",
+              "periodic_pulse",
+              "resource_value"
+            ],
+            "id": "output",
+            "binding": {
+              "component_id": "heater_driver"
+            },
+            "label": "Heater"
+          }
+        ]
+      },
+      {
+        "id": "chiller",
+        "name": "Chiller",
+        "kind": "actuator",
+        "channels": [
+          {
+            "command": "state",
+            "valueType": "binary",
+            "supportedPolicies": [
+              "manual_binary",
+              "binary_curve",
+              "event_control",
+              "threshold_rules",
+              "periodic_pulse",
+              "resource_value"
+            ],
+            "id": "output",
+            "binding": {
+              "component_id": "chiller_driver"
+            },
+            "label": "Chiller"
+          }
+        ]
+      },
+      {
+        "id": "filter_group",
+        "name": "Filter / UVC / Skimmer",
+        "kind": "actuator",
+        "channels": [
+          {
+            "command": "state",
+            "valueType": "binary",
+            "supportedPolicies": [
+              "manual_binary",
+              "binary_curve",
+              "event_control",
+              "threshold_rules",
+              "periodic_pulse",
+              "resource_value"
+            ],
+            "id": "output",
+            "binding": {
+              "component_id": "filter_group_driver"
+            },
+            "label": "Filter / UVC / Skimmer"
+          },
+          {
+            "command": "state",
+            "valueType": "binary",
+            "supportedPolicies": [
+              "manual_binary",
+              "binary_curve",
+              "resource_value"
+            ],
+            "id": "aux_test",
+            "label": "Auxiliary Test",
+            "binding": {
+              "component_id": "filter_group_aux_test_driver"
+            }
+          }
+        ]
+      },
+      {
+        "id": "water_temperature",
+        "name": "Water Temperature",
+        "kind": "sensor",
+        "channels": [
+          {
+            "valueType": "analog",
+            "supportedPolicies": [],
+            "id": "value",
+            "unit": "C",
+            "min": 0,
+            "max": 50,
+            "binding": {
+              "component_id": "water_temperature_sensor_driver"
+            },
+            "label": "Water Temperature"
+          }
+        ]
+      },
+      {
+        "id": "ph",
+        "name": "pH",
+        "kind": "sensor",
+        "channels": [
+          {
+            "valueType": "analog",
+            "supportedPolicies": [],
+            "id": "value",
+            "unit": "pH",
+            "min": 0,
+            "max": 14,
+            "binding": {
+              "component_id": "ph_sensor_driver"
+            },
+            "label": "pH"
+          }
+        ]
+      },
+      {
+        "id": "ambient_temperature",
+        "name": "Ambient Temperature",
+        "kind": "sensor",
+        "channels": [
+          {
+            "valueType": "analog",
+            "supportedPolicies": [],
+            "id": "value",
+            "unit": "C",
+            "min": -10,
+            "max": 60,
+            "binding": {
+              "component_id": "ambient_temperature_sensor_driver"
+            },
+            "label": "Ambient Temperature"
+          }
+        ]
+      },
+      {
+        "id": "ambient_humidity",
+        "name": "Ambient Humidity",
+        "kind": "sensor",
+        "channels": [
+          {
+            "valueType": "analog",
+            "supportedPolicies": [],
+            "id": "value",
+            "unit": "%",
+            "min": 0,
+            "max": 100,
+            "binding": {
+              "component_id": "ambient_humidity_sensor_driver"
+            },
+            "label": "Ambient Humidity"
+          }
+        ]
+      },
+      {
+        "id": "water_distance",
+        "name": "Water Level",
+        "kind": "sensor",
+        "channels": [
+          {
+            "valueType": "analog",
+            "supportedPolicies": [],
+            "id": "value",
+            "unit": "cm",
+            "min": 0,
+            "max": 200,
+            "binding": {
+              "component_id": "water_distance_sensor_driver"
+            },
+            "label": "Water Level"
+          }
+        ]
+      }
+    ],
+    "user_resource_capabilities": {
+      "max_instances": 8,
+      "supported_protocols": [
+        "http-get",
+        "http-post",
+        "ble-json"
+      ]
+    },
+    "user_component_capabilities": {
+      "max_sensors": 8,
+      "max_actuators": 8,
+      "activation": "reboot",
+      "actuator_value_types": [
+        "binary",
+        "analog",
+        "trigger"
+      ],
+      "numeric_min": -1000000000,
+      "numeric_max": 1000000000
+    },
+    "history_policy": {
+      "enabled": true,
+      "aggregation_window_seconds": 300,
+      "retention_points": 288
+    },
+    "procedures": {
+      "operation_test": {
+        "implementation": "native",
+        "entry_point": "timed_operation",
+        "max_run_ms": 15000,
+        "channels": [],
+        "dependencies": [],
+        "sensor_dependencies": [],
+        "resource_dependencies": [],
+        "actuator_dependencies": [],
+        "endpoint_actions": []
+      }
+    },
+    "product_contract_version": 3,
+    "interfaces": [],
+    "device_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "controller": {
+      "product": "Aquarium",
+      "firmware_version": "1.0",
+      "hardware_family": "ESP32-S3",
+      "flash_mb": 16,
+      "psram_mb": 8,
+      "name": "Prakiva Workshop"
+    },
+    "operations": {
+      "get_wifi_status": true,
+      "get_time_status": true,
+      "get_system_timing": true,
+      "get_network_monitor": true,
+      "get_ota_status": true,
+      "get_functions": true,
+      "get_procedures": true,
+      "get_events": true,
+      "get_resources": true,
+      "get_ble_status": true,
+      "start_ble_scan": true,
+      "test_ble_connection": true,
+      "enter_debug": true,
+      "get_debug": true,
+      "debug_fetch": true
+    },
+    "function_capabilities": {
+      "engine": "lua",
+      "version": "5.5.1",
+      "max_instances": 16,
+      "max_source_bytes": 4096,
+      "max_return_fields": 16,
+      "sensor_ids": [
+        "water_temperature_sensor_driver",
+        "ph_sensor_driver",
+        "ambient_temperature_sensor_driver",
+        "ambient_humidity_sensor_driver",
+        "water_distance_sensor_driver"
+      ],
+      "actuator_ids": [
+        "lighting_white_driver",
+        "lighting_red_driver",
+        "lighting_green_driver",
+        "lighting_blue_driver",
+        "fan_driver",
+        "co2_driver",
+        "heater_driver",
+        "chiller_driver",
+        "filter_group_driver",
+        "filter_group_aux_test_driver"
+      ],
+      "local_resources": [],
+      "builtins": [
+        {
+          "collection": "math",
+          "name": "abs",
+          "signature": "abs(x)",
+          "description": "Absolute value."
+        },
+        {
+          "collection": "math",
+          "name": "min",
+          "signature": "min(x, ...)",
+          "description": "Smallest of 1-64 finite numbers."
+        },
+        {
+          "collection": "math",
+          "name": "max",
+          "signature": "max(x, ...)",
+          "description": "Largest of 1-64 finite numbers."
+        },
+        {
+          "collection": "math",
+          "name": "pi",
+          "signature": "pi",
+          "description": "Circle constant; a numeric value, not a function."
+        },
+        {
+          "collection": "math",
+          "name": "sqrt",
+          "signature": "sqrt(x)",
+          "description": "Square root; x must be nonnegative."
+        },
+        {
+          "collection": "math",
+          "name": "floor",
+          "signature": "floor(x)",
+          "description": "Round downward to an integer."
+        },
+        {
+          "collection": "math",
+          "name": "ceil",
+          "signature": "ceil(x)",
+          "description": "Round upward to an integer."
+        },
+        {
+          "collection": "math",
+          "name": "round",
+          "signature": "round(x, places)",
+          "description": "Decimal rounding, halfway away from zero; places is -9 to 9."
+        },
+        {
+          "collection": "math",
+          "name": "clamp",
+          "signature": "clamp(x, lower, upper)",
+          "description": "Limit a value to inclusive bounds; lower <= upper."
+        },
+        {
+          "collection": "math",
+          "name": "lerp",
+          "signature": "lerp(start, end, fraction)",
+          "description": "Linear interpolation; fractions outside 0-1 extrapolate."
+        },
+        {
+          "collection": "math",
+          "name": "log",
+          "signature": "log(x)",
+          "description": "Natural logarithm; x must be positive."
+        },
+        {
+          "collection": "math",
+          "name": "exp",
+          "signature": "exp(x)",
+          "description": "Natural exponential; result must be finite."
+        },
+        {
+          "collection": "stats",
+          "name": "sum",
+          "signature": "sum(x, ...)",
+          "description": "Sum of 1-64 finite numbers; no missing inputs are skipped."
+        },
+        {
+          "collection": "stats",
+          "name": "mean",
+          "signature": "mean(x, ...)",
+          "description": "Arithmetic mean of 1-64 finite numbers."
+        },
+        {
+          "collection": "stats",
+          "name": "median",
+          "signature": "median(x, ...)",
+          "description": "Median of 1-64 numbers; even counts average the two middle values."
+        },
+        {
+          "collection": "stats",
+          "name": "stddev",
+          "signature": "stddev(x, ...)",
+          "description": "Population standard deviation; a single value returns zero."
+        },
+        {
+          "collection": "util",
+          "name": "random",
+          "signature": "random(minimum, maximum, seed)",
+          "description": "Deterministic seeded inclusive integer range (signed 32-bit bounds); not cryptographic. Seed is a safe integer."
+        },
+        {
+          "collection": "util",
+          "name": "map",
+          "signature": "map(x, inputMin, inputMax, outputMin, outputMax)",
+          "description": "Map a range, allowing reversed bounds and extrapolation; input bounds must differ."
+        },
+        {
+          "collection": "util",
+          "name": "inTimeWindow",
+          "signature": "inTimeWindow(hour, minute, startHour, startMinute, endHour, endMinute)",
+          "description": "Daily window, including midnight crossings; inclusive start, exclusive end. Equal bounds mean empty."
+        }
+      ]
+    },
+    "event_capabilities": {
+      "contract_version": 2,
+      "max_schedule_conditions": 16,
+      "max_instances": 24
+    }
+  },
+  "configuration": {
+    "storage": "littlefs",
+    "configuration_exists": true,
+    "configuration_timestamp": 1800000000,
+    "configuration_revision": 7,
+    "active_configuration_revision": 6,
+    "reboot_required": false,
+    "activation_state": "ACTIVE",
+    "configuration": {
+      "functions": {
+        "remote_environment": {
+          "source": "local seed = clock.valid and clock.unix or 0\nreturn {\n  temperature = util.random(200, 350, seed) / 10.0,\n  humidity = util.random(350, 750, seed + 97) / 10.0\n}",
+          "returns": {
+            "temperature": "float",
+            "humidity": "float"
+          },
+          "dependencies": [],
+          "sensor_dependencies": [],
+          "resource_dependencies": [],
+          "actuator_dependencies": []
+        }
+      },
+      "events": {
+        "water_cold": {
+          "kind": "threshold",
+          "name": "Water cold",
+          "source": {
+            "kind": "sensor",
+            "id": "water_temperature_sensor_driver",
+            "field": "value"
+          },
+          "condition": "below",
+          "threshold": 24,
+          "rearm": 24.5,
+          "fire_initial": true
+        },
+        "water_warm": {
+          "kind": "threshold",
+          "name": "Water warm",
+          "source": {
+            "kind": "sensor",
+            "id": "water_temperature_sensor_driver",
+            "field": "value"
+          },
+          "condition": "above",
+          "threshold": 26,
+          "rearm": 25.5,
+          "fire_initial": true
+        },
+        "month_end": {
+          "kind": "schedule",
+          "name": "Month-end reminder",
+          "conditions": [
+            {
+              "hour": 12,
+              "minute": 0,
+              "day_of_month": 31,
+              "clamp_to_month_end": true
+            }
+          ]
+        }
+      },
+      "user_resources": {
+        "led_input": {
+          "contract_version": 2,
+          "direction": "in",
+          "protocol": "http-post",
+          "path": "/led",
+          "secret_key": "illustrative-key-only",
+          "returns": {
+            "value": "float"
+          },
+          "stale_after_seconds": 60,
+          "flood_control_seconds": 1
+        },
+        "weather": {
+          "contract_version": 2,
+          "direction": "out",
+          "protocol": "http-get",
+          "endpoint_uri": "http://192.0.2.20:9000/read",
+          "arguments": {},
+          "returns": {
+            "temperature": "float",
+            "humidity": "float"
+          },
+          "poll_interval_seconds": 10,
+          "flood_control_seconds": 5,
+          "stale_after_seconds": 60
+        }
+      },
+      "app_configuration": {
+        "controls": {
+          "lighting": {
+            "channelPolicies": {
+              "white": "analog_curve",
+              "red": "analog_curve",
+              "green": "analog_curve",
+              "blue": "analog_curve"
+            },
+            "curves": [
+              {
+                "id": "white",
+                "label": "White",
+                "color": "#64748b",
+                "points": [
+                  {
+                    "x": 0,
+                    "y": 0
+                  },
+                  {
+                    "x": 7,
+                    "y": 0
+                  },
+                  {
+                    "x": 10,
+                    "y": 85
+                  },
+                  {
+                    "x": 16,
+                    "y": 85
+                  },
+                  {
+                    "x": 19,
+                    "y": 0
+                  },
+                  {
+                    "x": 24,
+                    "y": 0
+                  }
+                ]
+              },
+              {
+                "id": "red",
+                "label": "Red",
+                "color": "#ef4444",
+                "points": [
+                  {
+                    "x": 0,
+                    "y": 0
+                  },
+                  {
+                    "x": 7,
+                    "y": 0
+                  },
+                  {
+                    "x": 10,
+                    "y": 35
+                  },
+                  {
+                    "x": 16,
+                    "y": 35
+                  },
+                  {
+                    "x": 19,
+                    "y": 0
+                  },
+                  {
+                    "x": 24,
+                    "y": 0
+                  }
+                ]
+              },
+              {
+                "id": "green",
+                "label": "Green",
+                "color": "#22c55e",
+                "points": [
+                  {
+                    "x": 0,
+                    "y": 0
+                  },
+                  {
+                    "x": 7,
+                    "y": 0
+                  },
+                  {
+                    "x": 10,
+                    "y": 50
+                  },
+                  {
+                    "x": 16,
+                    "y": 50
+                  },
+                  {
+                    "x": 19,
+                    "y": 0
+                  },
+                  {
+                    "x": 24,
+                    "y": 0
+                  }
+                ]
+              },
+              {
+                "id": "blue",
+                "label": "Blue",
+                "color": "#3b82f6",
+                "points": [
+                  {
+                    "x": 0,
+                    "y": 0
+                  },
+                  {
+                    "x": 7,
+                    "y": 0
+                  },
+                  {
+                    "x": 10,
+                    "y": 100
+                  },
+                  {
+                    "x": 16,
+                    "y": 100
+                  },
+                  {
+                    "x": 19,
+                    "y": 0
+                  },
+                  {
+                    "x": 24,
+                    "y": 0
+                  }
+                ]
+              }
+            ],
+            "inlineConfigurations": {},
+            "capabilityId": "lighting",
+            "sensorWidgets": {},
+            "profilesByControlId": {},
+            "workspace": null
+          },
+          "heater": {
+            "channelPolicies": {
+              "output": "event_control"
+            },
+            "inlineConfigurations": {
+              "output": {
+                "flip_event": "water_cold",
+                "flip_value": 1,
+                "flop_event": "water_warm",
+                "flop_value": 0,
+                "initial_value": 0
+              }
+            },
+            "capabilityId": "heater",
+            "sensorWidgets": {},
+            "profilesByControlId": {},
+            "workspace": null,
+            "curves": []
+          },
+          "water_temperature": {
+            "capabilityId": "water_temperature",
+            "channelPolicies": {},
+            "sensorWidgets": {
+              "value": "linear"
+            },
+            "curves": [],
+            "inlineConfigurations": {},
+            "workspace": null,
+            "profilesByControlId": {}
+          },
+          "ph": {
+            "capabilityId": "ph",
+            "channelPolicies": {},
+            "sensorWidgets": {
+              "value": "linear"
+            },
+            "curves": [],
+            "inlineConfigurations": {},
+            "workspace": null,
+            "profilesByControlId": {}
+          },
+          "ambient_temperature": {
+            "capabilityId": "ambient_temperature",
+            "channelPolicies": {},
+            "sensorWidgets": {
+              "value": "linear"
+            },
+            "curves": [],
+            "inlineConfigurations": {},
+            "workspace": null,
+            "profilesByControlId": {}
+          },
+          "ambient_humidity": {
+            "capabilityId": "ambient_humidity",
+            "channelPolicies": {},
+            "sensorWidgets": {
+              "value": "linear"
+            },
+            "curves": [],
+            "inlineConfigurations": {},
+            "workspace": null,
+            "profilesByControlId": {}
+          },
+          "water_distance": {
+            "capabilityId": "water_distance",
+            "channelPolicies": {},
+            "sensorWidgets": {
+              "value": "linear"
+            },
+            "curves": [],
+            "inlineConfigurations": {},
+            "workspace": null,
+            "profilesByControlId": {}
+          }
+        },
+        "presentation": {
+          "capabilityLabels": {},
+          "channelColors": {
+            "lighting:white": "#3b82f6"
+          }
+        },
+        "format": "prakiva-control-configuration",
+        "schemaVersion": 1,
+        "updatedAt": "2026-12-14T00:00:00Z"
+      },
+      "procedures": {
+        "blink": {
+          "source": "ctrl.set(\"heater\", \"output\", 1.0)\nctrl.wait(500)\nctrl.set(\"heater\", \"output\", 0.0)\nctrl.wait(500)\nctrl.set(\"heater\", \"output\", 1.0)\nctrl.wait(500)\nctrl.set(\"heater\", \"output\", 0.0)",
+          "max_run_ms": 5000,
+          "channels": [
+            {
+              "capability_id": "heater",
+              "channel_id": "output",
+              "safe_value": 0,
+              "completion_value": 0
+            }
+          ],
+          "dependencies": [],
+          "sensor_dependencies": [],
+          "resource_dependencies": [],
+          "actuator_dependencies": [],
+          "endpoint_actions": []
+        }
+      },
+      "ble_connections": {
+        "peer_two": {
+          "name": "Prakiva Two",
+          "address": "aa:bb:cc:dd:ee:02",
+          "address_type": 0
+        }
+      }
+    }
+  },
+  "controller": {
+    "deviceId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "name": "Prakiva Workshop",
+    "address": "192.0.2.10",
+    "httpPort": 8080,
+    "protocolVersion": "0.1",
+    "product": "prakiva_aquarium_rev1",
+    "firmwareVersion": "0.1.0",
+    "hardwareFamily": "ESP32-S3"
+  },
+  "boot": {
+    "schema_version": 1,
+    "start_ms": 0,
+    "reset_reason": "SOFTWARE",
+    "reset_reason_code": 3,
+    "outcome": "ok",
+    "completed": true,
+    "truncated": false,
+    "elapsed_ms": 1500,
+    "entries": [
+      {
+        "elapsed_ms": 50,
+        "level": "info",
+        "stage": "resources",
+        "message": "Resources ready"
+      },
+      {
+        "elapsed_ms": 1500,
+        "level": "info",
+        "stage": "startup",
+        "message": "Product runtime initialized"
+      }
+    ]
+  },
+  "diagnostics": {
+    "uptime_ms": 130000,
+    "reset_reason": "SOFTWARE",
+    "reset_reason_code": 3,
+    "internal_heap": {
+      "total_bytes": 320409,
+      "free_bytes": 202000,
+      "allocated_bytes": 118409,
+      "minimum_free_bytes": 190000,
+      "largest_free_block_bytes": 155000
+    },
+    "psram": {
+      "total_bytes": 8388608,
+      "free_bytes": 8178892,
+      "allocated_bytes": 209716,
+      "minimum_free_bytes": 8100000,
+      "largest_free_block_bytes": 8100000
+    },
+    "control_processing": {
+      "samples": 21752,
+      "last_us": 1809,
+      "average_us": 1421,
+      "max_us": 138832
+    },
+    "main_loop": {
+      "samples": 21751,
+      "last_us": 4988,
+      "average_us": 5525,
+      "max_us": 5709950,
+      "slow_threshold_us": 100000,
+      "slow_samples": 4,
+      "max_iteration": {
+        "sample": 1,
+        "start_uptime_ms": 4000,
+        "duration_us": 5709950,
+        "slowest_stage": "wifi_api",
+        "slowest_stage_us": 5700000,
+        "stages_us": {
+          "actuators": 20,
+          "procedures": 20,
+          "acquisition": 8000,
+          "history_record": 20,
+          "history_flush": 20,
+          "scheduler": 10,
+          "wifi_api": 5700000,
+          "network_monitor": 0,
+          "reboot": 0,
+          "indicator": 0,
+          "ota_health": 0,
+          "yield": 1860,
+          "diagnostics": 0
+        },
+        "network": {
+          "handler": "protocol",
+          "operation": "authenticate_owner",
+          "maintenance_us": 0,
+          "http_server_us": 5699000,
+          "api_processing_us": 5650000,
+          "response_send_us": 40000,
+          "discovery_us": 1000,
+          "password_hash_us": 5600000,
+          "password_hash_calls": 1,
+          "handler_us": 5690000,
+          "before_handler_us": 1000,
+          "after_handler_us": 8000,
+          "handler_entered": true
+        }
+      },
+      "last_slow_iteration": {
+        "sample": 21730,
+        "start_uptime_ms": 125000,
+        "duration_us": 120000,
+        "slowest_stage": "history_flush",
+        "slowest_stage_us": 118000,
+        "stages_us": {
+          "history_flush": 118000,
+          "yield": 2000
+        }
+      }
+    },
+    "loop_stack_min_free_bytes": 3076,
+    "resources": [],
+    "authentication_worker": {
+      "created": true,
+      "sample_available": true,
+      "busy": false,
+      "state": "IDLE",
+      "started": 1,
+      "completed": 1,
+      "failed": 0,
+      "cancelled": 0,
+      "last_duration_us": 6400000,
+      "max_duration_us": 6400000,
+      "max_batch_us": 7300,
+      "iterations": 100000,
+      "batch_rounds": 128,
+      "stack_bytes": 4096,
+      "core": 0,
+      "stack_min_free_bytes": 2400
+    },
+    "storage": {
+      "flash_bytes": 16777216,
+      "filesystem": {
+        "label": "spiffs",
+        "format": "LittleFS",
+        "partition_bytes": 3538944,
+        "available": true,
+        "total_bytes": 3538944,
+        "used_bytes": 200000,
+        "free_bytes": 3338944
+      },
+      "nvs": {
+        "label": "nvs",
+        "partition_bytes": 20480,
+        "available": true,
+        "used_entries": 128,
+        "free_entries": 502,
+        "available_entries": 376,
+        "total_entries": 630,
+        "namespace_count": 5
+      },
+      "firmware_slots": [
+        {
+          "label": "app0",
+          "address": 65536,
+          "capacity_bytes": 6553600,
+          "running": true,
+          "boot": true,
+          "next_update": false,
+          "image_bytes": 2400000,
+          "remaining_bytes": 4153600,
+          "image_state": "metadata_read"
+        },
+        {
+          "label": "app1",
+          "address": 6619136,
+          "capacity_bytes": 6553600,
+          "running": false,
+          "boot": false,
+          "next_update": true,
+          "image_bytes": null,
+          "remaining_bytes": null,
+          "image_state": "no_image_header"
+        }
+      ]
+    }
+  }
+}

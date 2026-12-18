@@ -219,3 +219,11 @@ LED commands, disconnect/reconnect, scan/test, debug entry/exit and OTA. Removin
 BLE declarations and rebooting prevents stack startup, so an empty configuration
 cannot demonstrate savings for active BLE. Use firmware-only uploads; existing
 files and saved configuration need no reset or migration.
+
+## Transport-provider integration
+
+BLE now implements the shared [endpoint transport provider contract](endpoint-transports.md).
+Its NimBLE backend and memory-policy shim are under `src/transports/ble/`; source/library
+selection comes from `src/transports/catalog.json`. Existing BLE JSON, UUIDs, lazy startup,
+PSRAM policy and callback/owner-loop boundaries are unchanged. HTTP-only builds omit its
+backend, schema implementation and NimBLE dependency.

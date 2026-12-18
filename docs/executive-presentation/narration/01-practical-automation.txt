@@ -1,0 +1,5 @@
+Prakiva is built around a straightforward idea. A small automation system should be able to operate locally, with a controller and a smartphone, without depending on a mandatory cloud service or a separate application server.
+
+The platform combines firmware, configuration, visualisation, scripting, and diagnostic tools into one working environment. Its purpose is to give engineering teams a reusable foundation, so they can focus on the behaviour of their product.
+
+What you will see is an implemented development platform, ready for a focused technical evaluation.

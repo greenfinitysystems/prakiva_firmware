@@ -4,6 +4,7 @@
 #include "product/prakiva_resource_manager.h"
 #include "product/prakiva_endpoint_contract.h"
 #include "components/core/prakiva_remote_http_transport.h"
+#include "transports/prakiva_endpoint_transport.h"
 #include <cassert>
 #include <vector>
 #include <stdexcept>
@@ -29,7 +30,10 @@ ArduinoJson::Allocator *psramJsonAllocator(){static Allocator a;return &a;}
 uint32_t outEndpointFloodSeconds(){return 5;}uint32_t inEndpointFloodSeconds(){return 1;}
 bool getCurrentUnixTime(uint32_t &value){value=1800000000+tick/1000;return true;}
 bool otaActivationPending(){return ota;}bool otaTrialPending(){return false;}
-RemoteHttpResult executeRemoteHttpRequest(const String&,const String &url,const String &settings,bool,uint32_t,const char*,const double*,const String &arguments,const String&){requests.push_back({tick,url.c_str(),arguments.c_str(),settings.c_str()});if(disconnectDuringRequest){auto *manager=disconnectDuringRequest;disconnectDuringRequest=nullptr;manager->invalidateBleConnection("peer");}RemoteHttpResult result;result.httpCode=httpCode;result.responseBody=httpBody;result.requestStarted=true;return result;}
+EndpointBackendResult executeRemoteHttpRequest(const String&,const String &url,const String &settings,bool,uint32_t,const char*,const double*,const String &arguments,const String&){requests.push_back({tick,url.c_str(),arguments.c_str(),settings.c_str()});if(disconnectDuringRequest){auto *manager=disconnectDuringRequest;disconnectDuringRequest=nullptr;manager->invalidateTransportConnection("ble","peer");}EndpointBackendResult result;result.statusCode=httpCode;result.responseBody=httpBody;result.requestStarted=true;return result;}
+EndpointBackendResult executeBleRequest(JsonObjectConst endpoint,const String &settings,bool valid,uint32_t now,const String &arguments,const String &schema){return executeRemoteHttpRequest("ble-json",endpoint["ble"]["path"]|"",settings,valid,now,nullptr,nullptr,arguments,schema);}
+bool beginBle(){return true;}void serviceBle(){}
+const char *bleOperation(const String &,JsonObjectConst,JsonObject){return nullptr;}
 }
 int main(){using namespace prakiva;
     ResourceRegistry registry;
@@ -169,12 +173,12 @@ int main(){using namespace prakiva;
     assert(recovery.commandCompleted("led",ledSequence,success)&&success&&recovery.readNumeric("led","value",number,timestamp));
     tick+=5000;assert(!recovery.submitCommand("unrelated",JsonVariantConst(),otherSequence));runOne(recoveryBase+2);
     assert(recovery.commandCompleted("unrelated",otherSequence,success)&&success);
-    recovery.invalidateBleConnection("other_peer");assert(recovery.commandCompleted("led",ledSequence,success)&&success);
-    recovery.invalidateBleConnection("peer");assert(recovery.commandCompleted("led",ledSequence,success)&&!success);assert(!recovery.readNumeric("led","value",number,timestamp));
+    recovery.invalidateTransportConnection("ble","other_peer");assert(recovery.commandCompleted("led",ledSequence,success)&&success);
+    recovery.invalidateTransportConnection("ble","peer");assert(recovery.commandCompleted("led",ledSequence,success)&&!success);assert(!recovery.readNumeric("led","value",number,timestamp));
     assert(recovery.commandCompleted("unrelated",otherSequence,success)&&success);
     // Queued work from the disconnected peer must finish as rejected, not replay later.
     assert(!recovery.submitCommand("led",level.as<JsonVariantConst>(),ledSequence));const auto beforeCancelled=requests.size();
-    recovery.invalidateBleConnection("peer");runOne(recoveryBase);assert(requests.size()==beforeCancelled);assert(recovery.commandCompleted("led",ledSequence,success)&&!success);
+    recovery.invalidateTransportConnection("ble","peer");runOne(recoveryBase);assert(requests.size()==beforeCancelled);assert(recovery.commandCompleted("led",ledSequence,success)&&!success);
     // Even a successful response from an older generation cannot restore validity.
     tick+=5000;assert(!recovery.submitCommand("led",level.as<JsonVariantConst>(),ledSequence));disconnectDuringRequest=&recovery;runOne(recoveryBase);
     assert(recovery.commandCompleted("led",ledSequence,success)&&!success);assert(!recovery.readNumeric("led","value",number,timestamp));

@@ -1,0 +1,5 @@
+A useful automation model should not have to be rewritten every time a connection changes.
+
+Prakiva separates connectivity from the logic that consumes information or sends commands. Approved hardware resources connect through drivers. H T T P endpoints exchange structured data with external services, and compatible Bluetooth Low Energy peers use the documented Prakiva interface.
+
+Stable connection identifiers allow a device connection to be replaced while preserving endpoint references. The optional M Q T T addition, covered shortly, extends that same approach to broker-based messaging.

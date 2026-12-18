@@ -20,6 +20,7 @@ bool validateFixedSensorSources(JsonObjectConst configuration,JsonArrayConst dec
 bool migrateChannelCommands(JsonObject config,JsonObjectConst product,std::string &error) {
     if(!config["channel_command_version"].isUnbound()&&config["channel_command_version"]!=CHANNEL_COMMAND_VERSION){error="Unsupported channel command contract";return false;}
     JsonObject controls=config["app_configuration"]["controls"].as<JsonObject>();
+    const JsonObjectConst userActuators=config["user_actuators"].as<JsonObjectConst>();
     for(JsonPair control:controls) {
         JsonObject policies=control.value()["channelPolicies"].as<JsonObject>();
         for(JsonPair policy:policies) {
@@ -29,7 +30,13 @@ bool migrateChannelCommands(JsonObject config,JsonObjectConst product,std::strin
             const std::string type=config["user_resources"][resource]["returns"][field]|"";
             double minimum=0,maximum=1;bool binary=true;
             for(JsonObjectConst capability:product["capabilities"].as<JsonArrayConst>())if(std::string(capability["id"]|"")==control.key().c_str())for(JsonObjectConst channel:capability["channels"].as<JsonArrayConst>())if(std::string(channel["id"]|"")==policy.key().c_str()){minimum=channel["min"]|0.0;maximum=channel["max"]|1.0;binary=std::string(channel["valueType"]|"")=="binary";}
-            for(JsonPairConst actuator:config["user_actuators"].as<JsonObjectConst>())if(std::string(actuator.value()["capability_id"]|"")==control.key().c_str()){minimum=actuator.value()["min"]|0.0;maximum=actuator.value()["max"]|1.0;binary=std::string(actuator.value()["value_type"]|"")=="binary";}
+            for(JsonPairConst actuator:userActuators) {
+                const JsonObjectConst definition=actuator.value().as<JsonObjectConst>();
+                if(std::string(definition["capability_id"]|"")!=control.key().c_str())continue;
+                minimum=definition["min"]|0.0;
+                maximum=definition["max"]|1.0;
+                binary=std::string(definition["value_type"]|"")=="binary";
+            }
             if(resource.empty()||field.empty()||(type!="float"&&type!="int"&&type!="bool")||maximum<=minimum){error="Cannot migrate legacy channel source";return false;}
             if(!binary&&(number(maximum-minimum)=="0.000000000"||number(minimum)==number(maximum))){error="Legacy channel range is too small for automatic migration; use an explicit float conversion function";return false;}
             double safe=setting["safe_value"]|0.0;

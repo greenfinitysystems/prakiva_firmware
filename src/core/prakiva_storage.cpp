@@ -22,6 +22,10 @@ namespace prakiva
         // Keep a bounded 48 KB configuration record within the LittleFS partition.
         constexpr size_t MAX_CONFIGURATION_BYTES = MAX_CONFIGURATION_RECORD_BYTES;
         bool storageReady = false;
+        const char *startupError="";
+        bool bypassActive=false;
+        constexpr char BYPASS_PATH[]="/configuration.ignore-once";
+        constexpr char ARCHIVE_PATH[]="/configuration.recovery.json";
         uint32_t currentRevision = 0;
 
         bool readJsonFile(const char *path, JsonDocument &document)
@@ -55,6 +59,8 @@ namespace prakiva
 
     }
 
+    const char *storageStartupError(){return startupError;}
+
     bool beginStorage()
     {
         if (storageReady)
@@ -67,10 +73,17 @@ namespace prakiva
         storageReady = LittleFS.begin(false, "/littlefs", 10, STORAGE_PARTITION_LABEL);
         if (!storageReady)
         {
+            startupError="LittleFS mount failed. Repair storage through USB; no automatic format was performed.";
             PRAKIVA_LOGE("STORAGE", "LittleFS mount failed");
             return false;
         }
 
+        if(LittleFS.exists(BYPASS_PATH)) {
+            File marker=LittleFS.open(BYPASS_PATH,"r");
+            const bool valid=marker&&marker.size()==1&&marker.read()=='1';marker.close();
+            if(!valid||!LittleFS.remove(BYPASS_PATH)){startupError="One-boot bypass marker is incomplete or cannot be consumed. Prepare Bypass again to replace it, or explicitly clear user configuration.";PRAKIVA_LOGE("STORAGE","One-boot bypass marker is invalid or cannot be consumed");return false;}
+            bypassActive=true;
+        }
         // Recover the last known-good configuration if the active file is missing or corrupt.
         bool activeValid = false;
         if (LittleFS.exists(CONFIG_PATH))
@@ -78,7 +91,7 @@ namespace prakiva
             JsonDocument active{prakiva::psramJsonAllocator()};
             activeValid = readJsonFile(CONFIG_PATH, active) && isValidConfigurationRecord(active);
         }
-        if (!activeValid && LittleFS.exists(BACKUP_PATH))
+        if (!bypassActive && !activeValid && LittleFS.exists(BACKUP_PATH))
         {
             LittleFS.remove(CONFIG_PATH);
             if (LittleFS.rename(BACKUP_PATH, CONFIG_PATH))
@@ -94,6 +107,37 @@ namespace prakiva
             if(readJsonFile(CONFIG_PATH,active))currentRevision=active["configuration_revision"]|0U;
         }
         return true;
+    }
+
+    bool configurationBypassed(){return bypassActive;}
+    bool savedConfigurationPresent(){return storageReady&&LittleFS.exists(CONFIG_PATH);}
+    bool recoveryArchivePresent(){return storageReady&&LittleFS.exists(ARCHIVE_PATH);}
+    bool exportRecoveryConfiguration(bool archive,String &raw,String &error){
+        if(!storageReady){error="Persistent storage is unavailable";return false;}
+        File file=LittleFS.open(archive?ARCHIVE_PATH:CONFIG_PATH,"r");
+        if(!file){error="No configuration record at the selected location";return false;}
+        const size_t bytes=file.size();if(bytes>MAX_CONFIGURATION_BYTES||!raw.reserve(bytes+1)){file.close();error="Configuration record exceeds export capacity";return false;}
+        raw="";while(file.available()){const int ch=file.read();if(ch<0)break;raw+=static_cast<char>(ch);}file.close();
+        if(raw.length()!=bytes){raw="";error="Configuration record could not be read completely";return false;}return true;
+    }
+    bool clearUserConfigurationForRecovery(String &error){
+        if(!storageReady){error="Persistent storage is unavailable";return false;}
+        // Remove fallback paths first. An interruption leaves either the active record
+        // intact, or its atomic quarantine rename; a backup cannot resurrect the fault.
+        for(const char *path:{TEMP_PATH,BACKUP_PATH})if(LittleFS.exists(path)&&!LittleFS.remove(path)){error="Cannot remove configuration transaction files";return false;}
+        if(LittleFS.exists(CONFIG_PATH)){
+            if(LittleFS.exists(ARCHIVE_PATH)&&!LittleFS.remove(ARCHIVE_PATH)){error="Cannot replace the previous recovery archive";return false;}
+            if(!LittleFS.rename(CONFIG_PATH,ARCHIVE_PATH)){error="Cannot quarantine the saved configuration; it has not been cleared";return false;}
+        }
+        if(LittleFS.exists(BYPASS_PATH)&&!LittleFS.remove(BYPASS_PATH)){error="Cannot remove temporary bypass marker";return false;}
+        currentRevision=0;return true;
+    }
+    bool bypassUserConfigurationOnce(String &error){
+        if(!storageReady||!savedConfigurationPresent()){error="No stored user configuration to bypass";return false;}
+        File file=LittleFS.open(BYPASS_PATH,"w");if(!file){error="Cannot write bypass marker";return false;}
+        const bool written=file.write(static_cast<uint8_t>('1'))==1;file.close();
+        File verified=LittleFS.open(BYPASS_PATH,"r");const bool matches=verified&&verified.size()==1&&verified.read()=='1';verified.close();
+        if(!written||!matches){LittleFS.remove(BYPASS_PATH);error="Cannot persist and verify bypass marker";return false;}return true;
     }
 
     uint32_t configurationRevision(){return currentRevision;}
@@ -255,6 +299,7 @@ namespace prakiva
 
     bool loadConfigurationJson(String &configurationJson, uint32_t &configurationTimestamp, String &errorCode, String &errorMessage)
     {
+        if(bypassActive){errorCode="CONFIGURATION_NOT_FOUND";errorMessage="User configuration bypassed for this boot";return false;}
         if (!storageReady)
         {
             errorCode = "STORAGE_NOT_READY";

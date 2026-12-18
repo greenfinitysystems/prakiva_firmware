@@ -1,0 +1,7 @@
+The proposal is simple: select one useful automation problem and evaluate it with a small, accountable team.
+
+Create a working model. Walk the intended operator through its configuration and behaviour. Record what worked, what needed clarification, and which limits remain.
+
+That produces a proportionate basis for deciding how far to take the platform.
+
+Before the closing summary, the remaining slides provide a capability snapshot, clarify adoption boundaries, and introduce the latest connectivity and engineering-workflow improvements.

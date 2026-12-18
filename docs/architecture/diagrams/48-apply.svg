@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE svg
+  PUBLIC '-//W3C//DTD SVG 1.0//EN'
+  'http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd'>
+<svg width="511.27599999999995" height="218" preserveAspectRatio="xMinYMin meet" viewBox="0 0 511 218" xmlns="http://www.w3.org/2000/svg" version="1.0" fill-rule="evenodd" xmlns:xlink="http://www.w3.org/1999/xlink">
+	<title>...</title>
+	<desc>...</desc>
+	<clipPath id="clip">
+		<rect x="0" y="0" width="511.27599999999995" height="218"/>
+	</clipPath>
+	<g id="group" transform="scale(1,-1) translate(0,-218)" style="clip-path: url(#clip)">
+		<g transform="">
+			<rect x="11.0" y="186" width="98.0" height="28" rx="7" ry="7" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="52.176" y="204.0" style="font-family: NotoBold; font-size: 8px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,408) scale(1,-1)">App</text>
+			<path d="M 60,182 L 60,9 Z" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; stroke-dasharray: 3, 3;"/>
+			<rect x="141.42533333333333" y="186" width="98.0" height="28" rx="7" ry="7" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="171.99333333333334" y="204.0" style="font-family: NotoBold; font-size: 8px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,408) scale(1,-1)">Validator</text>
+			<path d="M 190.425333,182 L 190.425333,9 Z" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; stroke-dasharray: 3, 3;"/>
+			<rect x="271.85066666666665" y="186" width="98.0" height="28" rx="7" ry="7" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="302.43066666666664" y="204.0" style="font-family: NotoBold; font-size: 8px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,408) scale(1,-1)">File store</text>
+			<path d="M 320.850667,182 L 320.850667,9 Z" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; stroke-dasharray: 3, 3;"/>
+			<rect x="402.276" y="186" width="98.0" height="28" rx="7" ry="7" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<text x="421.504" y="204.0" style="font-family: NotoBold; font-size: 8px;fill: rgb(14%,17%,18%); stroke:none;" transform="translate(0,408) scale(1,-1)">Active runtime</text>
+			<path d="M 451.276,182 L 451.276,9 Z" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; stroke-dasharray: 3, 3;"/>
+			<rect x="187.42533333333333" y="164.0" width="6.0" height="12.0" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<path d="M 60,170 L 190.425333,170 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1.2;"/>
+			<polygon points="190.4253 170, 186.0374 172.3971, 186.0374 167.6029" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="96.70726666666667" y="175.0" style="font-family: Noto; font-size: 6.6px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,350) scale(1,-1)">prepare candidate</text>
+			<rect x="57.0" y="141.42857142857142" width="6.0" height="12.0" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<path d="M 190.425333,147.428571 L 60,147.428571 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1.2;"/>
+			<polygon points="60 147.4286, 64.38791 145.0314, 64.38791 149.8257" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="84.38836666666666" y="152.42857142857142" style="font-family: Noto; font-size: 6.6px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,304) scale(1,-1)">normalized / base revision</text>
+			<rect x="187.42533333333333" y="118.85714285714286" width="6.0" height="12.0" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<path d="M 60,124.857143 L 190.425333,124.857143 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1.2;"/>
+			<polygon points="190.4253 124.8571, 186.0374 127.2543, 186.0374 122.46" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="89.12716666666665" y="129.85714285714286" style="font-family: Noto; font-size: 6.6px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,259) scale(1,-1)">set + expected_revision</text>
+			<path d="M 190.425333,102.285714 L 208.425333,102.285714 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1;"/>
+			<path d="M 208.425333,95.285714 L 190.425333,95.285714 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1.2;"/>
+			<polygon points="190.4253 95.28571, 194.8132 92.88859, 194.8132 97.68284" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="212.42533333333333" y="98.28571428571428" style="font-family: Noto; font-size: 7px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,196) scale(1,-1)">revalidate / prepare</text>
+			<rect x="317.85066666666665" y="73.71428571428571" width="6.0" height="12.0" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<path d="M 190.425333,79.714286 L 320.850667,79.714286 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1.2;"/>
+			<polygon points="320.8507 79.71429, 316.4628 82.11141, 316.4628 77.31716" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="212.8832" y="84.71428571428571" style="font-family: Noto; font-size: 6.6px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,169) scale(1,-1)">tmp / flush / verify / replace</text>
+			<rect x="187.42533333333333" y="51.14285714285714" width="6.0" height="12.0" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<path d="M 320.850667,57.142857 L 190.425333,57.142857 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1.2;"/>
+			<polygon points="190.4253 57.14286, 194.8132 54.74573, 194.8132 59.53998" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="230.53489999999996" y="62.14285714285714" style="font-family: Noto; font-size: 6.6px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,124) scale(1,-1)">durable revision</text>
+			<rect x="448.276" y="28.571428571428555" width="6.0" height="12.0" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<path d="M 190.425333,34.571429 L 451.276,34.571429 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1.2;"/>
+			<polygon points="451.276 34.57143, 446.8881 36.96856, 446.8881 32.1743" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="277.06626666666665" y="39.571428571428555" style="font-family: Noto; font-size: 6.6px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,79) scale(1,-1)">live commit OR defer reboot</text>
+			<rect x="57.0" y="6.0" width="6.0" height="12.0" style="stroke: rgb(83%,86%,83%); stroke-linecap: butt; stroke-width: 1; fill: rgb(90%,93%,90%); fill-rule: evenodd;"/>
+			<path d="M 190.425333,12 L 60,12 Z" style="stroke: rgb(14%,47%,35%); stroke-linecap: butt; stroke-width: 1.2;"/>
+			<polygon points="60 12, 64.38791 9.602872, 64.38791 14.39713" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(14%,47%,35%); fill-rule: evenodd;"/>
+			<text x="88.93576666666667" y="17.0" style="font-family: Noto; font-size: 6.6px;fill: rgb(38%,43%,41%); stroke:none;" transform="translate(0,34) scale(1,-1)">saved + active revisions</text>
+		</g>
+	</g>
+</svg>

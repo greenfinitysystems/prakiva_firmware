@@ -1,0 +1,13 @@
+{
+  "schema_version": 2,
+  "transports": {
+    "ble": false
+  },
+  "drivers": {
+    "platform": [
+      "DigitalInputDriver",
+      "BinaryActuatorDriver"
+    ],
+    "product": []
+  }
+}

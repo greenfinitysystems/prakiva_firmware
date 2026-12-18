@@ -1,0 +1,21 @@
+﻿segment,title,words,suggested_seconds_at_130_wpm
+00-introduction,Introduction,44,22
+01-practical-automation,Slide 1 - Practical automation. On your terms.,84,41
+02-the-opportunity,Slide 2 - The platform overhead around a small control task,80,39
+03-one-controller-one-app,Slide 3 - One controller. One app.,82,40
+04-complete-workflow,Slide 4 - A complete human workflow,84,41
+05-information-decisions-actions,"Slide 5 - Separate information, decisions and actions",87,42
+06-local-execution,Slide 6 - Keep decisions close to the process,90,44
+07-connectivity,Slide 7 - Change the connection. Keep the automation model.,85,41
+08-debugging,Slide 8 - See why the system would act,90,44
+09-platform-reuse,Slide 9 - Build different products on one platform foundation,87,42
+10-candidate-applications,Slide 10 - Choose a problem with a clear local boundary,86,42
+11-operations-maintenance,Slide 11 - Designed for more than the first demo,83,40
+12-evidence-producing-pilot,Slide 12 - Start with a pilot that produces evidence,91,44
+13-readiness,Slide 13 - Readiness without overclaiming,87,42
+14-focused-pilot,Slide 14 - Prove one useful system,75,37
+15-capability-snapshot,Slide 15 - What the current platform includes,90,44
+16-adoption-boundaries,Slide 16 - Keep the next decision grounded,82,40
+17-mqtt-update,Slide 17 - Connect infrastructure. Keep decisions local.,99,48
+18-workflow-update,Slide 18 - Make a small system easier to engineer,89,43
+19-closing,Closing,62,31

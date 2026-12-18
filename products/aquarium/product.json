@@ -70,7 +70,7 @@
       "type": "gpio",
       "gpio": 1,
       "direction": "input",
-      "description": "Reserved; no active driver"
+      "description": "Analogue pH module PO input (ADC1); see PH_SENSOR.md before wiring"
     },
     {
       "id": "rtc_sda_gpio",
@@ -218,15 +218,19 @@
     },
     {
       "id": "ph_sensor_driver",
-      "driver": "DummySensorDriver",
+      "driver": "PhSensorDriver",
       "component_type": "sensor",
-      "simulation": {
-        "random": 1,
-        "value": 7,
-        "min": 6,
-        "max": 8.5
+      "source_editable": false,
+      "resources": {
+        "data": "ph_adc_gpio"
       },
-      "source_editable": false
+      "settings": {
+        "calibrated": false,
+        "buffer_1_ph": 7.0,
+        "buffer_1_mv": 0,
+        "buffer_2_ph": 4.0,
+        "buffer_2_mv": 0
+      }
     },
     {
       "id": "ambient_temperature_sensor_driver",
@@ -532,7 +536,8 @@
     "supported_protocols": [
       "http-get",
       "http-post",
-      "ble-json"
+      "ble-json",
+      "mqtt-json"
     ]
   },
   "user_component_capabilities": {

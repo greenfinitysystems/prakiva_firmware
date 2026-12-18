@@ -2,7 +2,7 @@
 #include "components/core/prakiva_sensor_driver.h"
 
 namespace prakiva {
-// Copy BOTH files into your selected product's drivers/ folder, rename the class/files, then register it.
+// Copy BOTH files into your selected product's drivers/ folder, rename the class/files, then select it through drivers/catalog.json and build.json.
 class ExampleSensor final:public ISensorDriver {
 public:
     bool configure(const ComponentConfiguration &setup) override;

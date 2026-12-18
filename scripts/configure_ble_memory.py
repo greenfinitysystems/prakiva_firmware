@@ -29,7 +29,7 @@ def configure_allocator(build_env, node):
 
 def configure_transport(build_env, node):
     source = Path(node.srcnode().get_abspath())
-    if not source.as_posix().endswith("/src/core/prakiva_ble.cpp"):
+    if not source.as_posix().endswith("/src/transports/ble/prakiva_ble.cpp"):
         return node
     return shim(build_env, "prakiva_ble.cpp",
         '// Generated BLE policy guard translation unit. Do not edit.\n'

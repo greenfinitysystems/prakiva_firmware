@@ -1,3 +1,4 @@
+#include "core/prakiva_recovery.h"
 #include "core/prakiva_log.h"
 #include "core/prakiva_psram_allocator.h"
 #include "core/prakiva_wifi.h"
@@ -62,7 +63,7 @@ namespace prakiva
                 identifyHttpHandler(HttpHandlerKind::IncomingEndpoint);
                 body="";rawBody=false;admitted=false;rejected=0;retry=0;
                 http.client().setTimeout(200);
-                const int code=resourceManager.admitIncoming(uri.c_str(),retry);
+                const int code=recoveryActive()?503:resourceManager.admitIncoming(uri.c_str(),retry);
                 if(code){reject(http,code,code==423?"DEBUG_ACTIVE":code==429?"FLOOD_CONTROL":code==410?"ENDPOINT_RETIRED":"ENDPOINT_UNAVAILABLE");http.client().setTimeout(1);http.client().stop();}
                 else admitted=true;
                 return true;

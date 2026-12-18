@@ -1,0 +1,7 @@
+The automation model separates three responsibilities: information, decisions, and actions.
+
+Sensors provide meaningful readings. Endpoints connect external information and commands. Functions calculate named values without changing the system. Events represent conditions or occurrences that other objects can share.
+
+Actuator-channel policies determine the intended commands, while procedures coordinate sequences that may include waits and several outputs.
+
+These objects can be combined and reused. A calculated value can feed another sensor or function, and one event can influence several channels. This makes the model easier to extend and inspect.

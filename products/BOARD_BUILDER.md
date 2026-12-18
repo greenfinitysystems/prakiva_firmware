@@ -122,17 +122,20 @@ from the app yet.
 
 | Environment | Product | Upload / monitor | Developer logging |
 | --- | --- | --- | --- |
-| `esp32-s3-devkitc-1` (default) | Aquarium | COM4 | Off |
+| `esp32-s3-devkitc-1` | Aquarium | COM4 | Off |
 | `esp32-s3-devkitc-1-dev` | Aquarium | COM4 | On |
-| `esp32-s3-board` | Bare board | COM3 | Off |
+| `esp32-s3-board` (default) | Bare board | COM3 | Off |
+| `esp32-s3-board-http` | Bare board, HTTP only | COM3 | Off |
 
 The bare board selects `custom_product_dir = products/bare`; the aquarium selects
 `custom_product_dir = products/aquarium`. The bare build excludes OneWire,
-DallasTemperature, DHT11 and aquarium simulator drivers. Generic GPIO/ADC/PWM, BLE, HTTP, scripting, OTA and diagnostics remain.
+DallasTemperature, DHT11 and simulator drivers. Generic GPIO/ADC/PWM, BLE, HTTP, scripting, OTA and diagnostics remain.
 RTC support stays available in the platform; the bare product declares no RTC.
-All registration, driver and procedure sources in the selected product directory
-compile automatically. For additional board extensions, edit its registration and
-add sources under its drivers/procedures folders, plus any needed profile dependencies.
+Registration and native procedure sources in the selected product directory compile
+automatically. Driver sources and pinned libraries compile only when selected through
+`build.json`: `drivers.platform` for the shipped library, `drivers.product` for custom
+entries in the product's `drivers/catalog.json`. Driver registration is generated;
+`registration.cpp` is reserved for native procedure registration.
 
 ```powershell
 # Build then upload firmware only; no filesystem replacement.
@@ -144,3 +147,9 @@ add sources under its drivers/procedures folders, plus any needed profile depend
 
 Ports can still be overridden with `--upload-port` when Windows assignments change.
 For a bare-board debug build, set its `custom_developer_logging = 1` before building.
+
+
+Build selection now comes from each product build.json; only selected driver sources
+compile. Describe custom constructors, sources and pinned libraries in drivers/catalog.json.
+Native procedures retain their product registration hook. See [BUILD_AND_RECOVERY.md](BUILD_AND_RECOVERY.md)
+for optional BLE/HTTP-only profiles and configuration recovery.

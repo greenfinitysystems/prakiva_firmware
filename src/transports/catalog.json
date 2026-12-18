@@ -1,0 +1,82 @@
+{
+  "http": {
+    "mandatory": true,
+    "protocols": [
+      "http-get",
+      "http-post"
+    ],
+    "configuration_key": "",
+    "connection_field": "",
+    "http_routes": true,
+    "operations": [],
+    "contract_header": "transports/prakiva_http_contract.h",
+    "endpoint_validator": "validateHttpEndpointTransport",
+    "configuration_validator": null,
+    "provider": "httpEndpointTransportProvider",
+    "sources": {
+      "contract": [
+        "src/transports/http/prakiva_http_contract.cpp"
+      ],
+      "runtime": [
+        "src/transports/http/prakiva_http_provider.cpp",
+        "src/transports/http/prakiva_remote_http_transport.cpp"
+      ]
+    },
+    "libraries": []
+  },
+  "ble": {
+    "mandatory": false,
+    "protocols": [
+      "ble-json"
+    ],
+    "configuration_key": "ble_connections",
+    "connection_field": "ble",
+    "http_routes": false,
+    "operations": [
+      "get_ble_status",
+      "start_ble_scan",
+      "test_ble_connection"
+    ],
+    "contract_header": "transports/prakiva_ble_contract.h",
+    "endpoint_validator": "validateBleEndpointTransport",
+    "configuration_validator": "validateBleConfiguration",
+    "provider": "bleEndpointTransportProvider",
+    "sources": {
+      "contract": [
+        "src/transports/ble/prakiva_ble_contract.cpp"
+      ],
+      "runtime": [
+        "src/transports/ble/prakiva_ble_provider.cpp",
+        "src/transports/ble/prakiva_ble.cpp"
+      ]
+    },
+    "libraries": [
+      "h2zero/NimBLE-Arduino@2.3.9"
+    ]
+  },
+  "mqtt": {
+    "mandatory": false,
+    "protocols": [
+      "mqtt-json"
+    ],
+    "configuration_key": "mqtt_connections",
+    "connection_field": "mqtt",
+    "http_routes": false,
+    "operations": [
+      "get_mqtt_status"
+    ],
+    "contract_header": "transports/prakiva_mqtt_contract.h",
+    "endpoint_validator": "validateMqttEndpointTransport",
+    "configuration_validator": "validateMqttConfiguration",
+    "provider": "mqttEndpointTransportProvider",
+    "sources": {
+      "contract": [
+        "src/transports/mqtt/prakiva_mqtt_contract.cpp"
+      ],
+      "runtime": [
+        "src/transports/mqtt/prakiva_mqtt_provider.cpp"
+      ]
+    },
+    "libraries": []
+  }
+}

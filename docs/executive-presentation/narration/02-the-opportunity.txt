@@ -1,0 +1,5 @@
+The control requirement may be simple: monitor a condition, evaluate a rule, and operate an output. Yet delivering that system can involve much more than the control logic itself.
+
+Teams may need to create device drivers, configuration screens, communication interfaces, operating dashboards, and troubleshooting tools. Those supporting pieces can become a substantial part of the engineering effort.
+
+Prakiva brings these concerns into a shared platform. The opportunity is to reduce repeated infrastructure work while keeping product-specific engineering explicit and manageable.

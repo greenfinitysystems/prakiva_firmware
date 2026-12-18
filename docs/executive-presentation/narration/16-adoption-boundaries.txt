@@ -1,0 +1,7 @@
+A platform evaluation should make its boundaries clear.
+
+Which hardware and outputs must be qualified? What should happen when a connection or sensor fails? Which external services are compatible, and which require integration work?
+
+There must also be clear ownership of signing keys, distribution terms, maintenance, and support.
+
+Prakiva does not currently claim central fleet management, a locked deployment-only build, or safety certification. Keeping those boundaries explicit helps a team select a suitable application and plan the additional work with realistic expectations.
